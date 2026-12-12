@@ -1,4 +1,4 @@
-# Prototype JRPG
+# Dawnwire (formerly Prototype JRPG)
 
 [![Join the Discord](https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/FU89dNTwz)
 
