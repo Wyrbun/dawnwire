@@ -137,7 +137,7 @@ func _process(d) -> bool:
 			check(FieldState.flag("compound_intake_after"), "the party's few words after")
 			# The fight's won: the round automatons are removed and their sight cones are gone.
 			var live_autos := f.enemies.filter(func(e): return e is RoundAutomaton and not e.gone)
-			var any_cone := decor().automatons.any(func(a): return is_instance_valid(a) and a._cone != null and a._cone.visible)
+			var any_cone: bool = decor().automatons.any(func(a): return is_instance_valid(a) and a._cone != null and a._cone.is_visible_in_tree())
 			check(live_autos.is_empty() and not any_cone, "the fight won, the round automatons are removed and no sight cones show")
 			next()
 		8:

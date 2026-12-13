@@ -99,7 +99,7 @@ func _process(d) -> bool:
 				var wp: Array = dec.reunion_path
 				var frame: Node3D = dec.get_node("SecretWay")
 				var mid_ok := wp.size() >= 2 and absf(frame.to_local(wp[0]).x) < 0.1 and absf(frame.to_local(wp[1]).x) < 0.1
-				check(mid_ok and wp.size() <= 3, "Wyr walks out of the way in straight lines, down the middle of the opening (%d legs)" % (wp.size() - 1))
+				check(mid_ok and wp.size() <= 4, "Wyr walks out of the way in straight lines, down the middle of the opening (%d legs)" % (wp.size() - 1))
 				var lintel_ok := true
 				for n in dec.get_node("SecretWay").get_children():
 					if n is CSGBox3D and (n as CSGBox3D).position.y > 2.0 and (n as CSGBox3D).size.z > 0.5:

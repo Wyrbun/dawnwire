@@ -284,16 +284,7 @@ func _seq_pose(t: float) -> Dictionary:
 	var t1 := float(keys[i + 1][0])
 	var span := maxf(t1 - t0, 0.0001)
 	var u := clampf((t - t0) / span, 0.0, 1.0)
-	var impact := float(_seq.get("impact", 0.0))
-	var w := _ease(u)
-	if impact > 0.02:
-		if absf(t1 - impact) <= 0.015:
-			# Strike acceleration: whip straight through the impact frame instead of braking into it.
-			w = _ease_strike(u)
-		elif absf(t0 - impact) <= 0.015:
-			# Follow-through deceleration: burst out of impact and settle with weight.
-			w = _ease_out(u)
-	return _mix(keys[i][1], keys[i + 1][1], w)
+	return _mix(keys[i][1], keys[i + 1][1], _ease(u))
 
 
 func _mix(a: Dictionary, b: Dictionary, w: float) -> Dictionary:
@@ -449,8 +440,9 @@ func play(action: String, move: Dictionary = {}) -> void:
 	_action_t = 0.0
 	_wind = {}
 	_strike = {}
-	_armed_w = 0.0
-	_ready_stance_w = 0.0
+	if action in ["attack", "parry", "cast"]:
+		_armed_w = 0.0
+		_ready_stance_w = 0.0
 	match action:
 		"attack":
 			_attack_poses(move)
@@ -918,19 +910,6 @@ func _weights() -> Vector2:
 func _ease(x: float) -> float:
 	x = clampf(x, 0.0, 1.0)
 	return x * x * (3.0 - 2.0 * x)
-
-
-## Whip acceleration straight into impact (power-in curve).
-func _ease_strike(x: float) -> float:
-	x = clampf(x, 0.0, 1.0)
-	return lerpf(x * x, x * x * x, 0.35)
-
-
-## Snappy deceleration out of impact into weighted follow-through (cubic-out).
-func _ease_out(x: float) -> float:
-	x = clampf(x, 0.0, 1.0)
-	var inv := 1.0 - x
-	return 1.0 - inv * inv * inv
 
 
 ## Breathing, the walk cycle, ears and tail sway.

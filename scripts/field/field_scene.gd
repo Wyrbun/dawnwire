@@ -1138,7 +1138,7 @@ func _decor_holds_fade() -> bool:
 
 ## In a scene: the party walks over to `spot` (the leader along the room's
 ## walking grid if it has one, round things; the others falling in either
-## side) and turns to face `look_at`. If the party is too far away, obstructed
+## side) and turns to face `face_at`. If the party is too far away, obstructed
 ## by a long detour, or the screen is already faded to black, briefly fades and
 ## places everyone cleanly in formation instead of slow-walking or getting stuck.
 func walk_party_to(spot: Vector3, face_at: Vector3, speed := 2.6, stagger := 0.25, allow_fade := true) -> void:
@@ -1238,7 +1238,7 @@ func walk_party_to(spot: Vector3, face_at: Vector3, speed := 2.6, stagger := 0.2
 	for walker in walkers:
 		if walker.figure and walker.figure.anim:
 			walker.figure.anim.speed_override = -1.0
-		turning = maxf(turning, face_toward(walker.figure, look_at))
+		turning = maxf(turning, face_toward(walker.figure, face_at))
 	if turning > 0.0:
 		await get_tree().create_timer(turning).timeout
 	# Keep followers settled in their new formation until the player moves again

@@ -88,7 +88,7 @@ func _process(d) -> bool:
 			f = find(FieldScene)
 			if f == null or t < 0.8 or f.changing: return false
 			var autos := f.enemies.filter(func(e): return e is RoundAutomaton and not e.gone)
-			var any_cone := f.room.find_children("*", "RoundAutomaton", true, false).any(func(e): return e._cone != null and e._cone.visible)
+			var any_cone: bool = f.room.find_children("*", "RoundAutomaton", true, false).any(func(e): return e._cone != null and e._cone.is_visible_in_tree())
 			check(autos.is_empty() and not any_cone, "a won fight here: the automatons are removed and no sight cones show (%d)" % autos.size())
 			step = 1
 			t = 0.0
