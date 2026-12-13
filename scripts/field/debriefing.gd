@@ -251,7 +251,7 @@ func _walk_over() -> void:
 		Actor.gesture(decor.soldiers["guard_e"], YAWN)
 	await get_tree().create_timer(0.8).timeout
 	f.camera.hold_shot(Vector3(2.6, 5.0, 9.2), Vector3(7.0, 0.6, -1.4), 6.0)
-	await f.walk_party_to(OutskirtsDecor.BARRACKS_DOOR + Vector3(0, 0, 0.9), OutskirtsDecor.BARRACKS_DOOR + Vector3(0, 0, -3.0), 2.0)
+	await f.walk_party_to(OutskirtsDecor.BARRACKS_DOOR + Vector3(0, 0, 0.9), OutskirtsDecor.BARRACKS_DOOR + Vector3(0, 0, -3.0), 2.0, 0.25, false)
 	await decor.door_open(true)
 	var through := create_tween()
 	through.tween_property(f.leader, "global_position", OutskirtsDecor.BARRACKS_DOOR + Vector3(0, 0, -0.6), 0.8)
@@ -494,7 +494,7 @@ func _transport() -> void:
 	# A rumble down the track: the transport.
 	await _bus_arrives()
 	f.camera.hold_shot(Vector3(4.2, 2.4, 3.4), Vector3(7.2, 1.0, 8.0), 1.4)
-	await f.walk_party_to(Vector3(7.9, 0, 6.8), SCHOLARS_WAIT[1], 2.0)
+	await f.walk_party_to(Vector3(7.9, 0, 6.8), SCHOLARS_WAIT[1], 2.0, 0.25, false)
 	f.face_toward(albert, fig.global_position)
 	f.face_toward(merlowe, fig.global_position)
 	f.face_toward(fig, merlowe.global_position)
@@ -538,7 +538,7 @@ func _board(c: Combatant, delay: float) -> void:
 		return
 	var walker := c.get_parent() as FieldWalker
 	if walker:
-		await f.walk_party_to(BUS_DOOR + Vector3(0, 0, -0.3), BUS_DOOR + Vector3(0, 0, 2.0), 2.0)
+		await f.walk_party_to(BUS_DOOR + Vector3(0, 0, -0.3), BUS_DOOR + Vector3(0, 0, 2.0), 2.0, 0.25, false)
 		Actor.fade(c, 0.0, 0.5)
 		return
 	var to := BUS_DOOR + Vector3(0, 0, -0.3)

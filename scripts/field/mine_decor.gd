@@ -997,6 +997,7 @@ func _wall_dressing() -> void:
 	var walls := get_parent().get_node_or_null("Geometry")
 	if walls == null:
 		return
+	var secret_spot := spot("secret") if kind == "cave" else null
 	var every := 3 if kind == "cave" else 5
 	var n := 0
 	for w in walls.get_children():
@@ -1010,6 +1011,8 @@ func _wall_dressing() -> void:
 			continue  # (opened up: the hidden way out of the Compound)
 		var out: Vector3 = box.get_meta("out", Vector3.ZERO)
 		var face := box.position - out * (box.size.z / 2.0)
+		if secret_spot != null and Vector2(face.x - secret_spot.position.x, face.z - secret_spot.position.z).length() < 2.0:
+			continue  # keep timber posts/rocks clear of the secret passage mouth
 		if n % every == 0:
 			# A timber against the wall: flat on it, no taller than it, and on
 			# the wall itself (hidden with it when it's cut away), so it never

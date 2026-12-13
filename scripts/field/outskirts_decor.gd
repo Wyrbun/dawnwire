@@ -1398,7 +1398,7 @@ func _night_ending() -> void:
 	# tent's last word now.) Inside, Wyr asks her about the Mysterious
 	# Door; then the morning (the debriefing).
 	f.camera.hold_shot(Vector3(-2.2, 3.4, 11.2), Vector3(-6.4, 0.8, 5.2), 1.4)
-	await f.walk_party_to(Debriefing.TENT_DOOR, Debriefing.TENT_DOOR + Vector3(0, 0, 2.0), 1.5)
+	await f.walk_party_to(Debriefing.TENT_DOOR, Debriefing.TENT_DOOR + Vector3(0, 0, 2.0), 1.5, 0.25, false)
 	await get_tree().create_timer(0.3).timeout
 	await f._fade_to(1.0)
 	f.talk_ui.clear()
