@@ -1138,10 +1138,10 @@ func _decor_holds_fade() -> bool:
 
 ## In a scene: the party walks over to `spot` (the leader along the room's
 ## walking grid if it has one, round things; the others falling in either
-## side) and turns to face `face_at`. If the party is too far away, obstructed
-## by a long detour, or the screen is already faded to black, briefly fades and
-## places everyone cleanly in formation instead of slow-walking or getting stuck.
-func walk_party_to(spot: Vector3, face_at: Vector3, speed := 2.6, stagger := 0.25, allow_fade := true) -> void:
+## side) and turns to face `face_at`. When `allow_fade` is true and the party
+## is too far away or blocked by a long detour (or already on a black curtain),
+## briefly fades and places everyone cleanly in formation.
+func walk_party_to(spot: Vector3, face_at: Vector3, speed := 2.6, stagger := 0.25, allow_fade := false) -> void:
 	var decor := room.get_node_or_null("Decor")
 	var nav: FieldNav = decor.get("nav") if decor and "nav" in decor else null
 	# Make sure the target spot itself isn't inside crates, walls, or a fuselage.
@@ -1273,7 +1273,7 @@ func face_group(people: Array, distance := 2.6, speed := 3.6) -> void:
 				break
 	spot.y = leader.global_position.y
 	# (Thiago, 6 Dec: it took a while.) A brisk walk, everyone at once.
-	await walk_party_to(spot, Vector3(centre.x, spot.y, centre.z), speed, 0.08)
+	await walk_party_to(spot, Vector3(centre.x, spot.y, centre.z), speed, 0.08, true)
 	var party_mid := Vector3.ZERO
 	for w in party:
 		party_mid += w.global_position

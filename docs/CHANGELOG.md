@@ -5,6 +5,17 @@ Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
 
+## README screenshots from Story Mode (13 Dec)
+
+- **New README images (`README.md`, `docs/screenshots/`):** the top image is now an animated Story Mode fight (`story-battle.webp`: Wyr's combo on the Haywire Automaton), followed by six Story Mode stills (`story-geldast`, `story-haywire`, `story-camp-night`, `story-southern-fields`, `story-hallingbough`, `story-estar`) and a smaller Boss Rush section. Re-recorded `golem.webp`, `combo.webp`, `gale-maw.webp` and `victory.webp` with the current animation polish. `shadowflare`, `ragdoll` and `title-v1` are no longer shown.
+- **Capture scripts (`tests/_shotstory.gd`, `tests/_gifstory.gd`):** not tests (skipped by the suite, like the other `_shot*` / `_gif*` scripts). `_shotstory.gd` starts a debug chapter (`CH`) and saves stills at given times (`TIMES`), advancing dialogue every `ADV` seconds; `_gifstory.gd` records a Wyr combo in a story fight (default: chapter 18, the Haywire Automaton) as frames for an animated WebP.
+
+## Cutscene walk-fade safety & Bandit Camp camera cuts (13 Dec)
+
+- **Safer walk fade-to-place (`field_scene.gd`, `outskirts_decor.gd`, `debriefing.gd`):** defaulted `FieldScene.walk_party_to()`'s `allow_fade` to `false` so choreographed cutscene walks never skip with a blink, while still allowing `allow_fade = true` on far NPC/group triggers (Quartermaster, `face_group()`) or when already on a black curtain (`holds_fade_on_enter()`).
+- **Bandit Camp camera cuts (`fields_decor.gd`):** added brief `_camera_cut_fade()` blinks when cutting out to the distant bunker hatch in `_bandit_camp_intro()` and `_play_hatch_open_cutscene()`, and smoothed the inner hatch camera blend.
+
+
 ## Claude review fixes for commit 39a2a40 (13 Dec)
 
 - **Move pose accuracy (`figure_anim.gd`):** bypassed `_smooth_pose()` while a combat move, sequence, or flurry is active (smoothing only idle and locomotion), and snapped `_armed_w` and `_ready_stance_w` to `0.0` when `play()` or `_start_seq()` starts so weapon holds, kicks, and Arcane Barrier hands never lag or inherit stance offsets.

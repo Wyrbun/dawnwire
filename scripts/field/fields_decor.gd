@@ -1495,7 +1495,7 @@ func _build_relay() -> void:
 	], func() -> void: _trip_relay_latch(), 6.5, Vector3(1, 0, 0))
 
 	# Side-alcove chest locked behind a rusted grate on the north edge until the Marble Bag latch trips.
-	_chest("fields_relay_cache", Vector3(0.5, 2.6, -14.1), 0.0, {"marks": 120}, "fields_relay_latch")
+	var cache := _chest("fields_relay_cache", Vector3(0.5, 2.6, -14.1), 0.0, {"marks": 120}, "fields_relay_latch")
 	if not FieldState.flag("fields_relay_latch"):
 		_grate = Props.node(self, Vector3(0.5, 2.6, -13.1))
 		_grate.name = "AlcoveGrate"
@@ -2445,7 +2445,8 @@ func _trip_bandit_noise() -> bool:
 
 func _play_hatch_open_cutscene(f: FieldScene) -> void:
 	await f.scene_begin(true)
-	f.camera.hold_shot(Vector3(-9.5, 4.8, -1.2), Vector3(-17.0, 1.2, -7.2), 1.0)
+	await f._camera_cut_fade(func() -> void:
+		f.camera.hold_shot(Vector3(-9.5, 4.8, -1.2), Vector3(-17.0, 1.2, -7.2), 1.0))
 	await get_tree().create_timer(0.45).timeout
 	# Swing the heavy steel bunker hatch lid open.
 	if _bandit_gate and is_instance_valid(_bandit_gate):
@@ -2471,7 +2472,7 @@ func _play_hatch_open_cutscene(f: FieldScene) -> void:
 	# Automatically move Wyr straight to the open hatch and send them inside into Estar's Floor 5 PoV.
 	await f._fade_to(1.0)
 	f.place_party(Vector3(-15.0, 0.0, -7.0), deg_to_rad(90.0))
-	f.camera.hold_shot(Vector3(-11.8, 3.2, -3.2), Vector3(-16.2, 0.9, -7.0), 0.1)
+	f.camera.hold_shot(Vector3(-11.8, 3.2, -3.2), Vector3(-16.2, 0.9, -7.0), 0.35)
 	await f._fade_to(0.0)
 	await _enter_bunker_hatch(f)
 
@@ -2657,7 +2658,7 @@ func _bandit_rescue_ending(f: FieldScene) -> void:
 		if w.figure:
 			Actor.sheathe(w.figure, true)
 	var est_fig: Combatant = f.party[1].figure if f.party.size() > 1 else null
-	f.camera.hold_shot(Vector3(-9.5, 3.2, 1.4), Vector3(-14.0, 1.1, -3.2), 0.4)
+	f.camera.hold_shot(Vector3(-9.5, 3.2, 1.4), Vector3(-14.0, 1.1, -3.2), 0.0)
 	await f._fade_to(0.0)
 	await f.say("Scholar Hal", "Fresh air at last! Thank you both—we'll gather what's left of our notes and lead the apprentices east to Hallingbough Village until a fresh wagon arrives.", "albert", hal, "happy")
 	await f.say("Scholar Lin", "Come along, Estar. Once we're back in Geldast, the Academy will want a full report.", "merlowe", lin)
@@ -2688,7 +2689,8 @@ func _bandit_camp_intro(f: FieldScene) -> void:
 			"cloth": Color(0.28, 0.20, 0.16), "cloth2": Color(0.18, 0.18, 0.18)}, Vector3(-12.6, 0.0, -4.2), deg_to_rad(55.0))
 	if _bandit_gate and is_instance_valid(_bandit_gate):
 		_bandit_gate.rotation_degrees.x = -75.0
-	f.camera.hold_shot(Vector3(-8.5, 4.8, 0.2), Vector3(-17.0, 1.2, -7.2), 1.6)
+	await f._camera_cut_fade(func() -> void:
+		f.camera.hold_shot(Vector3(-8.5, 4.8, 0.2), Vector3(-17.0, 1.2, -7.2), 1.6))
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(b1, "position", Vector3(-17.1, 0.0, -7.0), 1.1)
 	tw.tween_property(b2, "position", Vector3(-17.1, 0.0, -7.0), 1.35)

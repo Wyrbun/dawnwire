@@ -13,16 +13,27 @@ A PS1-style look with a furry cast: low-poly animal heroes and enemies, smooth
 fluid animation with battle-ready stances and target lock-on, a retro screen
 filter (Normal, Light or Off), and a place for every arena.
 
-![A party of four against the Stone Golem: everyone moves at once while the Golem's attacks are revealed late on the floor](docs/screenshots/golem.webp)
+![Story Mode: Wyr's combo on the Haywire Automaton, with timed presses, Perfects and the Double Slash Art discovered mid-combo](docs/screenshots/story-battle.webp)
+
+### Story Mode
 
 | | |
 |---|---|
-| ![A Knight combo: timed presses, Perfects and a secret Art revealed mid-combo](docs/screenshots/combo.webp) | ![Living Armor's Shadowflare: the party splits up to hit the Shadow Sprites](docs/screenshots/shadowflare.webp) |
-| **Combos and Arts:** fill the bar, hit each timing as the ring closes in, and find secret Arts mid-combo | **Living Armor:** hit each Shadow Sprite before the circle fills the room |
-| ![Gale Maw: Gale Lanes, Gust Sprites and a cliff edge](docs/screenshots/gale-maw.webp) | ![A knocked-out Knight thrown across the arena by a Golem Smash, as a physics ragdoll](docs/screenshots/ragdoll.webp) |
-| **Gale Maw:** dodge the Gale Lanes and push the Gust Sprites off the ledge | **Strong blows throw you:** a Smash sends a downed fighter flying |
-| ![The last enemy falls in slow motion, then the Victory panel with an S rank and the Fight summary](docs/screenshots/victory.webp) | ![Title screen](docs/screenshots/title-v1.png) |
-| **Every fight is ranked:** the last enemy falls in slow motion, then a rank for Health, Timing, Reading and Pace, with a summary of where it came from | **Title screen:** an arena turns slowly behind Boss Rush, Tutorial, Round Select and more |
+| ![Arriving in Geldast by Frontier Crawler, with Aurora's voice in the bottom bar](docs/screenshots/story-geldast.webp) | ![Wyr's turn against the Haywire Automaton: the timeline, the command menu and the target ring](docs/screenshots/story-haywire.webp) |
+| **Geldast:** the Castle Town, built from what the old world left behind | **Story bosses:** the Haywire Automaton, fought where you meet it |
+| ![The Royal Guard camp at night, gathered round the fire](docs/screenshots/story-camp-night.webp) | ![Ruins in the Southern Fields: a walled yard of poured concrete by the road](docs/screenshots/story-southern-fields.webp) |
+| **The camp at night:** the Prologue's soldiers, scholars and a long day behind them | **The Southern Fields:** pieces of a world nobody quite remembers |
+| ![Hallingbough Village: the windmill, the well and a worried crowd in the square](docs/screenshots/story-hallingbough.webp) | ![Wyr meets Estar, an Academy apprentice, deep in the bandits' bunker](docs/screenshots/story-estar.webp) |
+| **Hallingbough Village:** towns to talk in, shop at and rest in | **Estar joins:** a Mage with her own stealth chapter and Skill Paths |
+
+### Boss Rush
+
+| | |
+|---|---|
+| ![A party of four against the Stone Golem: everyone moves at once while the Golem's attacks are revealed late on the floor](docs/screenshots/golem.webp) | ![A Knight combo: timed presses, Perfects and a secret Art revealed mid-combo](docs/screenshots/combo.webp) |
+| **Stone Golem:** everyone moves at once while its attacks are revealed late on the floor | **Combos and Arts:** fill the bar, hit each timing as the ring closes in, and find secret Arts mid-combo |
+| ![Gale Maw: Gale Lanes, Gust Sprites and knockdowns](docs/screenshots/gale-maw.webp) | ![The last enemy falls in slow motion, then the Victory panel with an S rank and the Fight summary](docs/screenshots/victory.webp) |
+| **Gale Maw:** dodge the Gale Lanes and push the Gust Sprites off the ledge | **Every fight is ranked:** the last enemy falls in slow motion, then a rank for Health, Timing, Reading and Pace |
 
 ## What's in it
 

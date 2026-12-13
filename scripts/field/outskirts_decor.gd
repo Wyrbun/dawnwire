@@ -786,7 +786,7 @@ func _pouch_scene() -> void:
 	var meet := qm.global_position + dir * 1.85
 	if nav and nav.inside_obstacle(meet, 0.45):
 		meet = qm.global_position + Vector3(-0.75, 0.0, 0.66).normalized() * 1.95
-	await field.walk_party_to(meet, qm.global_position, 3.0)
+	await field.walk_party_to(meet, qm.global_position, 3.0, 0.25, true)
 	field.face_toward(qm, field.leader.global_position)
 	field.frame([qm.global_position] + field.party_points())
 	await field.say("Quartermaster", "Then you'll want one of these. A field pouch: potions for cuts and burns, ethers for when a caster's running on fumes, and a revive draught. Pray you don't need that last one.", "quartermaster", qm)
@@ -1398,7 +1398,7 @@ func _night_ending() -> void:
 	# tent's last word now.) Inside, Wyr asks her about the Mysterious
 	# Door; then the morning (the debriefing).
 	f.camera.hold_shot(Vector3(-2.2, 3.4, 11.2), Vector3(-6.4, 0.8, 5.2), 1.4)
-	await f.walk_party_to(Debriefing.TENT_DOOR, Debriefing.TENT_DOOR + Vector3(0, 0, 2.0), 1.5, 0.25, false)
+	await f.walk_party_to(Debriefing.TENT_DOOR, Debriefing.TENT_DOOR + Vector3(0, 0, 2.0), 1.5)
 	await get_tree().create_timer(0.3).timeout
 	await f._fade_to(1.0)
 	f.talk_ui.clear()
