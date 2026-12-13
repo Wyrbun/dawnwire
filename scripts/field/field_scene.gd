@@ -1789,6 +1789,9 @@ func _resume(f: FieldFight) -> void:
 	for i in mini(f.party_hp.size(), FieldState.hp.size()):
 		var hp := int(f.party_hp[i])
 		FieldState.hp[i] = maxi(hp, 1)  # a downed member comes round after the fight
+	if f.outcome == "victory":
+		for drop_item in f.drops:
+			FieldState.add_pouch_item(String(drop_item), 1)
 	match f.outcome:
 		"defeat":
 			for i in FieldState.hp.size():

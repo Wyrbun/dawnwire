@@ -37,7 +37,7 @@ static func _geldast(parent: Node, width: float) -> MemoryPanel:
 
 
 static func _audience(parent: Node, width: float) -> MemoryPanel:
-	var p := MemoryPanel.make(parent, ROOMS + "geldast_castle.tscn", width)
+	var p := MemoryPanel.make(parent, ROOMS + "castle_throne.tscn", width)
 	var wyr := Actor.make(p.stage, KNIGHT, Vector3(0.0, 0.0, -3.4), PI)
 	FieldScene.wyr_gear(wyr)
 	Actor.sheathe(wyr, true)

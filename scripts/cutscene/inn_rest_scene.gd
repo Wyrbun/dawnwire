@@ -98,10 +98,11 @@ static func _build_room(host: Node3D, include_estar: bool) -> Dictionary:
 		for lz: float in [-0.36, 0.36]:
 			Props.tbox(root, Vector3(0.09, 0.74, 0.09), desk_at + Vector3(lx, 0.37, lz), WOOD_DARK, "wood")
 	# Stool for Wyr behind the desk (facing north toward the desk).
-	Props.tbox(root, Vector3(0.50, 0.06, 0.50), desk_at + Vector3(0.0, 0.46, 0.78), WOOD_DARK.lightened(0.06), "wood")
-	for sx: float in [-0.18, 0.18]:
-		for sz: float in [-0.18, 0.18]:
-			Props.tbox(root, Vector3(0.06, 0.44, 0.06), desk_at + Vector3(sx, 0.22, 0.78 + sz), WOOD_DARK, "wood")
+	# Seat top at Y = 0.46 with inset legs so Wyr's thighs/shins sit cleanly clear while writing or swiveling.
+	Props.tbox(root, Vector3(0.42, 0.05, 0.42), desk_at + Vector3(0.0, 0.435, 0.78), WOOD_DARK.lightened(0.06), "wood")
+	for sx: float in [-0.14, 0.14]:
+		for sz: float in [-0.14, 0.14]:
+			Props.tbox(root, Vector3(0.05, 0.42, 0.05), desk_at + Vector3(sx, 0.21, 0.78 + sz), WOOD_DARK, "wood")
 	# Albert's open ruled notebook, inkwell & quill, and warm desk lantern.
 	Props.box(root, Vector3(0.42, 0.02, 0.30), desk_at + Vector3(0.02, 0.81, 0.12), Color(0.26, 0.20, 0.14))
 	Props.box(root, Vector3(0.38, 0.025, 0.26), desk_at + Vector3(0.02, 0.82, 0.12), PAPER)
@@ -116,7 +117,7 @@ static func _build_room(host: Node3D, include_estar: bool) -> Dictionary:
 	wyr.remove_from_group("combatants")
 	FieldScene.wyr_gear(wyr)
 	Actor.sheathe(wyr, true)
-	Actor.sit(wyr, true, 0.47)
+	Actor.sit(wyr, true, 0.50)
 	_apply_writing_hold(wyr, true, true)
 	Actor.loop_sequence(wyr, WRITE_SEQ, 1.55)
 	var estar: Combatant = null
@@ -156,8 +157,10 @@ static func play_note_writing(f: FieldScene, host: Node3D) -> void:
 ## with 3 live MemoryPanels, checks if she's sure, relays Aurora's Architect memories
 ## with classic Wyr brevity, and both turn in for the night.
 static func play_hallingbough_recap(f: FieldScene, host: Node3D) -> void:
+	var prev_music := Sfx.current_music()
 	await f.scene_begin(true)
 	await f._fade_to(1.0)
+	Sfx.music("inn_recap")
 	var room := _build_room(host, true)
 	var root: Node3D = room["root"]
 	var wyr: Combatant = room["wyr"]
@@ -269,6 +272,8 @@ static func play_hallingbough_recap(f: FieldScene, host: Node3D) -> void:
 		panel_layer.queue_free()
 	if is_instance_valid(root):
 		root.queue_free()
+	if prev_music != "":
+		Sfx.music(prev_music)
 	await f.get_tree().create_timer(0.7).timeout
 	await f._fade_to(0.0)
 	f.show_message("HP restored. Your Potions, Ethers and Revives are topped up.")

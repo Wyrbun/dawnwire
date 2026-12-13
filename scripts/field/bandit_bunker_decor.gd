@@ -428,13 +428,7 @@ func _build_floor_2(rng: RandomNumberGenerator) -> void:
 	_supply_cluster(Vector3(-11.4, 0.0, -7.8), rng)
 	Props.tbox(self, Vector3(1.1, 0.9, 1.0), Vector3(-11.5, 0.45, -2.4), WOOD, "wood", Vector3(0, 12, 0))
 	_solid(Vector3(1.3, 1.0, 1.2), Vector3(-11.5, 0.5, -2.4))
-	var nw_chest := _chest("bunker_f2_nw_chest", Vector3(-9.2, 0.0, -8.4), 0.0, {"marks": 120})
-	var nw_open := nw_chest.get_node_or_null("Open")
-	if nw_open:
-		nw_open.set_meta("on_talk", func(f: FieldScene):
-			await _open_chest(f, nw_chest)
-			FieldState.pouch["Potion"] = int(FieldState.pouch.get("Potion", 0)) + 1
-			f.show_message("Found a Potion too."))
+	_chest("bunker_f2_nw_chest", Vector3(-9.2, 0.0, -8.4), 0.0, {"marks": 120, "pouch": {"Potion": 1}})
 
 	# SW Supply Room: salvaged concrete blocks, stolen Geldast academy supply crates.
 	_supply_cluster(Vector3(-11.2, 0.0, 7.6), rng)
@@ -448,14 +442,7 @@ func _build_floor_2(rng: RandomNumberGenerator) -> void:
 
 	# NE Supply Room: crates, barrels & loot chest (Ether + Revive).
 	_supply_cluster(Vector3(11.4, 0.0, -7.8), rng)
-	var ne_chest := _chest("bunker_f2_ne_chest", Vector3(9.2, 0.0, -8.4), 0.0, {"marks": 80})
-	var ne_open := ne_chest.get_node_or_null("Open")
-	if ne_open:
-		ne_open.set_meta("on_talk", func(f: FieldScene):
-			await _open_chest(f, ne_chest)
-			FieldState.pouch["Ether"] = int(FieldState.pouch.get("Ether", 0)) + 1
-			FieldState.pouch["Revive"] = int(FieldState.pouch.get("Revive", 0)) + 1
-			f.show_message("Found an Ether and a Revive too!"))
+	_chest("bunker_f2_ne_chest", Vector3(9.2, 0.0, -8.4), 0.0, {"marks": 80, "pouch": {"Ether": 1, "Revive": 1}})
 
 	# SE Supply Room: corrugated scrap stacks & oil drums.
 	_supply_cluster(Vector3(11.2, 0.0, 7.6), rng)

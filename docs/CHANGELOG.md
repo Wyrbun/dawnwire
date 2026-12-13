@@ -5,10 +5,12 @@ Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
 
-## README screenshots from Story Mode (13 Dec)
+## Inn crash & stool fix, pouch caps & new music tracks (13 Dec)
 
-- **New README images (`README.md`, `docs/screenshots/`):** the top image is now an animated Story Mode fight (`story-battle.webp`: Wyr's combo on the Haywire Automaton), followed by six Story Mode stills (`story-geldast`, `story-haywire`, `story-camp-night`, `story-southern-fields`, `story-hallingbough`, `story-estar`) and a smaller Boss Rush section. Re-recorded `golem.webp`, `combo.webp`, `gale-maw.webp` and `victory.webp` with the current animation polish. `shadowflare`, `ragdoll` and `title-v1` are no longer shown.
-- **Capture scripts (`tests/_shotstory.gd`, `tests/_gifstory.gd`):** not tests (skipped by the suite, like the other `_shot*` / `_gif*` scripts). `_shotstory.gd` starts a debug chapter (`CH`) and saves stills at given times (`TIMES`), advancing dialogue every `ADV` seconds; `_gifstory.gd` records a Wyr combo in a story fight (default: chapter 18, the Haywire Automaton) as frames for an animated WebP.
+- **Inn recap crash & stool clipping (`estar_recap_panels.gd`, `inn_rest_scene.gd`):** fixed `_audience()` loading the nonexistent `geldast_castle.tscn` (changed to `castle_throne.tscn`); trimmed the Inn desk stool seat (`0.42 × 0.05 × 0.42`, top at `Y = 0.46`, inset legs) and raised Wyr's seated height to `0.50` so legs no longer clip through the stool while writing or swiveling.
+- **Pouch limits, overflow auto-heal & chest popups (`field_state.gd`, `mine_decor.gd`, `fields_decor.gd`, `bandit_bunker_decor.gd`, `outskirts_decor.gd`, `hallingbough_decor.gd`, `field_fight_director.gd`, `field_scene.gd`):** added `FieldState.add_pouch_item()` enforcing `pouch_cap()` (3 Potions, 2 Ethers, 1 Revive + upgrades) with any excess immediately healing the lowest-HP party member by 35% max HP; moved chest pouch drops natively into `_open_chest()`'s `announce()` popup (eliminating separate yellow top-banner notices); reduced Act 1 chest Potion drops from 6 to 2; capped Doran's shop against `pouch_cap()`; and dropped the unused `cache` local in `fields_decor.gd`.
+- **New music (`audio/music/inn_recap.mp3`, `audio/music/dark_forest.mp3`, `inn_rest_scene.gd`):** added *RPG Never Go Full Bard* (Hitctrl) for the Hallingbough Inn recap cutscene (restoring the previous room track afterward) and *Dark Forest Theme* (cynicmusic) ready for the Northern Forest dungeon.
+
 
 ## Cutscene walk-fade safety & Bandit Camp camera cuts (13 Dec)
 

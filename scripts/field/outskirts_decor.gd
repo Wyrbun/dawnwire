@@ -1551,8 +1551,8 @@ func _abandoned_supplies() -> void:
 			tw.tween_property(lid, "rotation_degrees:x", -85.0, 0.25)
 			await tw.finished
 			FieldState.marks += 100
-			FieldState.pouch["Potion"] = int(FieldState.pouch.get("Potion", 0)) + 1
-			await f.announce("Found *100 Marks* and a *Potion*.")
+			var res := FieldState.add_pouch_item("Potion", 1)
+			await f.announce("Found *100 Marks* and %s." % FieldState.describe_pouch_gain("Potion", 1, res))
 			open_node.remove_from_group("talkable"))
 
 

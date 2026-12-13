@@ -662,8 +662,6 @@ func _finish_and_return() -> void:
 	for m in battle.party:
 		fight.party_hp.append(m.hp)
 	fight.pouch = battle.pouch.duplicate()
-	for item in fight.drops:
-		fight.pouch[item] = int(fight.pouch.get(item, 0)) + 1
 	fight.beaten = []
 	for e in battle.enemies:
 		if e.is_down or e.hp <= 0:

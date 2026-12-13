@@ -721,13 +721,29 @@ func _open_chest(f: FieldScene, c: Node3D) -> void:
 	await tween.finished
 	_sound(MineDecor.tone(140.0, 0.08), -16.0)
 	var contents: Dictionary = c.get_meta("contents")
+	var parts: Array[String] = []
 	if contents.has("item"):
 		var item_id := String(contents["item"])
 		FieldState.gain_item(item_id)
-		await f.announce("Found the *%s*." % Equipment.item_name(item_id))
-	elif contents.has("marks"):
-		FieldState.marks += int(contents["marks"])
-		await f.announce("Found *%d Marks*." % int(contents["marks"]))
+		parts.append("the *%s*" % Equipment.item_name(item_id))
+	if contents.has("marks"):
+		var amt := int(contents["marks"])
+		FieldState.marks += amt
+		parts.append("*%d Marks*" % amt)
+	if contents.has("pouch"):
+		var p_dict: Dictionary = contents["pouch"]
+		for p_key in p_dict:
+			var item_name := String(p_key)
+			var qty := int(p_dict[p_key])
+			var res := FieldState.add_pouch_item(item_name, qty)
+			parts.append(FieldState.describe_pouch_gain(item_name, qty, res))
+	if parts.size() == 1:
+		await f.announce("Found %s." % parts[0])
+	elif parts.size() == 2:
+		await f.announce("Found %s and %s." % [parts[0], parts[1]])
+	elif parts.size() > 2:
+		var lead := ", ".join(parts.slice(0, parts.size() - 1))
+		await f.announce("Found %s, and %s." % [lead, parts[parts.size() - 1]])
 
 
 ## A gate of bars that a lever opens (flag `flag`): the bars slide down into

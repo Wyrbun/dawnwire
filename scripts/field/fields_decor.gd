@@ -302,14 +302,8 @@ func _build_causeway() -> void:
 				])
 	})
 
-	# Off-road cache tucked under the shelter roof (75 Marks + 1 Potion).
-	var pack := _chest("fields_causeway_pack", Vector3(12.6, 0.0, -10.6), -90.0, {"marks": 75})
-	var open_node := pack.get_node_or_null("Open")
-	if open_node:
-		open_node.set_meta("on_talk", func(f: FieldScene):
-			await _open_chest(f, pack)
-			FieldState.pouch["Potion"] = int(FieldState.pouch.get("Potion", 0)) + 1
-			f.show_message("Found a Potion too."))
+	# Off-road cache tucked under the shelter roof (75 Marks).
+	_chest("fields_causeway_pack", Vector3(12.6, 0.0, -10.6), -90.0, {"marks": 75})
 
 	# Crossroads wooden signpost at the junction.
 	var sign_at := Vector3(-4.6, 0.0, -4.4)
@@ -847,13 +841,7 @@ func _build_beach() -> void:
 	for rib: float in [-4.8, -3.9, -3.0]:
 		Props.tbox(self, Vector3(0.22, 1.45, 0.24), Vector3(rib, 0.65, 24.4), WOOD_DARK, "wood", Vector3(-18, 8, 12))
 	Props.rubble(self, Vector3(3.6, 0, 24.0), 1.8, 5, rng, [C_ROCK, Props.RUST_DARK])
-	var cove_chest := _chest("fields_beach_cache", Vector3(1.8, 0.0, 24.1), 180.0, {"marks": 85})
-	var cove_open := cove_chest.get_node_or_null("Open")
-	if cove_open:
-		cove_open.set_meta("on_talk", func(f: FieldScene):
-			await _open_chest(f, cove_chest)
-			FieldState.pouch["Potion"] = int(FieldState.pouch.get("Potion", 0)) + 1
-			f.show_message("Found a Potion too."))
+	_chest("fields_beach_cache", Vector3(1.8, 0.0, 24.1), 180.0, {"marks": 85})
 
 	_beach_vistas(rng)
 
@@ -1170,13 +1158,7 @@ func _build_hidden_cave() -> void:
 	Props.tbox(self, Vector3(5.4, 0.12, 4.4), Vector3(0.0, 0.06, 16.6), C_CONCRETE.darkened(0.18), "concrete")
 	Props.lantern(self, Vector3(-2.6, 0.0, 14.8), 1.9)
 	Props.lantern(self, Vector3(2.6, 0.0, 14.8), 1.9)
-	var vault_chest := _chest("fields_hidden_cave_chest", Vector3(0.0, 0.24, 16.6), 180.0, {"marks": 200})
-	var vault_open := vault_chest.get_node_or_null("Open")
-	if vault_open:
-		vault_open.set_meta("on_talk", func(f: FieldScene):
-			await _open_chest(f, vault_chest)
-			FieldState.pouch["Potion"] = int(FieldState.pouch.get("Potion", 0)) + 2
-			f.show_message("Found 2 Potions too."))
+	_chest("fields_hidden_cave_chest", Vector3(0.0, 0.24, 16.6), 180.0, {"marks": 200, "pouch": {"Potion": 1}})
 
 	Props.tbox(self, Vector3(1.1, 1.0, 1.1), Vector3(-7.4, 0.5, 16.8), WOOD_DARK, "wood", Vector3(0, 14, 0), false, true)
 	Props.tbox(self, Vector3(0.9, 0.85, 0.9), Vector3(-6.2, 0.425, 17.5), WOOD, "wood", Vector3(0, -18, 0), false, true)
@@ -1495,7 +1477,7 @@ func _build_relay() -> void:
 	], func() -> void: _trip_relay_latch(), 6.5, Vector3(1, 0, 0))
 
 	# Side-alcove chest locked behind a rusted grate on the north edge until the Marble Bag latch trips.
-	var cache := _chest("fields_relay_cache", Vector3(0.5, 2.6, -14.1), 0.0, {"marks": 120}, "fields_relay_latch")
+	_chest("fields_relay_cache", Vector3(0.5, 2.6, -14.1), 0.0, {"marks": 120}, "fields_relay_latch")
 	if not FieldState.flag("fields_relay_latch"):
 		_grate = Props.node(self, Vector3(0.5, 2.6, -13.1))
 		_grate.name = "AlcoveGrate"
@@ -1858,13 +1840,7 @@ func _build_threshold() -> void:
 	Ledge.make(self, Vector3(18.5, 2.6, -14.0), Vector3(22.1, 2.6, -14.0), true, 1.0, {
 		"name": "HallingboughWatchHop",
 	})
-	var watch_chest := _chest("fields_threshold_chest", Vector3(24.2, 2.6, -14.0), -90.0, {"marks": 150})
-	var watch_open := watch_chest.get_node_or_null("Open")
-	if watch_open:
-		watch_open.set_meta("on_talk", func(f: FieldScene):
-			await _open_chest(f, watch_chest)
-			FieldState.pouch["Ether"] = int(FieldState.pouch.get("Ether", 0)) + 1
-			f.show_message("Found an Ether too."))
+	_chest("fields_threshold_chest", Vector3(24.2, 2.6, -14.0), -90.0, {"marks": 150, "pouch": {"Ether": 1}})
 
 	# --- Upper-West Bandit Camp Trailhead (X = -27.5, Z = -13.0) ---
 	# Spiked timber barricade pulled half-aside, lantern post, and ambushed Geldast blue-canvas wagon.
@@ -2288,13 +2264,7 @@ func _build_bandit_camp() -> void:
 	# 6. Smuggler's Container (X = -12.0..-5.0, Z = -15.9..-11.1) — Gong marble vantage + drop-down to Bunker!
 	_platform(Vector3(-8.5, 2.6, -13.5), Vector3(7.0, 2.6, 4.8), C_CONCRETE.darkened(0.12), "container")
 	Ledge.make(self, Vector3(-10.6, 2.6, -11.5), Vector3(-10.6, 0.0, -8.8), false, 0.75, {"name": "BanditContainerDrop"})
-	var stash_chest := _chest("fields_bandit_container_chest", Vector3(-6.4, 2.6, -14.8), 0.0, {"marks": 140})
-	var stash_open := stash_chest.get_node_or_null("Open")
-	if stash_open:
-		stash_open.set_meta("on_talk", func(f: FieldScene):
-			await _open_chest(f, stash_chest)
-			FieldState.pouch["Potion"] = int(FieldState.pouch.get("Potion", 0)) + 1
-			f.show_message("Found a Potion too."))
+	_chest("fields_bandit_container_chest", Vector3(-6.4, 2.6, -14.8), 0.0, {"marks": 140})
 
 	# Suspended Scrap-Metal Alarm Gong / Noise Rig at (-10.5, 0, -1.8) fed by gravity-arc Marble Rail!
 	var hatch_open := FieldState.flag("fields_bandit_hatch_open")
@@ -2372,13 +2342,7 @@ func _build_bandit_camp() -> void:
 	# Bandit Chief's Pavilion Tent & Captain's Strongbox in the SW corner (-20.8, 0, 9.2).
 	_bandit_tent(Vector3(-20.8, 0.0, 9.2), 90.0, Color(0.48, 0.16, 0.16), 1.35)
 	Props.lantern(self, Vector3(-17.8, 0.0, 6.4), 1.9)
-	var chief_chest := _chest("fields_bandit_chief_chest", Vector3(-18.6, 0.0, 12.8), 90.0, {"marks": 180})
-	var chief_open := chief_chest.get_node_or_null("Open")
-	if chief_open:
-		chief_open.set_meta("on_talk", func(f: FieldScene):
-			await _open_chest(f, chief_chest)
-			FieldState.pouch["Ether"] = int(FieldState.pouch.get("Ether", 0)) + 1
-			f.show_message("Found an Ether too."))
+	_chest("fields_bandit_chief_chest", Vector3(-18.6, 0.0, 12.8), 90.0, {"marks": 180, "pouch": {"Ether": 1}})
 
 	# --- Perimeter Framing: Grounded Rocky Hollow Bluffs (leaving East Z = -2.5..+6.5 clear) ---
 	for r_edge: Array in [

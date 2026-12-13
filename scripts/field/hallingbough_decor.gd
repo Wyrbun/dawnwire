@@ -688,9 +688,9 @@ func _at_provisioner(f: FieldScene, doran: Combatant) -> void:
 	await f.say("Doran", "Road's rough with bandits about. Need Potions or Ethers before heading back out?", "albert", doran)
 	while true:
 		var opts := PackedStringArray([
-			"Buy Potion (20 Marks) — have %d" % int(FieldState.pouch.get(Items.POTION, 0)),
-			"Buy Ether (30 Marks) — have %d" % int(FieldState.pouch.get(Items.ETHER, 0)),
-			"Buy Revive (50 Marks) — have %d" % int(FieldState.pouch.get(Items.REVIVE, 0)),
+			"Buy Potion (20 Marks) — have %d/%d" % [int(FieldState.pouch.get(Items.POTION, 0)), FieldState.pouch_cap(Items.POTION)],
+			"Buy Ether (30 Marks) — have %d/%d" % [int(FieldState.pouch.get(Items.ETHER, 0)), FieldState.pouch_cap(Items.ETHER)],
+			"Buy Revive (50 Marks) — have %d/%d" % [int(FieldState.pouch.get(Items.REVIVE, 0)), FieldState.pouch_cap(Items.REVIVE)],
 			"Leave",
 		])
 		var pick: int = await f.talk_ui.choose(opts)
@@ -700,11 +700,14 @@ func _at_provisioner(f: FieldScene, doran: Combatant) -> void:
 		var prices := [20, 30, 50]
 		var item_key: String = items_list[pick]
 		var price: int = prices[pick]
+		if int(FieldState.pouch.get(item_key, 0)) >= FieldState.pouch_cap(item_key):
+			await f.say("Doran", "Your pouch can't hold any more %ss right now, friend." % item_key, "albert", doran)
+			continue
 		if FieldState.marks < price:
 			await f.say("Doran", "Short a few Marks for that one, friend.", "albert", doran)
 			continue
 		FieldState.marks -= price
-		FieldState.pouch[item_key] = int(FieldState.pouch.get(item_key, 0)) + 1
+		FieldState.add_pouch_item(item_key, 1)
 		Sfx.play("menu_confirm")
 		f.show_message("Bought 1 %s. (%d Marks left)" % [item_key, FieldState.marks])
 

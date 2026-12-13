@@ -370,6 +370,62 @@ static func pouch_cap(item: String) -> int:
 	return int(START_POUCH.get(item, 0)) + (1 if flag("pouch_cap_" + item) else 0)
 
 
+## Adds `amount` of a pouch item up to `pouch_cap(item)`. Any excess is
+## immediately used to heal the party member with the lowest current HP
+## (35% of max HP per excess item, matching a Potion).
+static func add_pouch_item(item: String, amount := 1) -> Dictionary:
+	if amount <= 0:
+		return {"stored": 0, "overflow": 0, "healed_name": "", "healed_hp": 0}
+	var cap := pouch_cap(item)
+	var cur := int(pouch.get(item, 0))
+	var room := maxi(cap - cur, 0)
+	var stored := mini(amount, room)
+	var overflow := amount - stored
+	if stored > 0:
+		pouch[item] = cur + stored
+	var healed_name := ""
+	var total_healed := 0
+	var heal_share := float(Items.info(Items.POTION)["heal"])
+	for _k in overflow:
+		var best_i := -1
+		var best_hp := 999999
+		var best_max := 0
+		for i in party.size():
+			var cid := class_id_of(i)
+			var st := stats_of(i, cid)
+			var mhp := int(st.get("hp", 100))
+			var chp := mhp if (i >= hp.size() or int(hp[i]) < 0) else int(hp[i])
+			if chp < mhp and chp < best_hp:
+				best_i = i
+				best_hp = chp
+				best_max = mhp
+		if best_i >= 0:
+			var gain := mini(ceili(float(best_max) * heal_share), best_max - best_hp)
+			if best_i < hp.size():
+				hp[best_i] = -1 if best_hp + gain >= best_max else best_hp + gain
+			total_healed += gain
+			if healed_name == "":
+				healed_name = member_name(best_i)
+			elif healed_name != member_name(best_i):
+				healed_name = "the party"
+	if total_healed > 0:
+		Sfx.play("heal_spell", -4.0)
+	return {"stored": stored, "overflow": overflow, "healed_name": healed_name, "healed_hp": total_healed}
+
+
+## Short human-readable description of a pouch item gain (for chest/reward popups).
+static func describe_pouch_gain(item: String, amount: int, res: Dictionary) -> String:
+	var label := ("*%d %ss*" % [amount, item]) if amount > 1 else ("*%s*" % item)
+	var overflow := int(res.get("overflow", 0))
+	if overflow <= 0:
+		return label
+	var healed_hp := int(res.get("healed_hp", 0))
+	var healed_name := String(res.get("healed_name", ""))
+	if healed_hp > 0:
+		return "%s (pouch full — healed %s for +%d HP)" % [label, healed_name, healed_hp]
+	return "%s (pouch full)" % label
+
+
 static func restock() -> bool:
 	var added := false
 	for item in START_POUCH:
