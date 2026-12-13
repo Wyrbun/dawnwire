@@ -163,9 +163,30 @@ static func spawn_stop(parent: Node3D, stop_cfg: Dictionary) -> Dictionary:
 	stop["bus"] = bus
 	stop["driver"] = driver
 	stop["collider"] = col
-	driver.set_meta("on_talk", func(f: FieldScene):
-		await talk_to_driver(f, stop))
+	attach_interactions(stop)
 	return stop
+
+
+## Makes both the Transport Driver and the Crawler's side boarding door
+## interactable (`talkable` group) so the player can fast-travel from either.
+static func attach_interactions(stop: Dictionary) -> void:
+	var driver: Combatant = stop.get("driver", null)
+	if driver != null and is_instance_valid(driver):
+		driver.add_to_group("talkable")
+		driver.set_meta("on_talk", func(f: FieldScene):
+			await talk_to_driver(f, stop))
+	var bus: Node3D = stop.get("bus", null)
+	if bus != null and is_instance_valid(bus):
+		var board := bus.get_node_or_null("CrawlerBoard") as Node3D
+		if board == null:
+			board = Node3D.new()
+			board.name = "CrawlerBoard"
+			board.position = Vector3(-1.60, 0.0, -0.10)
+			bus.add_child(board)
+		board.add_to_group("talkable")
+		board.set_meta("examine", "Fast Travel")
+		board.set_meta("on_talk", func(f: FieldScene):
+			await talk_to_driver(f, stop))
 
 
 static func _door_world(stop: Dictionary) -> Vector3:
@@ -175,6 +196,8 @@ static func _door_world(stop: Dictionary) -> Vector3:
 
 static func talk_to_driver(f: FieldScene, stop: Dictionary) -> void:
 	var driver: Combatant = stop["driver"]
+	if driver != null and is_instance_valid(driver):
+		f.face_toward(driver, f.leader.global_position)
 	var current_town_id := String(stop["town_id"])
 	var dests: Array = []
 	for t in unlocked_towns():
@@ -205,7 +228,7 @@ static func _play_departure(f: FieldScene, stop: Dictionary, dest: Dictionary) -
 	var col: CSGBox3D = stop.get("collider", null)
 	var door := _door_world(stop)
 	var door_y0 := Vector3(door.x, 0.0, door.z)
-	await f.scene_begin(true)
+	await f.scene_begin(true, false)
 	if col and is_instance_valid(col):
 		col.use_collision = false
 	f.camera.hold_shot(stop["cam_board_pos"], stop["cam_board_look"], 0.6)
@@ -257,7 +280,7 @@ static func play_arrival_if_pending(f: FieldScene, stop: Dictionary) -> bool:
 	var driver_pos: Vector3 = stop["driver_pos"]
 	var driver_yaw_deg: float = float(stop["driver_yaw_deg"])
 
-	await f.scene_begin(true)
+	await f.scene_begin(true, false)
 	if col and is_instance_valid(col):
 		col.use_collision = false
 	for w in f.party:
@@ -272,11 +295,36 @@ static func play_arrival_if_pending(f: FieldScene, stop: Dictionary) -> bool:
 	bob.tween_property(bus, "position:y", 0.0, 0.14)
 	var drive := bus.create_tween()
 	if stop.has("arrive_mid"):
-		drive.tween_property(bus, "position", stop["arrive_mid"], 0.95).set_trans(Tween.TRANS_LINEAR)
-		drive.tween_property(bus, "position", bus_pos, 1.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		drive.parallel().tween_property(bus, "rotation_degrees:y", bus_yaw_deg, 1.1).set_trans(Tween.TRANS_SINE)
+		var mid: Vector3 = stop["arrive_mid"]
+		var start_pos: Vector3 = stop["arrive_from"]
+		var start_yaw := deg_to_rad(float(stop.get("arrive_yaw_deg", bus_yaw_deg)))
+		var end_yaw := deg_to_rad(bus_yaw_deg)
+		# Leg 1: roll straight in through the gate to `arrive_mid` (XZ only so `bob` Y stays intact).
+		drive.tween_method(func(t: float) -> void:
+			bus.position.x = lerpf(start_pos.x, mid.x, t)
+			bus.position.z = lerpf(start_pos.z, mid.z, t), 0.0, 1.0, 0.90).set_trans(Tween.TRANS_LINEAR)
+		# Leg 2: smooth S-curve pull-over into `bus_pos`, turning with the curve tangent
+		# and straightening back up to `bus_yaw_deg` as it parks.
+		var p0 := Vector2(mid.x, mid.z)
+		var p3 := Vector2(bus_pos.x, bus_pos.z)
+		var handle := p0.distance_to(p3) * 0.36
+		var fwd0 := Vector2(-sin(start_yaw), -cos(start_yaw))
+		var fwd1 := Vector2(-sin(end_yaw), -cos(end_yaw))
+		var p1 := p0 + fwd0 * handle
+		var p2 := p3 - fwd1 * handle
+		drive.tween_method(func(t: float) -> void:
+			var u := 1.0 - t
+			var pt := u * u * u * p0 + 3.0 * u * u * t * p1 + 3.0 * u * t * t * p2 + t * t * t * p3
+			var tan_v := 3.0 * u * u * (p1 - p0) + 6.0 * u * t * (p2 - p1) + 3.0 * t * t * (p3 - p2)
+			bus.position.x = pt.x
+			bus.position.z = pt.y
+			if tan_v.length_squared() > 0.0001:
+				bus.rotation.y = atan2(-tan_v.x, -tan_v.y), 0.0, 1.0, 1.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	else:
-		drive.tween_property(bus, "position", bus_pos, 1.85).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		var start_pos: Vector3 = stop["arrive_from"]
+		drive.tween_method(func(t: float) -> void:
+			bus.position.x = lerpf(start_pos.x, bus_pos.x, t)
+			bus.position.z = lerpf(start_pos.z, bus_pos.z, t), 0.0, 1.0, 1.85).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	await drive.finished
 	bob.kill()
 	bus.position = bus_pos
@@ -289,7 +337,6 @@ static func play_arrival_if_pending(f: FieldScene, stop: Dictionary) -> bool:
 	f.camera.hold_shot(stop["cam_board_pos"], stop["cam_board_look"], 0.55)
 	driver.position = door_y0
 	driver.visible = true
-	Actor.fade(driver, 0.0, 0.01)
 	Actor.fade(driver, 1.0, 0.25)
 	var d_post := driver_pos - door_y0
 	if d_post.length() > 0.05:
@@ -304,7 +351,6 @@ static func play_arrival_if_pending(f: FieldScene, stop: Dictionary) -> bool:
 	for w in f.party:
 		w.visible = true
 		if w.figure:
-			Actor.fade(w.figure, 0.0, 0.01)
 			Actor.fade(w.figure, 1.0, 0.28)
 	await f.walk_party_to(exit_spot, exit_spot + Vector3(-sin(exit_face), 0.0, -cos(exit_face)) * 2.0, 2.4)
 	await f.scene_end()

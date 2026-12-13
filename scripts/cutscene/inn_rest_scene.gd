@@ -33,12 +33,12 @@ const WRITE_HOLD := {
 
 ## Relaxed seated upper body once Wyr stops writing and turns on the stool.
 const SEATED_RELAX := {
-	"Chest": Vector3(5, 0, 0),
+	"Chest": Vector3(4, 0, 0),
 	"Head": Vector3(0, 0, 0),
-	"ArmL": Vector3(-32, 0, 8),
-	"ForearmL": Vector3(-38, 0, 0),
-	"ArmR": Vector3(-30, 0, -8),
-	"ForearmR": Vector3(-38, 0, 0),
+	"ArmL": Vector3(-12, 0, 5),
+	"ForearmL": Vector3(-16, 0, 0),
+	"ArmR": Vector3(-12, 0, -5),
+	"ForearmR": Vector3(-16, 0, 0),
 }
 
 ## Seamless relative quill-hand stroke (starts and ends at Vector3.ZERO so
@@ -83,41 +83,41 @@ static func _build_room(host: Node3D, include_estar: bool) -> Dictionary:
 	Props.glow(root, Vector3(1.32, 1.02, 0.08), Vector3(1.35, 1.85, -2.76), Color(0.16, 0.22, 0.36))
 	Props.box(root, Vector3(1.36, 0.06, 0.12), Vector3(1.35, 1.85, -2.75), WOOD_DARK)
 	Props.box(root, Vector3(0.06, 1.06, 0.12), Vector3(1.35, 1.85, -2.75), WOOD_DARK)
-	# Two wooden beds along the east wall.
+	# Two wooden beds along the east wall (mattress top at Y = 0.42 so Estar's knees bend cleanly).
 	for bz_idx in 2:
 		var bz := -1.55 if bz_idx == 0 else 1.05
 		var qcol := QUILT_BLUE if bz_idx == 0 else QUILT_PLUM
-		Props.tbox(root, Vector3(1.95, 0.36, 1.15), Vector3(2.2, 0.18, bz), WOOD_DARK, "wood")
-		Props.tbox(root, Vector3(1.85, 0.22, 1.05), Vector3(2.2, 0.45, bz), qcol, "cloth")
-		Props.box(root, Vector3(0.36, 0.16, 0.85), Vector3(2.92, 0.60, bz), Color(0.86, 0.84, 0.78))
-		Props.tbox(root, Vector3(0.12, 0.92, 1.18), Vector3(3.15, 0.46, bz), WOOD_DARK, "wood")
-	# Wooden writing desk & stool on the west-north side.
+		Props.tbox(root, Vector3(1.95, 0.26, 1.15), Vector3(2.2, 0.13, bz), WOOD_DARK, "wood")
+		Props.tbox(root, Vector3(1.85, 0.16, 1.05), Vector3(2.2, 0.34, bz), qcol, "cloth")
+		Props.box(root, Vector3(0.36, 0.14, 0.85), Vector3(2.92, 0.48, bz), Color(0.86, 0.84, 0.78))
+		Props.tbox(root, Vector3(0.12, 0.80, 1.18), Vector3(3.15, 0.40, bz), WOOD_DARK, "wood")
+	# Wooden writing desk & round pedestal stool on the west-north side.
 	var desk_at := Vector3(-1.45, 0.0, -1.75)
-	Props.tbox(root, Vector3(1.65, 0.08, 0.86), desk_at + Vector3(0.0, 0.76, 0.0), WOOD_DARK.lightened(0.10), "wood")
+	Props.tbox(root, Vector3(1.65, 0.08, 0.86), desk_at + Vector3(0.0, 0.66, 0.0), WOOD_DARK.lightened(0.10), "wood")
 	for lx: float in [-0.74, 0.74]:
 		for lz: float in [-0.36, 0.36]:
-			Props.tbox(root, Vector3(0.09, 0.74, 0.09), desk_at + Vector3(lx, 0.37, lz), WOOD_DARK, "wood")
-	# Stool for Wyr behind the desk (facing north toward the desk).
-	# Seat top at Y = 0.46 with inset legs so Wyr's thighs/shins sit cleanly clear while writing or swiveling.
-	Props.tbox(root, Vector3(0.42, 0.05, 0.42), desk_at + Vector3(0.0, 0.435, 0.78), WOOD_DARK.lightened(0.06), "wood")
-	for sx: float in [-0.14, 0.14]:
-		for sz: float in [-0.14, 0.14]:
-			Props.tbox(root, Vector3(0.05, 0.42, 0.05), desk_at + Vector3(sx, 0.21, 0.78 + sz), WOOD_DARK, "wood")
+			Props.tbox(root, Vector3(0.09, 0.64, 0.09), desk_at + Vector3(lx, 0.32, lz), WOOD_DARK, "wood")
+	# Round pedestal stool centered under Wyr (seat top Y = 0.28 for Wyr's 0.47 m leg length,
+	# so knees bend cleanly at ~80° and shins/boots hang clear of the central post at any angle).
+	var stool_at := desk_at + Vector3(0.0, 0.0, 0.76)
+	Props.tcyl(root, 0.16, 0.16, 0.05, stool_at + Vector3(0.0, 0.255, 0.0), WOOD_DARK.lightened(0.06), "wood", Vector3.ZERO, 10)
+	Props.tcyl(root, 0.055, 0.065, 0.22, stool_at + Vector3(0.0, 0.12, 0.0), WOOD_DARK, "wood", Vector3.ZERO, 8)
+	Props.tcyl(root, 0.085, 0.095, 0.035, stool_at + Vector3(0.0, 0.0175, 0.0), WOOD_DARK.darkened(0.08), "wood", Vector3.ZERO, 8)
 	# Albert's open ruled notebook, inkwell & quill, and warm desk lantern.
-	Props.box(root, Vector3(0.42, 0.02, 0.30), desk_at + Vector3(0.02, 0.81, 0.12), Color(0.26, 0.20, 0.14))
-	Props.box(root, Vector3(0.38, 0.025, 0.26), desk_at + Vector3(0.02, 0.82, 0.12), PAPER)
-	Props.cyl(root, 0.04, 0.05, 0.08, desk_at + Vector3(0.34, 0.84, 0.02), Color(0.12, 0.14, 0.18), Vector3.ZERO, 6)
-	Props.cyl(root, 0.09, 0.10, 0.24, desk_at + Vector3(-0.56, 0.92, -0.14), Props.STEEL_DARK, Vector3.ZERO, 6)
-	Props.glow(root, Vector3(0.14, 0.18, 0.14), desk_at + Vector3(-0.56, 0.92, -0.14), Color(1.0, 0.82, 0.46))
-	var lantern := Props.light(root, desk_at + Vector3(-0.35, 1.35, 0.15), Color(1.0, 0.78, 0.45), 2.4, 9.5)
+	Props.box(root, Vector3(0.42, 0.02, 0.30), desk_at + Vector3(0.02, 0.71, 0.12), Color(0.26, 0.20, 0.14))
+	Props.box(root, Vector3(0.38, 0.025, 0.26), desk_at + Vector3(0.02, 0.72, 0.12), PAPER)
+	Props.cyl(root, 0.04, 0.05, 0.08, desk_at + Vector3(0.34, 0.74, 0.02), Color(0.12, 0.14, 0.18), Vector3.ZERO, 6)
+	Props.cyl(root, 0.09, 0.10, 0.24, desk_at + Vector3(-0.56, 0.82, -0.14), Props.STEEL_DARK, Vector3.ZERO, 6)
+	Props.glow(root, Vector3(0.14, 0.18, 0.14), desk_at + Vector3(-0.56, 0.82, -0.14), Color(1.0, 0.82, 0.46))
+	var lantern := Props.light(root, desk_at + Vector3(-0.35, 1.25, 0.15), Color(1.0, 0.78, 0.45), 2.4, 9.5)
 	Props.light(root, Vector3(1.1, 2.3, 0.4), Color(0.55, 0.65, 0.88), 0.7, 8.5)
-	# Wyr seated at the desk writing notes.
-	var wyr := Actor.make(root, KNIGHT, desk_at + Vector3(0.0, 0.0, 0.76), 0.0)
+	# Wyr seated at the desk writing notes (seat_h = 0.32 matches Wyr's short rabbit legs).
+	var wyr := Actor.make(root, KNIGHT, stool_at, 0.0)
 	wyr.name = "InnWyr"
 	wyr.remove_from_group("combatants")
 	FieldScene.wyr_gear(wyr)
 	Actor.sheathe(wyr, true)
-	Actor.sit(wyr, true, 0.50)
+	Actor.sit(wyr, true, 0.32)
 	_apply_writing_hold(wyr, true, true)
 	Actor.loop_sequence(wyr, WRITE_SEQ, 1.55)
 	var estar: Combatant = null
@@ -202,7 +202,7 @@ static func play_hallingbough_recap(f: FieldScene, host: Node3D) -> void:
 	var e_turn := estar.create_tween()
 	e_turn.tween_property(estar, "rotation:y", estar.rotation.y + wrapf(yaw_e - estar.rotation.y, -PI, PI), 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await e_turn.finished
-	Actor.sit(estar, true, 0.54)
+	Actor.sit(estar, true, 0.41)
 	await f.get_tree().create_timer(0.50).timeout
 
 	# Frame both seated Wyr & Estar on the right so the photo cards sit cleanly on

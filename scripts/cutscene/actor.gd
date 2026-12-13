@@ -378,11 +378,14 @@ static func sit(c: Combatant, on := true, seat_h := 0.47) -> void:
 				c.anim.extra["ShinL"] = Vector3(l.y, 0, 0)
 				c.anim.extra["LegR"] = Vector3(r.x, 0, 5)
 				c.anim.extra["ShinR"] = Vector3(r.y, 0, 0)
-			c.anim.extra["Chest"] = Vector3(6, 0, 0)
-			c.anim.extra["ArmL"] = Vector3(-32, 0, 8)
-			c.anim.extra["ForearmL"] = Vector3(-38, 0, 0)
-			c.anim.extra["ArmR"] = Vector3(-30, 0, -8)
-			c.anim.extra["ForearmR"] = Vector3(-38, 0, 0)
+			c.anim.extra["Chest"] = Vector3(4, 0, 0)
+			c.anim.extra["ArmL"] = Vector3(-12, 0, 5)
+			c.anim.extra["ForearmL"] = Vector3(-16, 0, 0)
+			# Mage's right arm has a built-in -25° forward tilt for her staff; counter it
+			# when sheathed so both arms rest symmetrically in her lap.
+			var mage_sheathed := c.class_id == "mage" and is_sheathed(c)
+			c.anim.extra["ArmR"] = Vector3(12, 0, -5) if mage_sheathed else Vector3(-12, 0, -5)
+			c.anim.extra["ForearmR"] = Vector3(-16, 0, 0)
 			c.set_meta("seated", true)
 			c.anim.still = true
 		else:
@@ -862,6 +865,10 @@ static func draw_weapon(c: Combatant, out := true, seconds := 0.5) -> void:
 ## thing gets its own copies of its materials (the shared ones stay as
 ## they are).
 static func fade(node: Node3D, to: float, seconds: float) -> Tween:
+	if node.has_meta("_fade_tween"):
+		var old_tw: Variant = node.get_meta("_fade_tween")
+		if old_tw is Tween and (old_tw as Tween).is_valid():
+			(old_tw as Tween).kill()
 	var mats: Array[ShaderMaterial] = []
 	var meshes := node.find_children("*", "GeometryInstance3D", true, false)
 	if node is GeometryInstance3D:
@@ -879,6 +886,7 @@ static func fade(node: Node3D, to: float, seconds: float) -> Tween:
 	if to > 0.0:
 		node.visible = true
 	var tween := node.create_tween()
+	node.set_meta("_fade_tween", tween)
 	tween.tween_method(set_fade, from, to, maxf(seconds, 0.01))
 	if to <= 0.0:
 		tween.tween_callback(func(): node.visible = false)

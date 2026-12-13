@@ -34,7 +34,7 @@ const STORY := [
 	"won_bandit_camp_boss", "bandit_scholars_rescued",
 	# Act 1: Hallingbough Inn recap & Fast Travel
 	"hallingbough_free_inn_offered", "hallingbough_inn_recap",
-	"hallingbough_north_objective", "transport_unlocked",
+	"hallingbough_north_objective", "transport_unlocked", "mini_map",
 ]
 
 ## [name, room, entry, last flag set ("" none), party ("prologue"/"solo"/"estar"), special hook]
@@ -85,7 +85,7 @@ const CHAPTERS := [
 	# --- Act 1: Hallingbough Inn Recap & Transport ---
 	["Hallingbough: return for free Inn stay", "hallingbough_village.tscn", "from_threshold", "bandit_scholars_rescued", "estar", ""],
 	["Hallingbough: morning & Transport", "hallingbough_village.tscn", "from_inn", "hallingbough_inn_recap", "estar", ""],
-	["Hallingbough: Transport unlocked", "hallingbough_village.tscn", "from_transport", "transport_unlocked", "estar", ""],
+	["Hallingbough: Transport unlocked", "hallingbough_village.tscn", "from_transport", "mini_map", "estar", ""],
 ]
 
 

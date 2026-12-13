@@ -134,6 +134,8 @@ static func save(slot: String, field: FieldScene, at_terminal: bool, entry_overr
 	file.set_value("state", "steer_unlocked", FieldState.steer_unlocked)
 	file.set_value("state", "tools", FieldState.tools)
 	file.set_value("state", "tool", FieldState.tool)
+	file.set_value("state", "map_explored", FieldState.map_explored)
+	file.set_value("state", "map_revealed", FieldState.map_revealed)
 	file.set_value("where", "room", field.room_path)
 	file.set_value("where", "music_hold", FieldScene.music_hold)
 	if at_terminal:
@@ -192,6 +194,10 @@ static func restore(slot: String) -> bool:
 	FieldState.steer_unlocked = bool(file.get_value("state", "steer_unlocked", false)) or FieldState.flag("estar_joined")
 	FieldState.tools = file.get_value("state", "tools", [])
 	FieldState.tool = int(file.get_value("state", "tool", 0))
+	var raw_me_map = file.get_value("state", "map_explored", {})
+	FieldState.map_explored = Dictionary(raw_me_map).duplicate(true) if raw_me_map is Dictionary else {}
+	var raw_mr_map = file.get_value("state", "map_revealed", {})
+	FieldState.map_revealed = Dictionary(raw_mr_map).duplicate(true) if raw_mr_map is Dictionary else {}
 	FieldState.returning = null
 	ArtsBook.set_prologue_book(file.get_value("arts", "book", {}))
 	play_time = float(file.get_value("meta", "time", 0.0))

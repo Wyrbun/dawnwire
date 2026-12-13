@@ -28,6 +28,12 @@ const RENDERERS := ["vulkan", "d3d12"]
 const RENDERER_NAMES := {"vulkan": "Vulkan", "d3d12": "Direct3D 12"}
 const RENDERER_OVERRIDE := "user://renderer.cfg"
 static var _renderer := "vulkan"
+const MAP_ORIENTS := ["north", "camera"]
+const MAP_ORIENT_NAMES := {"north": "North", "camera": "Camera"}
+static var _map_orient := "north"
+const MAP_CORNERS := ["top_right", "bottom_right", "bottom_left"]
+const MAP_CORNER_NAMES := {"top_right": "Top Right", "bottom_right": "Bottom Right", "bottom_left": "Bottom Left"}
+static var _map_corner := "top_right"
 ## Debug (off by default; Thiago, 7 Dec): shows the New Game page's
 ## "Jump to a chapter" list, for testing. Hidden from players otherwise.
 static var _debug := false
@@ -72,12 +78,12 @@ static func set_screen_filter(which: String) -> void:
 ## Every setting, by name, in the old flat order (the tests and anything
 ## by row number still use this order).
 const FLAT := ["filter", "move_details", "timing", "party_ai", "master", "music", "sounds",
-		"camera_speed", "mouse", "invert", "renderer", "debug"]
+		"camera_speed", "mouse", "invert", "renderer", "map_orient", "map_corner", "debug"]
 
 ## Options' sub-menus (Thiago, 7 Dec): [name, the line under it, its settings].
 ## Debug sits on the first page; Controls (Change Keys) is each menu's own.
 const GROUPS := [
-	["Display", "Screen filter and renderer", ["filter", "renderer"]],
+	["Display", "Screen filter, mini-map and renderer", ["filter", "renderer", "map_orient", "map_corner"]],
 	["Sound", "Master volume, music and sounds", ["master", "music", "sounds"]],
 	["Camera", "Camera speed, mouse sensitivity, invert", ["camera_speed", "mouse", "invert"]],
 	["Battle", "Command timing, Party AI, move details", ["timing", "party_ai", "move_details"]],
@@ -117,6 +123,8 @@ static func row_text(id: String) -> String:
 		"mouse": return "Mouse sensitivity: %d%%" % mouse_sensitivity()
 		"invert": return "Invert camera: %s" % INVERT_NAMES[invert_mode()]
 		"renderer": return _renderer_row()
+		"map_orient": return "Mini-map orientation: %s" % MAP_ORIENT_NAMES[map_orient()]
+		"map_corner": return "Mini-map position: %s" % MAP_CORNER_NAMES[map_corner()]
 		"debug": return "Debug: %s" % ("On" if debug() else "Off")
 	return ""
 
@@ -141,6 +149,8 @@ static func note_text(id: String) -> String:
 		"mouse": return "How far the camera turns when you drag with the right mouse button"
 		"invert": return "Mirror the camera: left / right (X), up / down (Y), or both"
 		"renderer": return "If the game crashes, try the other one (after a restart)"
+		"map_orient": return "North-up (fixed) or Camera-up (rotates with camera)"
+		"map_corner": return "Corner where the mini-map sits on screen"
 		"debug": return "For testing: New Game can jump to any chapter of the Prologue"
 	return ""
 
@@ -160,6 +170,8 @@ static func change(id: String) -> void:
 		"mouse": set_mouse_sensitivity(_next_camera_step(mouse_sensitivity()))
 		"invert": set_invert_mode(INVERT_MODES[(INVERT_MODES.find(invert_mode()) + 1) % INVERT_MODES.size()])
 		"renderer": set_renderer(RENDERERS[(RENDERERS.find(renderer()) + 1) % RENDERERS.size()])
+		"map_orient": set_map_orient(MAP_ORIENTS[(MAP_ORIENTS.find(map_orient()) + 1) % MAP_ORIENTS.size()])
+		"map_corner": set_map_corner(MAP_CORNERS[(MAP_CORNERS.find(map_corner()) + 1) % MAP_CORNERS.size()])
 		"debug": set_debug(not debug())
 
 
@@ -207,6 +219,28 @@ static func change_option(row: int) -> void:
 
 ## The renderer chosen in Options ("vulkan" / "d3d12"; it takes effect at the
 ## next start).
+static func map_orient() -> String:
+	_load()
+	return _map_orient
+
+
+static func set_map_orient(which: String) -> void:
+	_load()
+	_map_orient = which if which in MAP_ORIENTS else "north"
+	_save()
+
+
+static func map_corner() -> String:
+	_load()
+	return _map_corner
+
+
+static func set_map_corner(which: String) -> void:
+	_load()
+	_map_corner = which if which in MAP_CORNERS else "top_right"
+	_save()
+
+
 static func renderer() -> String:
 	_load()
 	return _renderer
@@ -439,6 +473,12 @@ static func _load() -> void:
 		_renderer = String(file.get_value("video", "renderer", "vulkan"))
 		if not _renderer in RENDERERS:
 			_renderer = "vulkan"
+		_map_orient = String(file.get_value("ui", "map_orient", "north"))
+		if not _map_orient in MAP_ORIENTS:
+			_map_orient = "north"
+		_map_corner = String(file.get_value("ui", "map_corner", "top_right"))
+		if not _map_corner in MAP_CORNERS:
+			_map_corner = "top_right"
 
 
 static func _save() -> void:
@@ -457,4 +497,6 @@ static func _save() -> void:
 	file.set_value("camera", "mouse", _mouse_sensitivity)
 	file.set_value("camera", "invert", _invert_camera)
 	file.set_value("video", "renderer", _renderer)
+	file.set_value("ui", "map_orient", _map_orient)
+	file.set_value("ui", "map_corner", _map_corner)
 	file.save(PATH)

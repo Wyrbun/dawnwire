@@ -299,8 +299,12 @@ func _use_terminal(f: FieldScene) -> void:
 	_beep(1320.0)
 	await get_tree().create_timer(0.12).timeout
 	_beep(1760.0)
+	var newly_mapped := not FieldState.is_map_revealed(f.room.scene_file_path)
 	FieldState.rest(f.room.scene_file_path, terminal_entry)
-	f.show_message("Everyone's HP is restored.")
+	if newly_mapped and FieldState.flag(FieldMinimap.FLAG):
+		f.show_message("Everyone's HP is restored. Dungeon layout downloaded to Surveyor's Slate.")
+	else:
+		f.show_message("Everyone's HP is restored.")
 	# Which slot to store the game in (Thiago, 30 Nov: three slots).
 	var slot := await _pick_slot(f)
 	_stored = slot != ""

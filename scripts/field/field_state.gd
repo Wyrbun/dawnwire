@@ -60,6 +60,9 @@ static var tools: Array = []
 static var tool := 0
 ## A fight that just ended, for the field to pick up (FieldFight), or null.
 static var returning: FieldFight = null
+## Mini-map fog-of-war: room_path -> {"gx,gz": true}, and dungeon/room reveal flags.
+static var map_explored: Dictionary = {}
+static var map_revealed: Dictionary = {}
 
 ## A new Prologue's pouch.
 const START_POUCH := {"Potion": 3, "Ether": 2, "Revive": 1}
@@ -97,6 +100,8 @@ static func new_game(members: Array, room: String, entry: String) -> void:
 	tools = []
 	tool = 0
 	returning = null
+	map_explored = {}
+	map_revealed = {}
 
 
 static func look(i: int) -> Dictionary:
@@ -438,12 +443,66 @@ static func restock() -> bool:
 
 ## A save point: everyone healed, every enemy back, and a lost fight
 ## comes back here. The pouch isn't refilled (Thiago: not for now).
+static func dungeon_group_of(room_path: String) -> String:
+	var base := room_path.get_file().get_basename()
+	if base.begins_with("mine"):
+		return "coal_mines"
+	if base.begins_with("compound_"):
+		return "compound"
+	if base.begins_with("bandit_bunker_"):
+		return "bandit_bunker"
+	if base.begins_with("fields_"):
+		return "southern_fields"
+	if base.begins_with("forest_"):
+		return "northern_forest"
+	return room_path
+
+
+static func mark_map_explored(room_path: String, cell_key: String) -> void:
+	if not map_explored.has(room_path):
+		map_explored[room_path] = {}
+	var cells: Dictionary = map_explored[room_path]
+	cells[cell_key] = true
+
+
+static func reveal_dungeon_map(room_path: String) -> bool:
+	var grp := dungeon_group_of(room_path)
+	var was := bool(map_revealed.get(grp, false))
+	map_revealed[grp] = true
+	return not was
+
+
+## Areas up through Hallingbough (Prologue, both towns, Southern Fields,
+## Bandit Camp & Bunker) start at 100% exploration on the Surveyor's Slate;
+## from the Northern Forest onward, fog-of-war exploration is up to the player.
+const PRE_CHARTED_PREFIXES := [
+	"outskirts", "mine", "compound_", "geldast_", "castle_", "guard_",
+	"fields_", "bandit_bunker_", "hallingbough_",
+]
+
+
+static func is_map_pre_charted(room_path: String) -> bool:
+	var base := room_path.get_file().get_basename()
+	for prefix: String in PRE_CHARTED_PREFIXES:
+		if base.begins_with(prefix):
+			return true
+	return false
+
+
+static func is_map_revealed(room_path: String) -> bool:
+	if is_map_pre_charted(room_path):
+		return true
+	var grp := dungeon_group_of(room_path)
+	return bool(map_revealed.get(grp, false)) or bool(map_revealed.get(room_path, false))
+
+
 static func rest(room: String, entry: String) -> void:
 	for i in hp.size():
 		hp[i] = -1
 	beaten = {}
 	respawn_room = room
 	respawn_entry = entry
+	reveal_dungeon_map(room)
 
 
 ## A new tool: it goes in hand.

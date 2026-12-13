@@ -587,7 +587,7 @@ func field_enter(f: FieldScene) -> void:
 	elif before:
 		_party_at_the_gate()
 	else:
-		TransportService.play_arrival_if_pending.call_deferred(f, _transport_stop)
+		TransportService.play_arrival_if_pending(f, _transport_stop)
 
 
 ## Their lines (Thiago approved, 9 Dec). The shops themselves come next;

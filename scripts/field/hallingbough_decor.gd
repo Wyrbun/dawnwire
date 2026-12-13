@@ -489,7 +489,12 @@ func _set_lines() -> void:
 	if people.has("lin"):
 		var lin: Combatant = people["lin"]
 		lin.set_meta("on_talk", func(f: FieldScene):
-			await f.say("Scholar Lin", "We salvaged most of our survey charts from the wagon, and a courier's already on the way to Geldast for a fresh escort. Safe travels south, both of you.", "merlowe", lin, "happy"))
+			if FieldState.flag(TransportService.FLAG) and not FieldState.flag(FieldMinimap.FLAG):
+				await f.say("Scholar Lin", "Before you head into the northern forest, take this—an Architect-era Surveyor's Slate we salvaged from the wagon. With Aurora's bracer nearby, it should chart the trails as you walk.", "merlowe", lin, "happy")
+				FieldState.set_flag(FieldMinimap.FLAG)
+				await f.announce("Received the *Surveyor's Slate*! Press *M* to toggle the mini-map.")
+				return
+			await f.say("Scholar Lin", "We salvaged most of our survey charts from the wagon, and a courier's already on the way to Geldast for a fresh escort. Safe travels, both of you.", "merlowe", lin, "happy"))
 	if people.has("talia"):
 		var talia: Combatant = people["talia"]
 		talia.set_meta("on_talk", func(f: FieldScene):
@@ -599,8 +604,7 @@ func _morning_rowan_and_transport(f: FieldScene) -> void:
 	_transport_stop["bus"] = bus
 	_transport_stop["driver"] = driver
 	_transport_stop["collider"] = col
-	driver.set_meta("on_talk", func(fs: FieldScene):
-		await TransportService.talk_to_driver(fs, _transport_stop))
+	TransportService.attach_interactions(_transport_stop)
 	_transport_spawned = true
 	Actor.walk(driver, Vector3(-14.2, 0.0, 2.2), 0.95)
 	# Wyr & Estar turn west to face the arriving crawler and walk closer to greet the driver.
@@ -623,8 +627,29 @@ func _morning_rowan_and_transport(f: FieldScene) -> void:
 	d_turn.tween_property(driver, "rotation:y", driver.rotation.y + wrapf(0.0 - driver.rotation.y, -PI, PI), 0.30).set_trans(Tween.TRANS_SINE)
 	await d_turn.finished
 	FieldState.set_flag(TransportService.FLAG)
+	# Scholar Lin steps over before you leave town and hands Wyr the Surveyor's Slate (Mini-Map).
+	if people.has("lin") and not FieldState.flag(FieldMinimap.FLAG):
+		var lin: Combatant = people["lin"]
+		var lin_home := lin.position
+		var lin_home_yaw := lin.rotation.y
+		var lin_meet := f.leader.global_position + Vector3(0.0, 0.0, -2.0)
+		f.camera.hold_shot(f.leader.global_position + Vector3(3.6, 2.5, 3.2), f.leader.global_position + Vector3(0.0, 1.1, -0.8), 0.7)
+		await Actor.walk(lin, lin_meet, 1.1).finished
+		f.face_toward(lin, f.leader.global_position)
+		f.face_toward(f.leader, lin.global_position)
+		if f.party.size() > 1:
+			f.face_toward(f.party[1], lin.global_position)
+		await f.say("Scholar Lin", "Wait—before you two leave town! We pulled this Architect-era Surveyor's Slate out of the wagon wreckage.", "merlowe", lin, "happy")
+		await f.say("Scholar Lin", "None of us could get its compass to calibrate, but with Aurora's bracer active, it should map every trail you walk—and pull full layouts straight from any Save Terminal you find.", "merlowe", lin, "happy")
+		await f.say("Aurora", "A pocket surveyor! Let me sync with it... There. You'll be able to see where we've been—and any threats nearby—once we're under the forest canopy.", "aurora", null)
+		FieldState.set_flag(FieldMinimap.FLAG)
+		await f.announce("Received the *Surveyor's Slate*! Press *M* to toggle the mini-map.")
+		await Actor.walk(lin, lin_home, 1.1).finished
+		var l_turn := lin.create_tween()
+		l_turn.tween_property(lin, "rotation:y", lin.rotation.y + wrapf(lin_home_yaw - lin.rotation.y, -PI, PI), 0.30).set_trans(Tween.TRANS_SINE)
+		await l_turn.finished
 	await f.scene_end()
-	f.show_message("Geldast Transport unlocked! Talk to the Transport Driver to fast-travel between towns.", 4.5)
+	f.show_message("Geldast Transport & Surveyor's Slate unlocked! Press M to toggle the mini-map.", 4.5)
 
 
 func _at_the_inn(f: FieldScene, oona: Combatant) -> void:

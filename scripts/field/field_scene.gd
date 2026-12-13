@@ -139,6 +139,7 @@ const AMBIENT_COOLDOWN := 20.0
 var in_scene := false
 ## The party at a glance (standing still).
 var peek: PartyPeek
+var minimap: FieldMinimap
 ## Who can be talked to here, now: the nearest in front of the leader.
 var talk_target: Node3D = null
 ## Tools (the Bottomless Marble Bag...): Use Tool / Switch Tool.
@@ -293,6 +294,9 @@ func _build_ui() -> void:
 	peek = PartyPeek.new()
 	peek.field = self
 	ui.add_child(peek)
+	minimap = FieldMinimap.new()
+	minimap.field = self
+	ui.add_child(minimap)
 	var fade_layer := CanvasLayer.new()
 	fade_layer.layer = 8
 	add_child(fade_layer)
@@ -332,6 +336,9 @@ func _build_ui() -> void:
 	pause_menu.field = self
 	menu_layer.add_child(pause_menu)
 	pause_menu.options_changed.connect(apply_screen_filter)
+	pause_menu.options_changed.connect(func() -> void:
+		if minimap != null:
+			minimap.queue_redraw())
 	pause_menu.quit_requested.connect(func():
 		get_tree().change_scene_to_file("res://scenes/ui/title_menu.tscn"))
 	field_menu = FieldMenu.new()
@@ -424,6 +431,11 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and (event as InputEventKey).keycode == KEY_M:
+		if minimap != null and not changing and not in_scene and not get_tree().paused:
+			minimap.cycle_mode()
+			get_viewport().set_input_as_handled()
+			return
 	if event.is_action_pressed("menu") and not changing and not in_scene and not get_tree().paused and _solo_walker == null:
 		field_menu.open()
 		get_viewport().set_input_as_handled()
@@ -655,6 +667,8 @@ func _load_room(path: String, entry_name: String) -> void:
 	if room.room_name != "":
 		_banner.text = room.room_name
 		_banner_left = 2.5
+	if minimap != null:
+		minimap.set_room(room, path)
 	room_changed.emit(path)
 
 
@@ -1573,7 +1587,7 @@ func _talk_to(who: Node3D) -> void:
 	var was_facing := who.rotation.y
 	# (Things don't turn round; nor does someone lying down or hurt, who
 	# only turns their head: "no_turn".)
-	var thing := who.has_meta("examine") or who.has_meta("no_turn")
+	var thing := not (who is Combatant) or who.has_meta("examine") or who.has_meta("no_turn")
 	# Traversal helpers (FieldLadder / FieldLedge) control the leader's exact facing;
 	# don't launch a competing face_toward tween that spins Wyr away from the rungs.
 	if not who.has_meta("traverse"):
