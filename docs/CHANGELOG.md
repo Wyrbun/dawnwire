@@ -5,28 +5,45 @@ Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
 
+## Cutscene, camera, audio & stability pass (13 Dec)
+
+- **Energy combo crash fix (`battle_arena.gd`):** cleared `battle_menu.combo` and `_combo_locks` before `_refresh_next_costs()` in `_open_combo_bar()`, and added bounds checks in `_next_cost()`, fixing an out-of-bounds crash when switching from a 4-attack character (Estar) to a 3-attack character (Wyr).
+- **Footsteps upgrade (`footsteps.gd`, `figure_anim.gd`, room scenes):** retuned 3D attenuation (`VOLUME_DB = -9`, `unit_size` 7.0–11.5, `max_distance = 20.0`) and procedural surface synthesis (`grass`, `dirt`, `stone`, `wood`, `metal`) so normal steps sit gently under BGM while large/armored walkers (Varnak/Ogre, Stone & Training Golems, Living Armor, Ironback Ram, Dragon Hatchling, Haywire Automaton) trigger a heavier sub-thud bank and metallic clanks where appropriate. Fixed indoor floor surfaces in Geldast Castle Throne Room (`stone`), Guard Barracks (`wood`), and Geldast Town (`dirt`).
+- **2v3 Bandit Boss & smoother cutscenes (`fields_decor.gd`, `actor.gd`, `scene_paths.gd`, `hallingbough_decor.gd`, `transport_service.gd`):** expanded Varnak's fight to a 2v3 by adding a Bandit Cutthroat alongside Varnak and his Lieutenant; dissolved all three in/out smoothly on ravine entry and retreat with eased 180° turns; smoothed rotational turns in `Actor.walk()` and `ScenePaths.run()`; removed on-screen `place()` snaps in Hallingbough and Transport cutscenes.
+- **Inn room & photo cards (`inn_rest_scene.gd`, `memory_panel.gd`, `debriefing.gd`, `cutscene_ui.gd`):** fixed Wyr's seated writing flicker by holding the desk posture in `extra` (`WRITE_HOLD`) with a seamless relative quill loop; staged Estar walking over to sit on the north bed while Wyr swivels on the stool to face her; clamped `MemoryPanel` cards strictly clear of top/bottom letterbox bars; switched anchored panel narration lines to speech balloons and widened `_balloon_fits()` margins (keeping Aurora and unanchored voices in the bottom bar).
+- **Post-battle drift & camera fade safeguards (`field_camera.gd`, `field_scene.gd`, `field_walker.gd`, `scene_paths.gd`, `compound_decor.gd`):** skipped `_gather_party()` when `scene_begin()` starts on a black curtain and added `ScenePaths.stop()` inside `FieldWalker.place()` so leftover walk tweens never drag Estar off-screen after Varnak's fight; added automatic brief fade-to-black blinks (`_cam_fade`) on far/fast cutscene camera cuts and releases, smooth return blends on nearby cutscene exits, eased camera resets, and fixed `_intake_intro()`'s 1-frame snap.
+- **Debug chapter select (`prologue_chapters.gd`, `tests/_chapters.gd`):** expanded debug chapter select to 41 main-story checkpoints from Outskirts through Hallingbough Transport Unlock (excluding optional side rooms), setting story flags, tools, respawn points, and 1/2/3-member party states accurately.
+
+## Combat animations, lock-on, terrain overlays & bunker polish (11–12 Dec)
+
+- **Fluid animation & combat rework (`figure_anim.gd`, `actor.gd`, `field_walker.gd`, `combatant.gd`, `battle_arena.gd`):** reworked locomotion blending, walk/run continuum, low-outward weapon guard, impact-aware swing curves, Grandia 2-style battle-ready stances, and target-facing lock-on strafing/backpedaling within attack reach (`0.30 m` out-of-range hysteresis) with full knockdown/ragdoll (`"Limp"`) safety.
+- **Attack cone terrain clipping fix (`fields_decor.gd`, `outskirts_decor.gd`, `hallingbough_decor.gd`, `enemy.tscn`, `attack_range.gd`, `arena.gd`, `field_fight_director.gd`, `combatant.gd`, `positional_ring.gd`, `battle_arena.gd`):** flattened walkable field ground overlays to `top <= 0.028 m` and raised the battle floor indicator stack to `Y = 0.052–0.096 m` while keeping real depth testing intact.
+- **Bandit Bunker & camp flow (`bandit_bunker_decor.gd`, `fields_decor.gd`, `field_scene.gd`, `scene_paths.gd`):** replaced the Floor 2 Mess Hall wooden barricade with an invisible logic blocker + turnback line; cleared Bunker stealth patrols (F3–F5) and surface yard patrols once Varnak is defeated; added `walk_party_to()` fade-to-place safeguards for far/detoured cutscene walks and `holds_fade_on_enter()` black-curtain handoffs for immediate post-battle cutscenes; fixed `ScenePaths._detour()` zig-zagging on narrow stair landings.
+- **Act 1 Hallingbough, Estar's Skill Paths & Frontier Crawler (`skill_paths.gd`, `skill_paths_window.gd`, `transport_service.gd`, `hallingbough_decor.gd`, `inn_rest_scene.gd`, `estar_recap_panels.gd`):** overhauled Estar's 3-path Skill Tree (**Pyre & Flux**, **Aegis Ward**, **Pensé Link**), implemented the salvaged tracked **Frontier Crawler** fast-travel service between unlocked towns, and built the Hallingbough free Inn recap sequence and morning briefing with Elder Rowan.
+
+
 ## Script continuity and staging polish (10 Dec)
 
 - **Tamsin's injury:** aligned the Captain's debriefing line and Albert's
   Journal note with Merlowe's exam and the head bandage ("on her feet
-  again" / "knocked out cold", rather than a hurt leg)[cite: 1, 2, 4, 5].
+  again" / "knocked out cold", rather than a hurt leg).
 - **Journal ("Separated"):** renamed the `"compound_fell"` entry from
   "The fall" to "Separated" and rewrote Albert's note so it reflects
   Wyr sending Albert and Merlowe back to camp before the fall in the
-  corridor[cite: 1, 5].
+  corridor.
 - **Ciran & the road pair:** renamed `Corin` to `Ciran` (flag
   `barracks_ciran`) in the barracks and updated the Geldast east gate
   guard and Guard Base Captain to refer to "The pair from the road"
-  instead of "Your squad"[cite: 1, 2].
+  instead of "Your squad".
 - **Architects vs. Ancients:** kept "Architects" in the opening narration
   and carried it into dialogue for Albert, Merlowe, the Captain, Wyr,
-  and Geldast's royalty/officials[cite: 1, 5, 12, 13, 16].
+  and Geldast's royalty/officials.
 - **Bus, debriefing & release notes:** updated Albert's bus line to fit a
   quiet survey vs. a heavy mobilization, changed the Captain's camp
   departure line to `*restock*`, updated the fuselage opening line
   where Wyr has no seat to use, added a quiet line from Wyr after *Penses*
   and *Old Minds* are named, and updated the 1.1.0 entry in `RELEASES.md`
-  to say "Geldarian Kingdom"[cite: 1, 3, 4, 7, 16].
+  to say "Geldarian Kingdom".
 
 ## Code audit fixes: Geldast, menus, field and battle (10 Dec)
 

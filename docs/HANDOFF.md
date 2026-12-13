@@ -45,7 +45,7 @@ Last updated: 13 Dec 2026.
   that led to the 1.0.1 fixes).
 - Thiago's PC: project at `C:\Users\thiag\Documents\prototype-jrpg`;
   builds go to `D:\Prototype JRPG Playable Builds`; play-test reports are
-  written to `%APPDATA%\Godot\app_userdata\Prototype JRPG\playtests` after
+  written to `%APPDATA%\Godot\app_userdata\Dawnwire\playtests` after
   every fight.
 - Repo: <https://github.com/Wyrbun/dawnwire>. Release files are named
   `PrototypeJRPG-<version>-windows.zip` and `-linux.tar.gz` (rename when
@@ -110,7 +110,7 @@ Last updated: 13 Dec 2026.
     `0.092`, hit-victim rings `0.096`) with real depth testing intact.
 - **Footsteps (`footsteps.gd`, `figure_anim.gd`):**
   - Procedural 3D footsteps tuned for audibility under BGM (`VOLUME_DB =
-    -13.5`, `unit_size` 7.0–11.5, `max_distance = 20.0`), with a dedicated
+    -9`, `unit_size` 7.0–11.5, `max_distance = 20.0`), with a dedicated
     heavy sub-thud bank for large/armored walkers (`size >= 1.35`, mapped
     in `_footstep_size()` / `_footstep_ground()`).
 - **Cutscenes, camera & UI (`field_scene.gd`, `field_camera.gd`,

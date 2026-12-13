@@ -10,7 +10,7 @@ be built.
   Parry" is set aside until that changes.
 - **Hazard durations count the caster's own turns**: "Rock Spikes last 2
   Stone Golem turns" means they vanish after the Golem has acted twice more.
-- **Encounters:** a **12-fight boss rush** (plus a Special Match) with different party lineups, to
+- **Encounters:** a **13-fight boss rush** (plus a Special Match) with different party lineups, to
   test combinations of enemies and party members (mockup coming). Mixed enemy
   groups are expected, so multi-enemy fights are needed early.
 
@@ -46,6 +46,12 @@ against distance), not just the nearest (`BattleArena.threat_*`).
 | Stone Golem | 960 | Heavy Attack, Crush, Rock Stomp, Right/Left Golem Smash (half the room, it can't turn), Ceiling Burst (falling circles that leave rocks that stay; only its first 2 bursts leave rocks; if none has fallen yet, it always casts one when it first drops to 75% HP), Golem Smash blows up the rocks in its half (circles that hurt), Right + Left / Left + Right Golem Smash (one side, then the other 2 s later: every rock in the arena blows up), the two combined, Rock Spikes (unavoidable: circle on its target, then 4 spikes that hurt anyone walking into them for 2 Golem turns), Stone Guard (Defense stance, lets 30% through) | |
 | Living Armor | 900 | Doom Gaze (arena-wide instant death: hide behind the rock it drops), Combo (3 hits in a 4.5 m cone; the last throws you 5 m unless you Parry it; each hit can be Parried), Dark Bolt (a circle on each party member; always hits everyone for 18, overlaps take double), Shadowflare (hits everyone inside its circle; grows slowly from 2 m to the arena's corners (from the middle); 3 Shadow Sprites circle its edge: hit each once and it stops growing; or run to the far side when the Armor is off to one side; a phase at 50% and 20% HP: the first cast after each is a Shadowflare, with about 12 s to stop it), Parry Stance (Counter stance) | |
 | Dragon Hatchling | 960 | **Closes in** (`closes_in`): while none of its aimed skills reaches anyone it walks 2.5x faster, so keeping away doesn't leave it casting only Burning Spike. Breath (unavoidable on its target, tracks it exactly; massive cone; damage shrinks the more people it hits: stack up; slow cast, 60% speed), Fire Wave (huge line; leaves fire for 3 Dragon turns), Burning Spike (unavoidable: 20 damage, a circle on each party member; cast least often; anyone in an overlap drops to 1 HP; each circle keeps burning for 3 Dragon turns, 5 under half HP, 8 HP/s). Fire Wave (as often as Breath; fire 5 turns, 20 HP/s + 15 to step in, at most 3 lines), Scorch and Breathe (Fire Wave then Breath), and at half HP once Wings of Fire (four lasting fire lines along the arena, two on its edges: three lanes) | |
+| Defective Sentry (no positionals) | 110 | Prologue Compound construct (20% malfunction chance for 2.0 s). Swipe (2.4 m cone, 9), Sight Beam (8 m magic line, 12, tracks until just before firing), Lurch Charge (6 m dash line, 11, knocks down), Spin Sweep (2.6 m ring when surrounded, 14) | |
+| Haywire Automaton (boss, no positionals) | 200 | Prologue Compound boss. Crush (4.0 m cone, 34, heavy launch), Claw Sweep (4.6 m wide cone, 20), Hammer Slam (2.4 m marked circle, 30), Steam Burst (3.6 m ring, 16, half-magic), Steam Jet (9 m line, 24, half-magic), Scrap Hurl (2.0 m circle at furthest target, 18, leaves a 10 s cover rock) | |
+| Brush Stalker | 95 | Act 1 Southern Fields beast. Lunge (2.8 m cone, 18), Pounce (4.2 m dash line, 26, Smash) | |
+| Stray Relay Drone (no positionals) | 80 | Act 1 Southern Fields construct. Arc Pulse (1.8 m magic circle under target, 20), Static Shell (Defense stance, break with Smash), Discharge (1.5–4.0 m magic donut, 22, safe up close) | |
+| Ironback Ram | 155 | Act 1 Southern Fields beast. Horn Sweep (3.0 m wide 140° cone, 24), Battering Charge (5.0 m dash line, 34, Smash, knocks down), Brace (Defense stance, break with Smash) | |
+| Bandit Chief Varnak (boss) | 608 | Act 1 Bandit Camp 2v3 boss (Ogre Warrior kit at 1.35x HP & 1.12x scale, fought alongside Varnak's Lieutenant [Bandit Arcanist] and a Bandit Cutthroat [Ratkin Fighter]) | |
 | Gale Maw (wall boss, no positionals) | 1,200 | Set into the north wall of the Cliff; never moves. Inhale (whole arena, pulls 4 m toward the wall), Exhale (whole arena, pushes 7 m toward the drop), Maw Bite (80, its whole front out to 8 m: back off or Parry / Defend), Deep Breath (Inhale, then Maw Bite 1.5 s later), Gale Lanes (3 lanes across the arena, gaps between are safe; push 5 m), Breaker (everything 7+ m from the wall; push 4 m), Wall Sweep (a strip along the wall; push 4 m), Undertow (a line to each party member, pulls 3 m, double where lines cross, lines run 3.5 m past you, two lines on an Off-Balance fighter), Gale Burst (Exhale, then Gale Lanes 1 s later). **Under half HP:** Gale Lanes becomes Double Gale Lanes (the 2 gaps first, leaving the 3 lanes safe, then those 3 lanes 2.5 s later), and only now does it combine push / pull with lanes: Gale Burst (Exhale, then Double Gale Lanes) and Gale Draw (Inhale, then Double Gale Lanes). Rocks between you and the wall shelter you, but its blasts crack them (2 cracks and a rock shatters, growing back after 3 of its actions). At half HP the cliff edge crumbles 2.5 m closer. Anyone it pushes or pulls is Winded (12 back on the timeline). Every 4th action it flings a Gust Sprite with one of its paws (if none is up; 60 HP, unkillable, takes 20% damage; Lightweight: every hit knocks it back, walls bounce it, a hole or the ledge drops it; explodes (Detonate, 4 m, 45) after a 25 s fuse; a small cone that knocks back 2 m) that go down with it. Defend halves pushes and pulls. **Only Maw Bite can be Parried**: everything else must be dodged or Defended. **Stagger bars** (hit it head-on): Inhale 70, Deep Breath 70, Undertow 80, Exhale 90 (turns into Broken Exhale), Gale Draw and Gale Burst 120. **Feed it a sprite:** a Gust Sprite knocked into its body while it pulls (Inhale, Deep Breath, Gale Draw: its mouth is open) makes it choke: the sprite's Detonate goes off inside (3x: 135) and it is Staggered (`_check_choke`, `choke_damage_mult`). While its mouth is open, a **black mouth** shows on its front (`_update_mouths`). Otherwise its body bounces sprites off. **Telegraphs:** pulls are teal (pushes pink); a combo's follow-up shows faintly under its first part once revealed; during its whole-arena breaths the floor each rock shelters is drawn clear | |
 
 ## Normal enemies
@@ -85,6 +91,49 @@ against distance), not just the nearest (`BattleArena.threat_*`).
 | Normal attack | Attack | Long line | 1 hit |
 | Healing Ritual | Special | Very large circle | Heals all enemies inside 15% of their max HP, at most 60 each; interrupted by 3 close-range hits |
 | Curse | Special | One line toward each party member | Unavoidable (no Parry or Defend); where lines overlap: double damage; a rock blocks a line |
+
+### Defective Sentry (Prologue — Compound)
+| Skill | Kind | Shape | Rules |
+|---|---|---|---|
+| Swipe | Attack | Short cone (2.4 m) | Slow swing (9 dmg); step clear or Parry |
+| Sight Beam | Attack | Long narrow line (8.0 m) | Pure magic (12 dmg); tracks until just before firing |
+| Lurch Charge | Attack | Dash line (6.0 m) | 11 dmg; launches / knocks down whoever it hits |
+| Spin Sweep | Attack | Circle (2.6 m) | Used when surrounded (2+ in reach); 14 dmg |
+
+*(20% malfunction chance stalls it for 2.0 s.)*
+
+### Haywire Automaton (Prologue Boss — Compound)
+| Skill | Kind | Shape | Rules |
+|---|---|---|---|
+| Crush | Attack | Cone (4.0 m) | 34 dmg; heavy knockback launch (3.5) |
+| Claw Sweep | Attack | Wide cone (4.6 m, 120°) | 20 dmg; quick sweep |
+| Hammer Slam | Smash | Circle on target (2.4 m) | 30 dmg |
+| Steam Burst | Attack | Circle around itself (3.6 m) | 16 dmg (50% magic) |
+| Steam Jet | Smash | Long wide line (9.0 m) | 24 dmg (50% magic); Scrap Hurl rock blocks it |
+| Scrap Hurl | Attack | Circle on furthest target (2.0 m) | 18 dmg; leaves a rock chunk for 10 s as cover |
+
+### Brush Stalker (Act 1 — Southern Fields)
+| Skill | Kind | Shape | Rules |
+|---|---|---|---|
+| Lunge | Attack | Short cone (2.8 m) | Fast snapping bite (18 dmg) |
+| Pounce | Smash | Dash line (4.2 m) | 26 dmg; interrupt with Attack or sidestep |
+
+### Stray Relay Drone (Act 1 — Southern Fields)
+| Skill | Kind | Shape | Rules |
+|---|---|---|---|
+| Arc Pulse | Attack | Circle under target (1.8 m) | Pure magic (20 dmg) |
+| Static Shell | Defense | Self | Break with Smash |
+| Discharge | Attack | Donut (1.5–4.0 m) | Pure magic (22 dmg); safe right next to the drone |
+
+### Ironback Ram (Act 1 — Southern Fields)
+| Skill | Kind | Shape | Rules |
+|---|---|---|---|
+| Horn Sweep | Attack | Wide cone (3.0 m, 140°) | 24 dmg |
+| Battering Charge | Smash | Dash line (5.0 m) | 34 dmg; launches / knocks down; interrupt with Attack or Parry |
+| Brace | Defense | Self | Break with Smash |
+
+### Bandit Chief Varnak (Act 1 Boss — Bandit Camp)
+- Uses the **Ogre Warrior** moveset at `1.35x` HP (608 HP) and `1.12x` scale (`boss = true`), fought as a **2v3** alongside **Varnak's Lieutenant** (Bandit Arcanist) and a **Bandit Cutthroat** (Ratkin Fighter).
 
 ## Stagger bars
 

@@ -15,7 +15,7 @@ of every play-test report.
    preset's file/product version in the export settings).
 2. Export both presets (Project > Export > Export All): Windows Desktop and Linux.
 3. Pack them:
-   - Windows: zip the .exe as `PrototypeJRPG-<version>-windows.zip`
+   - Windows: zip the .exe as `Dawnwire-<version>-windows.zip`
    - Linux: `tar -czf Dawnwire-<version>-linux.tar.gz "Dawnwire.x86_64"`
      (Windows 10 and 11 have `tar` built in: run it from a terminal in the builds folder)
 4. Add a section below, then publish a GitHub Release tagged `v<version>`
