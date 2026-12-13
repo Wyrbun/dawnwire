@@ -61,7 +61,7 @@ func _process(d):
 				_fight.call_deferred()
 		2:
 			if t < 2.0: return false
-			check(current_scene is Control and Sfx.current_music() == "title" and Sfx._node._music.playing, "back at the title, the title theme plays")
+			check(current_scene is Control and Sfx.current_music() == "main_menu" and Sfx._node._music.playing, "back at the title, the title theme plays")
 			print("FAILS: %d" % fails)
 			quit()
 			return true

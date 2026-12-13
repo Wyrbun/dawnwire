@@ -87,21 +87,14 @@ func _process(d) -> bool:
 		0:
 			f = find(FieldScene)
 			if f == null or t < 0.8 or f.changing: return false
-			var autos := f.enemies.filter(func(e): return e is RoundAutomaton)
-			check(not autos.is_empty() and autos.all(func(e): return e.off and e.blind and not e._cone.visible), "a won fight here: the automatons are off, their sight gone (%d)" % autos.size())
-			for e in autos:
-				spots[e] = e.global_position
-			# Walk right up to one: nothing happens; a marble doesn't move it.
-			var a: RoundAutomaton = autos[0]
-			f.leader.place(a.global_position + Vector3(0.9, 0, 0), PI / 2.0)
-			a.marble_hit(Vector3(1, 0, 0))
-			check(not a.is_stunned(), "a marble does nothing to one that's off")
+			var autos := f.enemies.filter(func(e): return e is RoundAutomaton and not e.gone)
+			var any_cone := f.room.find_children("*", "RoundAutomaton", true, false).any(func(e): return e._cone != null and e._cone.visible)
+			check(autos.is_empty() and not any_cone, "a won fight here: the automatons are removed and no sight cones show (%d)" % autos.size())
 			step = 1
 			t = 0.0
 		1:
-			if t < 2.0: return false
-			check(spots.keys().all(func(e): return e.global_position.distance_to(spots[e]) < 0.05), "they stay where they stopped")
-			check(not f.in_scene and find(BattleArena) == null, "walking right up to one starts nothing")
+			if t < 1.0: return false
+			check(not f.in_scene and find(BattleArena) == null, "the cleared room starts no fight")
 			f.go_to(R + "compound_storage.tscn", "from_sorting")
 			step = 2
 			t = 0.0

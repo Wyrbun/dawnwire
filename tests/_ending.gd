@@ -77,7 +77,7 @@ func _process(d) -> bool:
 				return false
 			check(true, "out into the mine's cave")
 			var dec = f.room.get_node("Decor")
-			check(dec.get_node_or_null("SecretWay") != null and not (f.room.get_node("Geometry/Wall_2") as CSGBox3D).use_collision, "the slab's opening in the cave wall")
+			check(dec.get_node_or_null("SecretWay") != null and f.room.get_node_or_null("Geometry/Wall_2") == null, "the slab's opening in the cave wall")
 			next()
 		4:
 			if f.room_path.ends_with("mine_cave.tscn") and f.room.get_node("Decor")._nav != null:

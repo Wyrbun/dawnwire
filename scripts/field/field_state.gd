@@ -208,6 +208,9 @@ static func stats_of(i: int, class_id: String) -> Dictionary:
 	if not PartyStats.has(class_id):
 		return {}
 	var st := PartyStats.at(class_id, PartyLevels.now())
+	var mname := member_name(i)
+	if PartyStats.MEMBER_BASE_AP.has(mname):
+		st["ap"] = float(PartyStats.MEMBER_BASE_AP[mname])
 	if is_customizable(i, class_id):
 		var taken := skills_of(i, class_id)
 		var b := SkillPaths.bonuses(class_id, taken)

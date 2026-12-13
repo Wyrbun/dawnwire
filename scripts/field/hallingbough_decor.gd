@@ -153,7 +153,7 @@ func _village_well() -> void:
 	Props.box(nb, Vector3(0.45, 0.52, 0.12), Vector3(-0.32, 1.48, 0.02), Color(0.86, 0.82, 0.72))
 	Props.box(nb, Vector3(0.42, 0.44, 0.12), Vector3(0.28, 1.42, 0.02), Color(0.84, 0.79, 0.68))
 	_solid(Vector3(1.8, 2.0, 0.5), Vector3(-4.8, 1.0, -5.8), 18.0)
-	var nb_look := _examine_at(Vector3(-4.5, 0.0, -4.8), "Read", func(f: FieldScene):
+	_examine_at(Vector3(-4.5, 0.0, -4.8), "Read", func(f: FieldScene):
 		_ambient(f, [
 			["Wyr", "'Alidurai Road CLOSED until the rockslide is cleared. Travelers eastbound or westbound are warned to stay off the western hollow trail.'", "wyr"],
 			["Aurora", "So the villagers already know those bandits are camped out west.", "aurora"],

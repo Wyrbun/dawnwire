@@ -30,7 +30,7 @@ func _run():
 				var wall := r.get_parent() as CSGBox3D
 				var out: Vector3 = wall.get_meta("out", Vector3.ZERO)
 				var face := wall.global_position - out * (wall.size.z / 2.0)
-				var half := ((r as MeshInstance3D).mesh as BoxMesh).size.x * 0.5
+				var half := (r as MeshInstance3D).get_aabb().size.x * absf((r as Node3D).scale.x) * 0.5
 				# How far its back is from the wall's face (> 0: standing off it).
 				var back_gap := ((r as Node3D).global_position - face).dot(-out) - half
 				if back_gap > 0.0:

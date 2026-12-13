@@ -163,8 +163,8 @@ func _process(d) -> bool:
 				check(false, "no hunters at the camp when they were let go")
 				finish()
 				return true
-			var title := root.get_children().any(func(n): return n.scene_file_path.ends_with("title_menu.tscn"))
-			if not until(title, "the end card and the title (through the morning)", 500.0): return false
+			var in_geldast := f != null and is_instance_valid(f) and f.room != null and f.room_path.ends_with("geldast_town.tscn")
+			if not until(in_geldast, "arrival in Geldast (through the morning)", 500.0): return false
 			check(FieldState.flag("prologue_over"), "the Prologue's over, the hunters let go")
 			check(said("you let them walk") and not said("Your treasure hunters."), "the Captain on the hunters let go")
 			paths_done.append("the night, hunters let go")

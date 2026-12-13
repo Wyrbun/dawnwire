@@ -734,6 +734,8 @@ func _hunters_after() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if field == null or not is_inside_tree():
+		if field != null and is_instance_valid(field):
+			field._fade_to(0.0, 0.25)
 		return
 	FieldState.set_flag("hunters_talked")
 	# (Thiago, 8 Dec) The fight's over: Gritt's sword and shield and

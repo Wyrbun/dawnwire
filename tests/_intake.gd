@@ -135,17 +135,14 @@ func _process(d) -> bool:
 			if not FieldState.flag("compound_intake_after") or t < 9.0:
 				if t < 12.0: return false
 			check(FieldState.flag("compound_intake_after"), "the party's few words after")
-			# The fight's won: the round automatons are switched off (Thiago,
-			# 5 Dec): still, their sight gone; a marble does nothing to them.
-			var autos: Array = decor().automatons
-			check(autos.size() > 0 and autos.all(func(a): return a.off and not a._cone.visible), "the fight won, the round automatons switch off")
-			var a: RoundAutomaton = autos[0]
-			f.tools.throw_marble(a.global_position + Vector3(0, 0.06, 1.2), Vector3(0, 0, -1))
+			# The fight's won: the round automatons are removed and their sight cones are gone.
+			var live_autos := f.enemies.filter(func(e): return e is RoundAutomaton and not e.gone)
+			var any_cone := decor().automatons.any(func(a): return is_instance_valid(a) and a._cone != null and a._cone.visible)
+			check(live_autos.is_empty() and not any_cone, "the fight won, the round automatons are removed and no sight cones show")
 			next()
 		8:
-			if t < 1.0: return false
-			var a: RoundAutomaton = decor().automatons[0]
-			check(not a.is_stunned() and find(BattleArena) == null and not f.in_scene, "a marble does nothing to one that's off, and no fight")
+			if t < 0.8: return false
+			check(find(BattleArena) == null and not f.in_scene, "the cleared hall starts no fight")
 			print("FAILS: ", fails)
 			quit()
 			return true

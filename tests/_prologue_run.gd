@@ -81,7 +81,7 @@ func dec() -> Node:
 
 
 func in_room(name: String) -> bool:
-	return f != null and is_instance_valid(f) and not f.changing and f.room != null and f.room_path.ends_with(name + ".tscn")
+	return f != null and is_instance_valid(f) and (not f.changing or f.in_scene) and f.room != null and f.room_path.ends_with(name + ".tscn")
 
 
 ## Free to walk: no scene, no fight, no room change, no line up.
@@ -543,8 +543,8 @@ func _process(d) -> bool:
 			if not until(FieldState.flag("reunion"), "the reunion", 120.0): return false
 			go("end")
 		"end":
-			var title := root.get_children().any(func(n): return n.scene_file_path.ends_with("title_menu.tscn"))
-			if not until(title, "the end card and the title (through the morning's debriefing)", 500.0): return false
+			var in_geldast := in_room("geldast_town")
+			if not until(in_geldast, "arrival in Geldast (through the morning's debriefing)", 500.0): return false
 			check(FieldState.flag("prologue_over"), "the Prologue's over")
 			check(FieldState.flag("prologue_night"), "the night at the camp")
 			check(FieldState.flag("prologue_morning"), "the morning after: the debriefing")

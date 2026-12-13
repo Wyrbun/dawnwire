@@ -68,7 +68,7 @@ func _process(d) -> bool:
 			ev.pressed = true
 			Input.parse_input_event(ev)
 		4:
-			if wait(0.1): return false
+			if wait(0.35): return false
 			check(is_equal_approx(f.camera.yaw, 0.0), "the reset key goes back to the room's angle")
 			f.leader.place(Vector3(0, 0, -4.6), 0.0)
 			Input.action_press("move_forward")

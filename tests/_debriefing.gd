@@ -73,8 +73,8 @@ func _run(run: Dictionary, i: int) -> void:
 	while t < 400.0:
 		await process_frame
 		t += 1.0 / 60.0
-		var title := root.get_children().any(func(n): return n.scene_file_path.ends_with("title_menu.tscn"))
-		if title:
+		var in_geldast := f != null and is_instance_valid(f) and f.room != null and f.room_path.ends_with("geldast_town.tscn")
+		if in_geldast:
 			break
 		f = null
 		for c in root.get_children():
@@ -108,7 +108,7 @@ func _run(run: Dictionary, i: int) -> void:
 				shot_n += 1
 				root.get_texture().get_image().save_png("%s/d%d_%03d.png" % [shots_dir, i, shot_n])
 			f.talk_ui.advance()
-	check(t < 400.0, "reached the title (%.0f s)" % t)
+	check(t < 400.0, "reached Geldast (%.0f s)" % t)
 	check(FieldState.flag("prologue_morning"), "the morning came")
 	check(FieldState.flag("prologue_over"), "the Prologue's over")
 	check(saw_morning and saw_inside, "the debriefing ran in the fuselage")

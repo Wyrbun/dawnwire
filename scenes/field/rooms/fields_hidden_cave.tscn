@@ -120,4 +120,4 @@ pause_at_points = 1.8
 position = Vector3(0, 0, 0)
 
 [node name="P1" type="Marker3D" parent="Enemies/CaveStalker/Patrol"]
-position = Vector3(5.5, 0, 3.2)
+position = Vector3(3.5, 0, 2.5)

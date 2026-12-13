@@ -1495,7 +1495,7 @@ func _build_relay() -> void:
 	], func() -> void: _trip_relay_latch(), 6.5, Vector3(1, 0, 0))
 
 	# Side-alcove chest locked behind a rusted grate on the north edge until the Marble Bag latch trips.
-	var cache := _chest("fields_relay_cache", Vector3(0.5, 2.6, -14.1), 0.0, {"marks": 120}, "fields_relay_latch")
+	_chest("fields_relay_cache", Vector3(0.5, 2.6, -14.1), 0.0, {"marks": 120}, "fields_relay_latch")
 	if not FieldState.flag("fields_relay_latch"):
 		_grate = Props.node(self, Vector3(0.5, 2.6, -13.1))
 		_grate.name = "AlcoveGrate"

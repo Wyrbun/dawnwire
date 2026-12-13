@@ -107,6 +107,7 @@ func reset_view(instant := false) -> void:
 	_reset_tween.tween_property(self, "yaw", yaw + dy, 0.26)
 	_reset_tween.tween_property(self, "pitch", home_pitch, 0.26)
 	_reset_tween.tween_property(self, "distance", home_distance, 0.26)
+	_reset_tween.chain().tween_callback(func() -> void: yaw = home_yaw)
 
 
 ## Immediately aligns the follow camera to `target` (call behind a black fade

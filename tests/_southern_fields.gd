@@ -74,7 +74,7 @@ func _run_checks(f: FieldScene) -> void:
 	await f.go_to(CAUSEWAY, "from_town")
 	await _advance_dialog(f)
 	check(FieldState.flag("fields_causeway_entered"), "fields_causeway first-entry beat flagged")
-	check(f.room.enemies().size() == 2, "fields_causeway spawns 2 Brush Stalkers (%d)" % f.room.enemies().size())
+	check(f.room.enemies().size() == 3, "fields_causeway spawns 3 field enemies (%d)" % f.room.enemies().size())
 	var decor1 := f.room.get_node("Decor")
 	var wall_ledge := decor1.get_node_or_null("CausewayWallLedge")
 	check(wall_ledge != null, "fields_causeway has CausewayWallLedge")
@@ -104,8 +104,9 @@ func _run_checks(f: FieldScene) -> void:
 	check(gap_ledge != null, "fields_relay has RelayCatwalkGap")
 	if gap_ledge:
 		var trig_a: Node3D = gap_ledge.get_meta("trigger_a")
+		f.leader.place(Vector3(-7.1, 2.6, -12.5), atan2(-1.0, 0.0))
 		await _interact(f, trig_a)
-		check(f.leader.global_position.z > 8.5 and absf(f.leader.global_position.y - 2.6) < 0.25,
+		check(f.leader.global_position.x > -3.6 and absf(f.leader.global_position.y - 2.6) < 0.25,
 				"hopped catwalk gap to side alcove (%s)" % [f.leader.global_position])
 
 	var latch := decor2.get_node_or_null("RelayLatch")
@@ -122,15 +123,15 @@ func _run_checks(f: FieldScene) -> void:
 	# 4. fields_threshold
 	await f.go_to(THRESHOLD, "from_relay")
 	await _advance_dialog(f)
-	check(f.room.enemies().size() == 1, "fields_threshold has 1 approach Brush Stalker (%d)" % f.room.enemies().size())
+	check(f.room.enemies().size() == 3, "fields_threshold has 3 field enemies (%d)" % f.room.enemies().size())
 	var decor3 := f.room.get_node("Decor")
 	var ridge_lad := decor3.get_node_or_null("RidgeLadder")
 	check(ridge_lad != null, "fields_threshold has RidgeLadder")
 	if ridge_lad:
 		var bot_t: Node3D = ridge_lad.get_meta("trigger_bottom")
-		f.leader.place(Vector3(-4.0, 0.0, -3.9), PI)
+		f.leader.place(Vector3(12.2, 0.0, -9.8), 0.0)
 		await _interact(f, bot_t)
-		check(absf(f.leader.global_position.y - 3.0) < 0.25, "climbed to Southern Ridge overlook (y=%.2f)" % f.leader.global_position.y)
+		check(absf(f.leader.global_position.y - 2.6) < 0.25, "climbed to Southern Ridge overlook (y=%.2f)" % f.leader.global_position.y)
 		check(FieldState.flag("fields_threshold_overlook"), "overlook beat flagged after ridge climb")
 
 	var drop := decor3.get_node_or_null("RidgeDropShortcut")

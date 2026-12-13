@@ -38,6 +38,7 @@ const SCREEN_W := 0.42
 const SCREEN_PIXEL := 0.002
 var hum: AudioStreamPlayer3D = null
 var _screen_busy := false
+var _screen_hold := 0.0
 ## Where a lost fight brings the party back to (an entry of the terminal's
 ## room).
 var terminal_entry := "from_below"
@@ -218,6 +219,10 @@ func field_enter(f: FieldScene) -> void:
 
 
 func _process(delta: float) -> void:
+	if _screen_hold > 0.0 and (field == null or not field.in_scene):
+		_screen_hold = maxf(_screen_hold - delta, 0.0)
+		if _screen_hold <= 0.0:
+			_screen_busy = false
 	if screen and not _screen_busy:
 		_blink += delta
 		screen.text = "> _" if fmod(_blink, 1.0) < 0.5 else ">"
@@ -310,7 +315,7 @@ func _use_terminal(f: FieldScene) -> void:
 		f.show_message("Couldn't save.")
 	await get_tree().create_timer(1.2).timeout
 	await _terminal_after_words(f)
-	_screen_busy = false
+	_screen_hold = 0.6
 	for c in hidden:
 		if is_instance_valid(c):
 			Actor.fade(c, 1.0, 0.35)

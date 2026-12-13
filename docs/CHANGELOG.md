@@ -5,6 +5,15 @@ Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
 
+## Claude review fixes for commit 39a2a40 (13 Dec)
+
+- **Move pose accuracy (`figure_anim.gd`):** bypassed `_smooth_pose()` while a combat move, sequence, or flurry is active (smoothing only idle and locomotion), and snapped `_armed_w` and `_ready_stance_w` to `0.0` when `play()` or `_start_seq()` starts so weapon holds, kicks, and Arcane Barrier hands never lag or inherit stance offsets.
+- **Estar-only base AP (`party_stats.gd`, `field_state.gd`, `tests/_party_stats.gd`):** reverted Mage base AP to `25.0` so Albert (guest NPC) keeps 25 AP, and added `PartyStats.MEMBER_BASE_AP` (`"Estar": 50.0`) applied in `FieldState.stats_of()`.
+- **Hidden Cave patrol (`fields_hidden_cave.tscn`):** shifted `CaveStalker/Patrol/P1` to `(3.5, 0, 2.5)` so its route stays clear of the crag pillar.
+- **GDScript warnings & polish (`project.godot`, `fields_decor.gd`, `hallingbough_decor.gd`, `props.gd`, `field_scene.gd`, `field_camera.gd`, `mine2_decor.gd`, `mine_decor.gd`):** enabled strict GDScript warnings-as-errors in `project.godot`, removed unused `cache` and `nb_look` locals, renamed `Props.rubble()`'s `rock` to `rock_m` and `walk_party_to()`'s `look_at` to `face_at`, set `leader._heading` in `walk_party_to()`'s fade branch, normalized `FieldCamera.reset_view()`'s final `yaw` to `home_yaw`, faded back in on `_hunters_after()`'s early return, and held Mine terminal `_screen_busy` for `0.6 s` after `in_scene` ends so "SESSION STORED" stays visible through the camera-release fade.
+- **Test suite alignment:** updated `_dec5_fixes`, `_intake`, `_ending`, `_sfx`, `_rush_music`, `_field`, `_southern_fields`, `_open_arena`, `_mine_props`, `_prologue_run`, `_prologue_paths`, and `_debriefing` to match removed won-fight automatons, freed `Wall_2`, `main_menu` title music, eased camera reset, updated Southern Fields layouts, `get_aabb()` rock bounds, and the Prologue's direct continuation into Geldast.
+
+
 ## Cutscene, camera, audio & stability pass (13 Dec)
 
 - **Energy combo crash fix (`battle_arena.gd`):** cleared `battle_menu.combo` and `_combo_locks` before `_refresh_next_costs()` in `_open_combo_bar()`, and added bounds checks in `_next_cost()`, fixing an out-of-bounds crash when switching from a 4-attack character (Estar) to a 3-attack character (Wyr).

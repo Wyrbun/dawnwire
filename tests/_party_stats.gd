@@ -54,5 +54,17 @@ func _initialize():
 	check(boss.max_hp == 200, "the Haywire Automaton: 200 HP for the Prologue (90 was too little)")
 	for c in [wyr, albert, merlowe, sentry, plain, boss]:
 		c.free()
+	# Estar gets 50 base AP; Albert (guest NPC) keeps 25.
+	FieldState.new_game(FieldScene.PROLOGUE_PARTY, FieldScene.OUTSKIRTS, FieldScene.OUTSKIRTS_ENTRY)
+	var albert_st := FieldState.stats_of(1, "mage")
+	FieldState.keep_party(1)
+	FieldState.party.append("res://scenes/characters/mage.tscn")
+	FieldState.looks.append({})
+	FieldState.names.append("Estar")
+	FieldState.hp.append(-1)
+	FieldState.ap.append(-1)
+	var estar_st := FieldState.stats_of(1, "mage")
+	check(is_equal_approx(float(albert_st["ap"]), 25.0) and is_equal_approx(float(estar_st["ap"]), 50.0),
+		"base AP override: Albert keeps 25 AP, Estar starts at 50 AP (%.0f / %.0f)" % [float(albert_st["ap"]), float(estar_st["ap"])])
 	print("FAILS: %d" % fails)
 	quit()

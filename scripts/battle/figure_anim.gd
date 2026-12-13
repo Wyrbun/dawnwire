@@ -238,6 +238,8 @@ func _start_seq(seq: Dictionary, key: String, gap: float, at: float) -> void:
 	_seq_speed = 1.0
 	_built = false
 	_gap = gap
+	_armed_w = 0.0
+	_ready_stance_w = 0.0
 	if _action == "attack":
 		_action = ""
 
@@ -447,6 +449,8 @@ func play(action: String, move: Dictionary = {}) -> void:
 	_action_t = 0.0
 	_wind = {}
 	_strike = {}
+	_armed_w = 0.0
+	_ready_stance_w = 0.0
 	match action:
 		"attack":
 			_attack_poses(move)
@@ -1240,13 +1244,14 @@ func _is_armed_stance() -> bool:
 ## never snap on a single frame. Combat sequences use a crisp high rate so
 ## timed attacks and parries stay snappy.
 func _smooth_pose(target: Dictionary, delta: float) -> Dictionary:
-	if not _pose_ready or _time < 0.3:
+	var in_combat_move := not _seq.is_empty() or _action != "" \
+			or float(_flurry["ArmL"]) >= 0.0 or float(_flurry["ArmR"]) >= 0.0
+	if not _pose_ready or _time < 0.3 or in_combat_move:
 		_pose_now = target.duplicate()
 		_pose_ready = true
 		return _pose_now
-	var in_combat_move := not _seq.is_empty() or _action != "" 			or float(_flurry["ArmL"]) >= 0.0 or float(_flurry["ArmR"]) >= 0.0
-	var rot_rate := 42.0 if in_combat_move else 15.0
-	var step_rate := 42.0 if in_combat_move else 17.0
+	var rot_rate := 15.0
+	var step_rate := 17.0
 	var k_rot := 1.0 - exp(-rot_rate * delta)
 	var k_step := 1.0 - exp(-step_rate * delta)
 	var all_keys: Dictionary = {}

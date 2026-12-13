@@ -1141,18 +1141,18 @@ func _decor_holds_fade() -> bool:
 ## side) and turns to face `look_at`. If the party is too far away, obstructed
 ## by a long detour, or the screen is already faded to black, briefly fades and
 ## places everyone cleanly in formation instead of slow-walking or getting stuck.
-func walk_party_to(spot: Vector3, look_at: Vector3, speed := 2.6, stagger := 0.25, allow_fade := true) -> void:
+func walk_party_to(spot: Vector3, face_at: Vector3, speed := 2.6, stagger := 0.25, allow_fade := true) -> void:
 	var decor := room.get_node_or_null("Decor")
 	var nav: FieldNav = decor.get("nav") if decor and "nav" in decor else null
 	# Make sure the target spot itself isn't inside crates, walls, or a fuselage.
 	if nav and nav.inside_obstacle(spot, 0.35):
-		var off := spot - look_at
+		var off := spot - face_at
 		off.y = 0.0
 		var dist_ref := maxf(off.length(), 1.6)
 		var base_dir := off.normalized() if off.length() > 0.05 else Vector3(0.0, 0.0, 1.0)
 		for k in range(1, 13):
 			var ang := deg_to_rad(25.0 * float((k + 1) / 2) * (1.0 if k % 2 == 1 else -1.0))
-			var cand := look_at + base_dir.rotated(Vector3.UP, ang) * dist_ref
+			var cand := face_at + base_dir.rotated(Vector3.UP, ang) * dist_ref
 			cand.y = spot.y
 			if not nav.inside_obstacle(cand, 0.35):
 				spot = cand
@@ -1160,7 +1160,7 @@ func walk_party_to(spot: Vector3, look_at: Vector3, speed := 2.6, stagger := 0.2
 	var path: Array = [spot]
 	if nav:
 		path = nav.route(leader.global_position, spot)
-	var fwd := look_at - spot
+	var fwd := face_at - spot
 	fwd.y = 0.0
 	fwd = fwd.normalized() if fwd.length() > 0.01 else leader.flat_forward()
 	var right := Vector3(-fwd.z, 0, fwd.x)
@@ -1191,6 +1191,7 @@ func walk_party_to(spot: Vector3, look_at: Vector3, speed := 2.6, stagger := 0.2
 			await _fade_to(1.0, 0.22)
 		var face := atan2(-fwd.x, -fwd.z)
 		leader.place(Vector3(spot.x, leader.global_position.y, spot.z), face)
+		leader._heading = leader.flat_forward()
 		leader.lay_trail_behind(SPACING * party.size() + 1.0)
 		if leader.figure and leader.figure.anim:
 			leader.figure.anim.speed_override = -1.0

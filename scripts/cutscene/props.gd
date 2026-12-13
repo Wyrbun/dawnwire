@@ -214,14 +214,14 @@ static func car(parent: Node3D, pos: Vector3, yaw: float, color: Color, rng: Ran
 
 static func rubble(parent: Node3D, center: Vector3, radius: float, count: int, rng: RandomNumberGenerator,
 		colors := [CONCRETE, CONCRETE_DARK, RUST_DARK]) -> void:
-	var rock := WorldTex.rock_mesh()
+	var rock_m := WorldTex.rock_mesh()
 	for i in count:
 		var a := rng.randf() * TAU
 		var r := sqrt(rng.randf()) * radius
 		var s := rng.randf_range(0.22, 0.72) * (1.0 - r / radius * 0.5)
 		var col: Color = colors[rng.randi() % colors.size()]
 		var mi := MeshInstance3D.new()
-		mi.mesh = rock
+		mi.mesh = rock_m
 		mi.material_override = WorldTex.material(col, "rock", false, center.y)
 		mi.scale = Vector3(s * rng.randf_range(0.85, 1.55), s * rng.randf_range(0.55, 1.05), s * rng.randf_range(0.85, 1.55))
 		mi.position = center + Vector3(cos(a) * r, s * 0.24, sin(a) * r)

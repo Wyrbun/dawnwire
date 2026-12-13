@@ -9,7 +9,7 @@ const SOUNDS := ["bow", "cast_energy", "cast_fire", "cast_ice", "cast_lightning"
 		"item_use", "land_light", "land_thrown", "menu_back", "menu_confirm", "menu_move", "ogre_die",
 		"parry_a", "parry_b", "parry_fail", "parry_perfect", "revive", "swing", "teleport",
 		"timeline_remove", "timing_hit", "victory", "defeat", "attack_whiff", "enemy_defend", "counter_ready"]
-const TRACKS := ["battle", "boss", "living_armor", "gale_maw", "title", "round_select", "tutorial", "victory"]
+const TRACKS := ["battle", "boss", "living_armor", "gale_maw", "main_menu", "round_select", "tutorial", "victory"]
 
 var fails := 0
 var a

@@ -47,9 +47,9 @@ func _run_checks(f: FieldScene) -> void:
 	check(absf(room.open_battle_radius_for(2) - 11.0) < 0.01, "2-member radius scales to 11.0m")
 	check(absf(room.open_battle_radius_for(4) - 14.0) < 0.01, "4-member radius scales to 14.0m")
 
-	# 2. Wall-aware center shifting (BoundW is at x=-18.0)
+	# 2. Wall-aware center shifting (BoundW is at x=-28.5)
 	await physics_frame
-	var near_wall := Vector3(-16.0, 0.0, 2.0)
+	var near_wall := Vector3(-26.0, 0.0, 2.0)
 	var res := room.resolve_open_arena(near_wall, 9.5, [near_wall])
 	var c := Vector3(res["center"])
 	check(c.x > near_wall.x + 3.0, "arena center shifted east away from west boundary (x=%.2f -> %.2f)" % [near_wall.x, c.x])
