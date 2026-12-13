@@ -24,7 +24,9 @@ extends Node
 
 const NAMES := {"marble_bag": "Marble Bag"}
 const THROW_SPEED := 10.0
-const ROLL_SLOWING := 1.0  # m/s lost each second
+const ROLL_SLOWING := 1.0  # m/s lost each second while rolling on a floor
+const GRAVITY := 18.0  # m/s^2 downward arc when airborne off a ledge
+const FLOOR_BOUNCE := 0.35
 const MARBLE_R := 0.06
 const MAX_MARBLES := 10
 ## Snapping to a target: how far off Wyr can face, and how far it can be.
@@ -70,7 +72,7 @@ func _process(delta: float) -> void:
 	if aiming and (field == null or field.in_scene or field.changing or held() != "marble_bag"):
 		aiming = false
 	_show_aim()
-	var hidden := field == null or field.in_scene or field.changing or FieldState.tools.is_empty()
+	var hidden := field == null or field.in_scene or field.changing or field._solo_walker != null or FieldState.tools.is_empty()
 	_panel.visible = not hidden
 	if not hidden:
 		var line := Keybinds.fill("{tool}: ") + held_name()
@@ -144,6 +146,8 @@ func aim_dir(from: Vector3, facing: Vector3) -> Vector3:
 	var best_angle := SNAP_ANGLE
 	for t in get_tree().get_nodes_in_group("marble_target"):
 		var to: Vector3 = (t as Node3D).global_position - from
+		if absf(to.y) > float(t.get_meta("max_dy", 1.35)):
+			continue
 		to.y = 0.0
 		if to.length() < 0.3 or to.length() > float(t.get_meta("reach", SNAP_REACH)):
 			continue
@@ -163,8 +167,8 @@ func throw_marble(from: Vector3, dir: Vector3) -> void:
 	if dir.length() < 0.01 or field == null or field.room == null:
 		return
 	var m := Props.ball(field.room, MARBLE_R, Vector3.ZERO, Color(0.55, 0.75, 0.9), 6)
-	m.global_position = Vector3(from.x, field.room.global_position.y + MARBLE_R, from.z)
-	marbles.append([m, dir.normalized() * THROW_SPEED, 0.0])
+	m.global_position = Vector3(from.x, from.y + MARBLE_R, from.z)
+	marbles.append([m, dir.normalized() * THROW_SPEED, 0.0, true])
 	_beep(1480.0, 0.03, -24.0)
 	if marbles.size() > MAX_MARBLES:
 		if is_instance_valid(marbles[0][0]):
@@ -190,10 +194,11 @@ func _physics_process(delta: float) -> void:
 			marbles.erase(m)
 			continue
 		var vel: Vector3 = m[1]
+		var grounded: bool = bool(m[3]) if m.size() > 3 else true
 		var speed := vel.length()
-		if speed > 0.0:
-			# A few small steps a frame, so it can't skip through a bar.
-			var steps := maxi(1, int(ceil(speed * delta / 0.08)))
+		if speed > 0.01 or not grounded:
+			# A few small steps a frame, so it can't skip through a bar or funnel.
+			var steps := maxi(1, int(ceil(maxf(speed, 2.0) * delta / 0.08)))
 			var taken := false
 			var carried := false
 			for i in steps:
@@ -220,20 +225,25 @@ func _physics_process(delta: float) -> void:
 					_beep(2200.0, 0.015, -30.0)
 					_noise(node.global_position)
 				vel = stepped[1]
+				grounded = bool(stepped[3])
 				if _onto_plate(node):
 					taken = true
 					break
 			if carried:
 				marbles.erase(m)
 				continue
-			if taken:
+			if taken or (field.room and node.global_position.y < field.room.global_position.y - 12.0):
 				node.queue_free()
 				marbles.erase(m)
 				continue
-			speed = maxf(vel.length() - ROLL_SLOWING * delta, 0.0)
-			vel = vel.normalized() * speed if speed > 0.0 else Vector3.ZERO
-			node.rotate_x(speed * delta / MARBLE_R)
+			if grounded:
+				var horiz := Vector3(vel.x, 0.0, vel.z)
+				var hspd := maxf(horiz.length() - ROLL_SLOWING * delta, 0.0)
+				vel = horiz.normalized() * hspd if hspd > 0.0 else Vector3.ZERO
+			node.rotate_x(Vector2(vel.x, vel.z).length() * delta / MARBLE_R)
 			m[1] = vel
+			if m.size() > 3:
+				m[3] = grounded
 		else:
 			m[2] = float(m[2]) + delta
 			if float(m[2]) > 2.5:
@@ -241,20 +251,41 @@ func _physics_process(delta: float) -> void:
 				marbles.erase(m)
 
 
-## One small step of a rolling marble: [new position, new velocity,
-## bounced]. Walls and things bounce it (losing a fifth of its speed).
+## One small step of a marble: [new position, new velocity, bounced, grounded].
+## Rolls smoothly on horizontal floors, arcs downward under GRAVITY off ledges,
+## bounces crisply off walls and lower floors.
 func _step(space: PhysicsDirectSpaceState3D, from: Vector3, vel: Vector3, dt: float, exclude: Array[RID]) -> Array:
-	var to := from + vel * dt
-	var q := PhysicsRayQueryParameters3D.create(from, to + vel.normalized() * MARBLE_R)
+	var grounded := false
+	if vel.y <= 0.05:
+		var fq := PhysicsRayQueryParameters3D.create(from + Vector3(0, 0.02, 0), from - Vector3(0, MARBLE_R + 0.08, 0))
+		fq.exclude = exclude
+		var fhit := space.intersect_ray(fq)
+		if not fhit.is_empty() and Vector3(fhit["normal"]).y > 0.5:
+			from.y = Vector3(fhit["position"]).y + MARBLE_R
+			vel.y = 0.0
+			grounded = true
+	if not grounded:
+		vel.y -= GRAVITY * dt
+	var step_vec := vel * dt
+	if step_vec.length() < 0.0001:
+		return [from, vel, false, grounded]
+	var to := from + step_vec
+	var q := PhysicsRayQueryParameters3D.create(from, to + step_vec.normalized() * MARBLE_R)
 	q.exclude = exclude
 	var hit := space.intersect_ray(q)
 	if hit.is_empty():
-		return [to, vel, false]
+		return [to, vel, false, grounded]
 	var n: Vector3 = hit["normal"]
-	n.y = 0.0
-	if n.length() > 0.01:
-		return [from, vel.bounce(n.normalized()) * 0.8, true]
-	return [from, vel, false]
+	if n.y > 0.5:
+		var land: Vector3 = Vector3(hit["position"]) + Vector3(0, MARBLE_R, 0)
+		if vel.y < -1.2:
+			return [land, Vector3(vel.x * 0.85, -vel.y * FLOOR_BOUNCE, vel.z * 0.85), true, false]
+		return [land, Vector3(vel.x, 0.0, vel.z), false, true]
+	var nh := Vector3(n.x, 0.0, n.z)
+	if nh.length() > 0.01:
+		var vh := Vector3(vel.x, 0.0, vel.z).bounce(nh.normalized()) * 0.8
+		return [from, Vector3(vh.x, vel.y, vh.z), true, grounded]
+	return [from, vel, false, grounded]
 
 
 ## A marble clacks against something: enemies in earshot look that way.
@@ -283,6 +314,8 @@ func _hittable_at(at: Vector3, vel: Vector3) -> Node3D:
 func _groove_at(at: Vector3) -> Node3D:
 	for g in get_tree().get_nodes_in_group("marble_groove"):
 		var d: Vector3 = at - (g as Node3D).global_position
+		if absf(d.y) > float(g.get_meta("max_dy", 0.65)):
+			continue
 		d.y = 0.0
 		if d.length() < float(g.get_meta("radius", 0.4)):
 			return g
@@ -294,6 +327,8 @@ func _groove_at(at: Vector3) -> Node3D:
 func _chute(marble: Node3D, vel: Vector3) -> Vector3:
 	for c in get_tree().get_nodes_in_group("marble_chute"):
 		var d: Vector3 = marble.global_position - (c as Node3D).global_position
+		if absf(d.y) > float(c.get_meta("max_dy", 1.25)):
+			continue
 		d.y = 0.0
 		var dir: Vector3 = c.get_meta("dir")
 		var done: Array = marble.get_meta("chutes", [])
@@ -317,7 +352,7 @@ func aim_path() -> Array:
 	for w in field.party:
 		rids.append(w.get_rid())
 	var pos := throw_from()
-	pos.y = field.room.global_position.y + MARBLE_R
+	pos.y = pos.y + MARBLE_R
 	var vel := aim_dir(pos, field.leader.flat_forward()) * THROW_SPEED
 	var ghost := Node3D.new()  # stands in for the marble at chutes
 	add_child(ghost)
@@ -325,7 +360,9 @@ func aim_path() -> Array:
 	var travelled := 0.0
 	var next_dot := 0.0
 	var dt := 0.08 / THROW_SPEED
-	while travelled < AIM_LENGTH:
+	var iter := 0
+	while travelled < AIM_LENGTH and iter < 360:
+		iter += 1
 		if _groove_at(pos):
 			points.append(pos)
 			break
@@ -339,6 +376,12 @@ func aim_path() -> Array:
 		travelled += (stepped[0] - pos).length() + (0.0 if not stepped[2] else 0.08)
 		pos = stepped[0]
 		vel = stepped[1]
+		if bool(stepped[3]):
+			var horiz := Vector3(vel.x, 0.0, vel.z)
+			var hspd := maxf(horiz.length() - ROLL_SLOWING * dt, 0.0)
+			vel = horiz.normalized() * hspd if hspd > 0.0 else Vector3.ZERO
+		if vel.length() < 0.05 and bool(stepped[3]):
+			break
 		if travelled >= next_dot:
 			points.append(pos)
 			next_dot += AIM_GAP
@@ -351,6 +394,8 @@ func aim_path() -> Array:
 func _plate_at(at: Vector3) -> bool:
 	for p in get_tree().get_nodes_in_group("marble_plate"):
 		var d: Vector3 = at - (p as Node3D).global_position
+		if absf(d.y) > float(p.get_meta("max_dy", 1.25)):
+			continue
 		d.y = 0.0
 		if d.length() < float(p.get_meta("radius", 0.42)):
 			return true
@@ -385,6 +430,8 @@ func _show_aim() -> void:
 func _onto_plate(marble: Node3D) -> bool:
 	for p in get_tree().get_nodes_in_group("marble_plate"):
 		var d: Vector3 = marble.global_position - (p as Node3D).global_position
+		if absf(d.y) > float(p.get_meta("max_dy", 1.25)):
+			continue
 		d.y = 0.0
 		if d.length() < float(p.get_meta("radius", 0.42)):
 			var take: Callable = p.get_meta("on_marble")

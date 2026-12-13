@@ -47,6 +47,10 @@ const VOICES := {
 	"brask": [130.0, "saw", 0.045, 0.06, -19.0],
 	"aldric": [115.0, "triangle", 0.065, 0.04, -9.0],
 	"isolde": [300.0, "sine", 0.04, 0.08, -9.0],
+	# Estar (goat, Academy apprentice Mage): bright, inquisitive, lively.
+	"estar": [390.0, "triangle", 0.038, 0.13, -9.0],
+	# Bandit Boss Varnak (Ogre Warrior): low, booming, gravelly.
+	"bandit_boss": [108.0, "saw", 0.055, 0.05, -18.0],
 	"screen": [1400.0, "square", 0.012, 0.0, -26.0],
 	"default": [260.0, "triangle", 0.045, 0.1, -9.0],
 }

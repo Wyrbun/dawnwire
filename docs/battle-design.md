@@ -233,7 +233,7 @@ Tab / hold Tab takes one over. The party list tags them **AUTO**.
 
 Every fight outside the tutorial saves a report when it ends (or when you
 leave it with N, P, Restart or Quit after at least one turn), in the game's user data
-folder: `%APPDATA%\Godot\app_userdata\Prototype JRPG\playtests` on
+folder: `%APPDATA%\Godot\app_userdata\Dawnwire\playtests` on
 Windows, from the editor and exported builds alike. Press **O** on the
 end-of-fight screen to open the folder.
 

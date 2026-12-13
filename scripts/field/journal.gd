@@ -21,6 +21,25 @@ static func owned() -> bool:
 static func goals() -> Array:
 	if not FieldState.flag("geldast_audience"):
 		return [["To the Castle", "Their Majesties are waiting. Up the main street, through the north gate."]]
+	if FieldState.flag("hallingbough_bandit_quest") and not FieldState.flag("bandit_scholars_rescued"):
+		return [
+			["Rescue the Scholars", "Bandits ambushed a Geldast Academy convoy and dragged the scholars into the Hollow Stockade off the upper-west trail of Hallingbough Field."],
+			["Hallingbough Village", "Rest and save at Oona's Hearth & Grain Inn, or stock up on Potions and Ethers at Doran's stall before raiding the camp."],
+		]
+	if FieldState.flag("bandit_scholars_rescued") and not FieldState.flag("hallingbough_inn_recap"):
+		return [
+			["Rest at the Hearth & Grain", "The scholars are safe in Hallingbough and Oona offered a free room for the night. Turn in at the Inn and bring Estar up to speed."],
+		]
+	if FieldState.flag("hallingbough_north_objective"):
+		return [
+			["North Through the Forest", "Alidurai Road will take weeks to clear. Head north through the forest toward the rumored Architect ruin near the border of the neighboring kingdom."],
+			["Geldast Transport", "A Geldast Transport now runs between cleared towns. Talk to the Transport Driver by the bus in Hallingbough or Geldast to fast-travel."],
+		]
+	if FieldState.flag("hallingbough_inn_recap"):
+		return [
+			["Check on the Southern Road", "Morning in Hallingbough. Ask Elder Rowan in the village square about the rockslide on Alidurai Road and the way forward."],
+			["Hallingbough Village", "Rest and save at Oona's Hearth & Grain Inn, or stock up at Doran's stall."],
+		]
 	return [
 		["South, to the Fields", "Find the ruins and what Aurora has lost. The road starts at the south gate: the Southern Geldast Fields."],
 		["Before you go", "Hedda, Tobin and Mirelle sell weapons, armour and charms for Marks. Pell's inn, The Sleeping Engine, heals and refills your Potions; sign her book to save."],
@@ -33,6 +52,8 @@ static func goals() -> Array:
 const REPORTS := [
 	["geldast_audience", "The Coal Mines of Geldast",
 			"Treasure hunters in the mine, as reported. Under the second floor, a door that should not have been there. Behind it, an Architects' compound, whole. Sentries still working. A large machine guarded the lowest hall. It is broken now. Behind it was Aurora. Her memory is broken too. She thinks the pieces are in other ruins like this one. - Wyr"],
+	["hallingbough_inn_recap", "The Hollow Stockade",
+			"Bandits ambushed an Academy convoy near Hallingbough and held the scholars in a buried concrete bunker. Apprentice Estar broke out of her cell and helped clear the camp. Bandit Chief Varnak was driven off. The scholars are safe. Estar is travelling with us for her thesis. - Wyr"],
 ]
 
 ## The story so far, in Albert's notes: [flag, title, words].
@@ -53,6 +74,12 @@ const NOTES := [
 			"The Captain heard it all in the old plane by the camp. He did not shout. Then the transport, and the road to Geldast."],
 	["geldast_audience", "Geldast",
 			"The audience. Our machine worked, mostly. Off the bracer, she goes quiet; she cannot be kept in a vault. The King made Wyr her keeper; the Queen will read every report. Merlowe and I are back at the Academy. This notebook is Wyr's now. - A."],
+	["bandit_scholars_rescued", "The Hollow Stockade",
+			"Rockslide south of Hallingbough. Bandits took an Academy caravan into an old bunker west of the fields. Met Estar inside. Drove Varnak off and brought the scholars back. Estar wants to come with us. - Wyr"],
+	["hallingbough_inn_recap", "A Night at the Hearth & Grain",
+			"Told Estar about Geldast and Aurora. Warned her it will get worse. She is staying anyway. Aurora remembers bright cities and helping the Architects build a better future. Estar says I leave too much out and wants to build a way to hear Aurora herself. - Wyr"],
+	["hallingbough_north_objective", "The Northern Road & Transport",
+			"Elder Rowan says the rockslide south will take weeks to clear. Our only way forward is through the forest north, where trappers spotted an old ruin near the border of another kingdom. A Geldast Transport arrived right after—we can ride back to any cleared town whenever we need. - Wyr"],
 ]
 
 

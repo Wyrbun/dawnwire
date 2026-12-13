@@ -113,6 +113,7 @@ func _ready() -> void:
 ## poured concrete, then riveted metal plates at the bottom, rust running
 ## down them. Pipes along the lower walls, a light fixture halfway.
 func _stairs() -> void:
+	_separate_overlapping_walls()
 	for w in get_tree().get_nodes_in_group("wall"):
 		if not is_ancestor_of(w) and not get_parent().is_ancestor_of(w):
 			continue
@@ -991,11 +992,13 @@ func _intake_intro() -> void:
 			nearest_a = b
 	var watch_at := nearest_a.global_position
 	f.camera.hold_shot(watch_at + Vector3(0, 5.5, 4.5), watch_at, 0.8)
-	var watched := 0.0
+	await get_tree().create_timer(0.8).timeout
+	var watched := 0.8
 	while watched < 2.6:
 		await get_tree().process_frame
 		watched += get_process_delta_time()
-		f.camera.hold_shot(nearest_a.global_position + Vector3(0, 5.5, 4.5), nearest_a.global_position, 0.0)
+		if is_instance_valid(nearest_a):
+			f.camera.hold_shot(nearest_a.global_position + Vector3(0, 5.5, 4.5), nearest_a.global_position, 0.0, false)
 	# (Thiago, 6 Dec) From the first line on they hold still on their track
 	# (one rolling past mid-talk broke the scene); only the one that spots
 	# the party moves. They roll on once the scene's over.
@@ -1076,6 +1079,10 @@ func _intake_after() -> void:
 		[1, "Albert", "Rusted through. And that little round one called it, didn't it?", "albert", "worried"],
 		[2, "Merlowe", "Then we'd better stay out of their sight.", "merlowe", "stern"],
 	])
+
+
+func holds_fade_on_enter() -> bool:
+	return kind == "lower" and FieldState.flag("won_haywire") and not FieldState.flag("haywire_beaten")
 
 
 func field_enter(f: FieldScene) -> void:
@@ -1417,6 +1424,8 @@ func _haywire_after() -> void:
 	f.leader.place(stand, atan2(out.x, out.z))
 	f.face_toward(wyr, machine.global_position)
 	f.frame([wyr.global_position, machine.global_position + Vector3(0, 1.5, 0)], 0.0, Vector3(0.6, 0, 1))
+	await get_tree().process_frame
+	await f._fade_to(0.0, 0.35)
 	_sound(MineDecor.tone(48.0, 1.4), -10.0)
 	await get_tree().create_timer(1.0).timeout
 	await f.say("Wyr", "Is it... done?", "wyr", wyr, "worried")
@@ -1546,9 +1555,55 @@ func open_service_door() -> void:
 		_service_solid = null
 
 
+## Nudges coplanar overlapping CSGBox3D wall/floor segments apart by a few
+## millimetres so material transitions (e.g. metal shaft meeting mine rock)
+## never Z-fight.
+func _separate_overlapping_walls() -> void:
+	var geom := get_parent().get_node_or_null("Geometry")
+	if geom == null:
+		return
+	var boxes: Array[CSGBox3D] = []
+	for child in geom.get_children():
+		if child is CSGBox3D and not child.is_in_group("ramp"):
+			boxes.append(child as CSGBox3D)
+	var nudged: Dictionary = {}
+	for i in boxes.size():
+		var a: CSGBox3D = boxes[i]
+		var a_min := a.position - a.size * 0.5
+		var a_max := a.position + a.size * 0.5
+		var a_wall := a.is_in_group("wall")
+		for j in range(i + 1, boxes.size()):
+			var b: CSGBox3D = boxes[j]
+			if nudged.has(j):
+				continue
+			var b_wall := b.is_in_group("wall")
+			if a_wall != b_wall:
+				continue
+			var b_min := b.position - b.size * 0.5
+			var b_max := b.position + b.size * 0.5
+			var ox := minf(a_max.x, b_max.x) - maxf(a_min.x, b_min.x)
+			var oy := minf(a_max.y, b_max.y) - maxf(a_min.y, b_min.y)
+			var oz := minf(a_max.z, b_max.z) - maxf(a_min.z, b_min.z)
+			if ox <= 0.005 or oy <= 0.005 or oz <= 0.005:
+				continue
+			if a_wall:
+				var out_a: Vector3 = a.get_meta("out", Vector3.ZERO)
+				var out_b: Vector3 = b.get_meta("out", Vector3.ZERO)
+				var dir := out_b.normalized() if out_b.length() > 0.01 else (out_a.normalized() if out_a.length() > 0.01 else Vector3(0, 0, -1))
+				if out_a.length() > 0.01 and out_b.length() > 0.01 and out_a.normalized().dot(out_b.normalized()) < 0.7:
+					continue
+				# Push the overlapping wall slightly outward along its normal so inner faces don't fight.
+				b.position += dir * 0.018
+				nudged[j] = true
+			else:
+				if absf(a_max.y - b_max.y) < 0.008:
+					b.position.y -= 0.006
+					nudged[j] = true
+
 ## The service way: plain metal, then the old rock of the mine above; a few
 ## dim lamps, pipes along the low part. Aurora and Wyr on the way up (once).
 func _shaft() -> void:
+	_separate_overlapping_walls()
 	var halfway := _at("halfway")
 	for k in 4:
 		var x := -2.0 - k * 4.5

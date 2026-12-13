@@ -1,8 +1,9 @@
 class_name TitleBackdrop
 extends Node3D
-## The title screen's background: one of the arenas, empty, with the camera
-## slowly circling it, through the screen filter. Picked at random once per
-## launch (going back to the title later shows the same one).
+## The title screen's background: the last map the player saved in (with its
+## NPCs and enemies, minus patrol sight cones), slowly orbited by the camera
+## through the PS1 screen filter. Falls back to a random battle arena when no
+## save exists yet.
 
 const ARENAS := [
 	"res://scenes/arenas/arena_square.tscn",
@@ -16,46 +17,138 @@ const ARENAS := [
 ]
 ## Radians per second: a full circle takes about two and a half minutes.
 const TURN_SPEED := 0.042
-## The camera's height, and how far out it circles beyond the arena's edge.
+## Default arena camera height and margin beyond the arena's edge.
 const HEIGHT := 6.5
 const MARGIN := 7.0
 
 static var _pick := ""
 
-var arena: Arena
+var arena: Arena = null
+var room: FieldRoom = null
 var _camera: Camera3D
 var _angle := 0.0
 var _radius := 18.0
+var _height := HEIGHT
+var _focus := Vector3(0, 0.5, 0)
 var _screen: ColorRect
 
 
 func _ready() -> void:
-	if _pick == "":
-		_pick = ARENAS[randi() % ARENAS.size()]
-		_angle = randf() * TAU
-	arena = load(_pick).instantiate() as Arena
-	add_child(arena)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.11, 0.12, 0.17)
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-45.0, 30.0, 0.0)  # as in a fight
+	sun.rotation_degrees = Vector3(-50.0, 30.0, 0.0)
 	sun.position = Vector3(0, 10, 0)
 	sun.shadow_enabled = true
 	add_child(sun)
-	if arena.scenery:
-		arena.scenery.apply_environment(env, sun)
-	_radius = arena.extent() + MARGIN
+
+	var snap := PrologueSave.latest_room_snapshot()
+	if not snap.is_empty():
+		_load_saved_room(snap, env, sun)
+	else:
+		_load_random_arena(env, sun)
+
 	_camera = Camera3D.new()
 	_camera.fov = 55.0
 	add_child(_camera)
 	_camera.make_current()
 	_place_camera()
 	_add_screen_filter()
+
+
+func _load_saved_room(snap: Dictionary, env: Environment, sun: DirectionalLight3D) -> void:
+	var room_path := String(snap["room"])
+	# Temporarily apply the saved flags & beaten list so room Decor._ready()
+	# matches the player's actual progress without polluting live FieldState.
+	var prev_flags := FieldState.flags.duplicate(true)
+	var prev_beaten := FieldState.beaten.duplicate(true)
+	FieldState.flags = Dictionary(snap["flags"]).duplicate(true)
+	FieldState.beaten = Dictionary(snap["beaten"]).duplicate(true)
+
+	room = (load(room_path) as PackedScene).instantiate() as FieldRoom
+	add_child(room)
+
+	# Remove enemies that were already beaten in that save; keep remaining
+	# enemies patrolling peacefully with their sight cones hidden.
+	var beaten_map: Dictionary = snap["beaten"]
+	for enemy in room.enemies():
+		if beaten_map.has(FieldState.enemy_id(room_path, enemy.name)):
+			enemy.remove()
+		else:
+			enemy.blind = true
+			enemy._update_cone()
+			enemy.collision_layer = 0
+
+	FieldState.flags = prev_flags
+	FieldState.beaten = prev_beaten
+
+	# Keep room-local 3D hums/ambience muted so the title music stays clean.
+	_mute_audio_under(room)
+
+	# Apply the room's lighting and classic PS1 outdoor depth fog.
+	env.background_color = room.background
+	env.ambient_light_color = room.ambient
+	env.ambient_light_energy = room.ambient_energy
+	sun.light_energy = room.sun_energy
+	var outdoor := room.background.v > 0.25 and room.sun_energy > 0.2
+	env.fog_enabled = outdoor
+	if outdoor:
+		env.fog_mode = Environment.FOG_MODE_DEPTH
+		env.fog_light_color = room.background
+		env.fog_light_energy = 1.0
+		env.fog_sun_scatter = 0.0
+		env.fog_aerial_perspective = 0.0
+		env.fog_density = 1.0
+		env.fog_depth_curve = 1.15
+		env.fog_depth_begin = 28.0
+		env.fog_depth_end = 92.0
+
+	# Frame the slow orbit to fit the room (staying inside perimeter walls for
+	# indoor/underground maps like the Bunker, Mines, or Compound).
+	var area := room.battle_area
+	var c := area.get_center()
+	var max_span := maxf(area.size.x, area.size.y)
+	var min_span := minf(area.size.x, area.size.y)
+	_angle = randf() * TAU
+	if outdoor:
+		_radius = clampf(max_span * 0.42, 11.0, 21.0)
+		_height = clampf(_radius * 0.44, 5.5, 9.0)
+		_focus = Vector3(c.x, 1.0, c.y)
+	else:
+		_radius = clampf(min_span * 0.34, 3.8, 7.2)
+		_height = clampf(min_span * 0.24, 2.5, 3.2)
+		_focus = Vector3(c.x, 0.9, c.y)
+
+
+func _load_random_arena(env: Environment, sun: DirectionalLight3D) -> void:
+	sun.rotation_degrees = Vector3(-45.0, 30.0, 0.0)
+	if _pick == "":
+		_pick = ARENAS[randi() % ARENAS.size()]
+		_angle = randf() * TAU
+	arena = load(_pick).instantiate() as Arena
+	add_child(arena)
+	if arena.scenery:
+		arena.scenery.apply_environment(env, sun)
+	_radius = arena.extent() + MARGIN
+	_height = HEIGHT
+	_focus = Vector3(0, 0.5, 0)
+
+
+func _mute_audio_under(node: Node) -> void:
+	if node is AudioStreamPlayer:
+		(node as AudioStreamPlayer).stop()
+		(node as AudioStreamPlayer).stream_paused = true
+	elif node is AudioStreamPlayer3D:
+		(node as AudioStreamPlayer3D).stop()
+		(node as AudioStreamPlayer3D).stream_paused = true
+	for child in node.get_children():
+		_mute_audio_under(child)
 
 
 func _process(delta: float) -> void:
@@ -66,8 +159,8 @@ func _process(delta: float) -> void:
 func _place_camera() -> void:
 	if _camera == null:
 		return
-	_camera.position = Vector3(sin(_angle) * _radius, HEIGHT, cos(_angle) * _radius)
-	_camera.look_at(Vector3(0, 0.5, 0), Vector3.UP)
+	_camera.position = Vector3(_focus.x + sin(_angle) * _radius, _height, _focus.z + cos(_angle) * _radius)
+	_camera.look_at(_focus, Vector3.UP)
 
 
 ## The PS1 screen filter (Options), under the menu so the text stays sharp.

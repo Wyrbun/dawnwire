@@ -25,7 +25,7 @@ const NEW_COLOUR := Color(0.95, 0.83, 0.35)
 
 ## Whether an option has a "New" beside it: Skills, with points to spend.
 static func new_mark(item: String) -> bool:
-	return item == "Skills" and FieldState.skill_points_left() > 0
+	return item == "Skills" and FieldState.total_skill_points_left() > 0
 const ACTIVE := 4
 ## The card models: walk-cycle speed (m/s) and how fast they turn round.
 const WALK_SPEED := 2.4
@@ -198,8 +198,9 @@ func stat_detail(i: int, key: String) -> Dictionary:
 		"hp":
 			var most := member_max_hp(i)
 			out["what"] = "Health. At 0 they're down, and can't act until revived."
-			var paths_pct := float(SkillPaths.bonuses(cid, FieldState.skills)["hp_pct"]) if i == 0 and SkillPaths.has_paths(cid) else 0.0
-			var eq_hp := int(Equipment.bonuses(FieldState.equipped)["hp"]) if i == 0 and not FieldState.equipped.is_empty() else 0
+			var paths_pct := float(SkillPaths.bonuses(cid, FieldState.skills_of(i, cid))["hp_pct"]) if SkillPaths.has_paths(cid) else 0.0
+			var eq_i := FieldState.equipped_of(i, cid)
+			var eq_hp := int(Equipment.bonuses(eq_i)["hp"]) if not eq_i.is_empty() else 0
 			if base.has("hp"):
 				var from_level := int(PartyStats.at(cid, lv)["hp"])
 				var after_paths := roundi(float(from_level) * (1.0 + paths_pct))
@@ -332,7 +333,7 @@ func note(item: String) -> String:
 		"Arts":
 			return "Each one's Arts: the ones found and how to play them"
 		"Skills":
-			return "Wyr's Skill Paths: spend Skill Points (%d to spend)" % FieldState.skill_points_left()
+			return "Skill Paths: spend Skill Points (%d to spend)" % FieldState.total_skill_points_left()
 		"Status":
 			return "Level, HP, AP per turn, attacks and Arts found"
 		"Journal":
@@ -768,12 +769,15 @@ func open_equipment() -> void:
 		get_parent().add_child(equip_window)
 		equip_window.closed.connect(_skills_closed)
 	var party_names: Array = []
+	var party_classes: Array = []
 	for k in cards.size():
 		party_names.append(member_label(k))
+		var b: Combatant = cards[k]["base"]
+		party_classes.append(b.class_id if b else "")
 	visible = false
 	for c in cards:
 		c["box"].visible = false
-	equip_window.open(party_names)
+	equip_window.open(party_names, party_classes)
 
 
 ## Wyr's Skill Paths (Thiago, 5 Dec); Albert and Merlowe greyed out.
@@ -786,12 +790,15 @@ func open_skills() -> void:
 		get_parent().add_child(skill_window)
 		skill_window.closed.connect(_skills_closed)
 	var party_names: Array = []
+	var party_classes: Array = []
 	for k in cards.size():
 		party_names.append(member_label(k))
+		var b: Combatant = cards[k]["base"]
+		party_classes.append(b.class_id if b else "")
 	visible = false
 	for c in cards:
 		c["box"].visible = false
-	skill_window.open(party_names)
+	skill_window.open(party_names, party_classes)
 
 
 func _skills_closed() -> void:
@@ -819,12 +826,17 @@ func open_arts(i: int) -> void:
 	for k in cards.size():
 		var b: Combatant = cards[k]["base"]
 		b.display_name = member_label(k)
-		if k == 0 and SkillPaths.has_paths(b.class_id):
-			SkillPaths.equip(b, FieldState.skills)  # (Rampart, once taken)
+		if SkillPaths.has_paths(b.class_id):
+			SkillPaths.equip(b, FieldState.skills_of(k, b.class_id))
 		party.append(b)
 	command_list.member_index = i
-	# Only Wyr is played in the Prologue: the others greyed (Thiago, 5 Dec).
-	command_list.locked = range(1, party.size())
+	# Guest party members (Albert, Merlowe) stay greyed; Wyr and all permanent
+	# party members (Estar, etc.) are unlocked.
+	var locked_tabs: Array = []
+	for k in party.size():
+		if FieldState.is_guest(k):
+			locked_tabs.append(k)
+	command_list.locked = locked_tabs
 	command_list.dress = _dress
 	visible = false
 	for c in cards:

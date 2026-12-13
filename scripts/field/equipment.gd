@@ -29,6 +29,17 @@ const ITEMS := {
 		"desc": "The Kingdom's issue blade. Well kept."},
 	"imperial_plate": {"name": "Guard's Plate", "slot": "armour", "class": "knight", "stats": {},
 		"desc": "The Kingdom's issue plate and mail, in its blue."},
+	# Estar's own: Geldast Academy issue gear + her Pensé archive charm.
+	"apprentice_staff": {"name": "Apprentice's Staff", "slot": "weapon", "class": "mage", "stats": {},
+		"desc": "Geldast Academy's issue ash staff, capped with a copper focus ferrule. Slightly scorched near the tip."},
+	"copper_coil_staff": {"name": "Copper-Coiled Staff", "slot": "weapon", "class": "mage",
+		"stats": {"mag": 3, "res": 1}, "price": 300,
+		"desc": "An Academy field staff wound with salvaged copper wire. Channels elemental codes cleanly and steadies stray sparks."},
+	"apprentice_robes": {"name": "Apprentice's Robes", "slot": "armour", "class": "mage", "stats": {},
+		"desc": "The Academy's purple-dyed wool robes, stitched with brass thread to ground stray sparks."},
+	"archive_tuning_charm": {"name": "Archive Tuning Charm", "slot": "accessory", "class": "",
+		"stats": {"mag": 2, "res": 2}, "price": 240,
+		"desc": "A tiny brass tuning fork on a cord, nicked from the Academy's Pensé archives. It hums faintly near Old Mind hardware."},
 	# The Prologue's finds (chests).
 	"salvaged_plating": {"name": "Salvaged Plating", "slot": "armour", "class": "knight",
 		"stats": {"def": 4, "res": 3, "hp": 12}, "price": 360,
@@ -74,6 +85,8 @@ const SELL_SHARE := 0.5
 ## Wyr's gear at the start of the Prologue.
 const START_EQUIPPED := {"weapon": "imperial_sword", "armour": "imperial_plate", "accessory": []}
 const START_OWNED := ["imperial_sword", "imperial_plate"]
+const ESTAR_START_EQUIPPED := {"weapon": "apprentice_staff", "armour": "apprentice_robes", "accessory": ["archive_tuning_charm"]}
+const ESTAR_START_OWNED := ["apprentice_staff", "apprentice_robes", "archive_tuning_charm"]
 
 
 static func item(id: String) -> Dictionary:

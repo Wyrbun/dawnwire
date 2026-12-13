@@ -356,8 +356,8 @@ func _say(who: String, line: String, expression := "neutral") -> void:
 ## Wyr tells it; a panel for each part, the Captain reacting behind.
 func _telling() -> void:
 	var screen := f.get_viewport().get_visible_rect().size
-	var width := screen.x * 0.44
-	var spots := [Vector2(screen.x * 0.03, screen.y * 0.07), Vector2(screen.x * 0.045, screen.y * 0.09)]
+	var width := screen.x * 0.43
+	var spots := [Vector2(screen.x * 0.03, screen.y * 0.19), Vector2(screen.x * 0.045, screen.y * 0.21)]
 	var k := 0
 	for part in TELLING:
 		var p := DebriefPanels.make(panel_layer, part[0], width)
@@ -372,8 +372,8 @@ func _telling() -> void:
 		Sfx.play("menu_move", -8.0)
 		await p.slide_in(spots[k % 2], -2.5 if k % 2 == 0 else 1.8).finished
 		k += 1
-		# (Along the bottom, not in a bubble over Wyr: the panel's there.)
-		await f.say("Wyr", part[1], "wyr", null)
+		# Speech balloon over Wyr on the right while the memory panel sits on the left.
+		await f.say("Wyr", part[1], "wyr", wyr)
 		if part[2] != "" and Face.of(captain):
 			Face.of(captain).show_expression(part[2])
 			await get_tree().create_timer(0.7).timeout
@@ -522,7 +522,12 @@ func _transport() -> void:
 	if engine:
 		engine.stop()
 	FieldState.set_flag("prologue_over")
-	await OutskirtsDecor.end_card(f)
+	# Continue straight into Geldast (skipping the Prologue end card so a full
+	# playthrough can flow all the way through Geldast and out to the new fields).
+	FieldScene.music_hold = ""
+	Actor.fade(fig, 1.0, 0.0)
+	await get_tree().create_timer(0.1 if OutskirtsDecor.quick_end else 0.8).timeout
+	f._load_room("res://scenes/field/rooms/geldast_town.tscn", "from_transport")
 
 
 ## Someone walks to the transport's door and in (fading inside).

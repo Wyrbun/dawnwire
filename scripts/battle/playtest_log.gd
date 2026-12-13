@@ -5,7 +5,7 @@ extends RefCounted
 ## often the party parried, defended, dodged and went down.
 ##
 ## Reports go to the "playtests" folder in the game's user data folder
-## (on Windows: %APPDATA%\Godot\app_userdata\Prototype JRPG\playtests, both
+## (on Windows: %APPDATA%\Godot\app_userdata\Dawnwire\playtests, both
 ## from the editor and from an exported build). Press O on the end-of-fight
 ## screen to open it. Each fight gets its own .md file, and playtests.csv
 ## gets one line per fight.

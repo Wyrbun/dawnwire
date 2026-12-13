@@ -56,6 +56,12 @@ func _process(delta: float) -> void:
 
 func _read() -> void:
 	rows.clear()
+	if field._solo_walker != null and is_instance_valid(field._solo_walker):
+		var sfig: Combatant = field._solo_walker.figure
+		if sfig != null:
+			var top: int = FieldState.max_hp(sfig, field.party.size())
+			rows.append([sfig.display_name, PartyLevels.now(), top, top])
+		return
 	for i in field.party.size():
 		var fig: Combatant = field.party[i].figure
 		if fig == null:

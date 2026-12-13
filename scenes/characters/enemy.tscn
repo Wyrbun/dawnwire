@@ -37,5 +37,5 @@ font_size = 56
 outline_size = 14
 
 [node name="AttackRange" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.062, 0)
 script = ExtResource("2_range")

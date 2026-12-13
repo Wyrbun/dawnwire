@@ -9,7 +9,7 @@ extends RefCounted
 ##
 ## Each slot is its own file in the game's user data folder
 ## (user://prologue_1.cfg ... prologue_3.cfg, prologue_quick.cfg; on Windows
-## %APPDATA%\Godot\app_userdata\Prototype JRPG\). The Boss Rush's save
+## %APPDATA%\Godot\app_userdata\Dawnwire\). The Boss Rush's save
 ## (SaveGame, user://save.cfg) is separate.
 ##
 ## What's in one: everything FieldState keeps (the party and their HP, the
@@ -46,6 +46,30 @@ static func any() -> bool:
 		if exists(slot):
 			return true
 	return false
+
+## Returns a snapshot of the most recently written save slot across Slots 1–3
+## and Quick Save ({"room": scene_path, "flags": {}, "beaten": {}}), or {}
+## when no valid save exists. Used by TitleBackdrop to show the last saved map.
+static func latest_room_snapshot() -> Dictionary:
+	var best_at := ""
+	var best: Dictionary = {}
+	for slot in SLOTS + [QUICK]:
+		var file := ConfigFile.new()
+		if file.load(path(slot)) != OK or int(file.get_value("meta", "version", 0)) != VERSION:
+			continue
+		var room_path := String(file.get_value("where", "room", ""))
+		if room_path == "" or not ResourceLoader.exists(room_path):
+			continue
+		var saved_at := String(file.get_value("meta", "saved_at", ""))
+		if best.is_empty() or saved_at >= best_at:
+			best_at = saved_at
+			best = {
+				"room": room_path,
+				"flags": Dictionary(file.get_value("state", "flags", {})).duplicate(true),
+				"beaten": Dictionary(file.get_value("state", "beaten", {})).duplicate(true),
+			}
+	return best
+
 
 
 ## What a slot shows in a list: "room", "time" (seconds), "saved_at",
@@ -98,8 +122,10 @@ static func save(slot: String, field: FieldScene, at_terminal: bool, entry_overr
 	file.set_value("state", "experience", FieldState.experience)
 	file.set_value("state", "marks", FieldState.marks)
 	file.set_value("state", "skills", FieldState.skills)
+	file.set_value("state", "member_skills", FieldState.member_skills)
 	file.set_value("state", "skills_seen", FieldState.skills_seen)
 	file.set_value("state", "equipped", FieldState.equipped)
+	file.set_value("state", "member_equipped", FieldState.member_equipped)
 	file.set_value("state", "owned", FieldState.owned)
 	file.set_value("state", "ap", FieldState.ap)
 	file.set_value("state", "beaten", FieldState.beaten)
@@ -147,14 +173,23 @@ static func restore(slot: String) -> bool:
 	# (9 Dec: "Credits" became Marks; a save from before has "credits".)
 	FieldState.marks = int(file.get_value("state", "marks", file.get_value("state", "credits", 0)))
 	FieldState.skills = file.get_value("state", "skills", SkillPaths.start_taken("knight"))
+	var raw_ms = file.get_value("state", "member_skills", {})
+	FieldState.member_skills = Dictionary(raw_ms).duplicate(true) if raw_ms is Dictionary else {}
+	for mk in FieldState.member_skills.keys():
+		var midx := int(mk)
+		var mcid := FieldState.class_id_of(midx)
+		if mcid != "" and SkillPaths.has_paths(mcid) and FieldState.member_skills[mk] is Array:
+			FieldState.member_skills[mk] = SkillPaths.sanitize(mcid, FieldState.member_skills[mk] as Array)
 	FieldState.skills_seen = bool(file.get_value("state", "skills_seen", false))
 	FieldState.equipped = file.get_value("state", "equipped", Equipment.START_EQUIPPED.duplicate(true))
+	var raw_me = file.get_value("state", "member_equipped", {})
+	FieldState.member_equipped = Dictionary(raw_me).duplicate(true) if raw_me is Dictionary else {}
 	FieldState.owned = file.get_value("state", "owned", Equipment.START_OWNED.duplicate())
 	FieldState.ap = file.get_value("state", "ap", [])
 	FieldState.beaten = file.get_value("state", "beaten", {})
 	FieldState.respawn_room = String(file.get_value("state", "respawn_room", ""))
 	FieldState.respawn_entry = String(file.get_value("state", "respawn_entry", ""))
-	FieldState.steer_unlocked = bool(file.get_value("state", "steer_unlocked", false))
+	FieldState.steer_unlocked = bool(file.get_value("state", "steer_unlocked", false)) or FieldState.flag("estar_joined")
 	FieldState.tools = file.get_value("state", "tools", [])
 	FieldState.tool = int(file.get_value("state", "tool", 0))
 	FieldState.returning = null

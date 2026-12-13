@@ -73,8 +73,7 @@ func sellable() -> Array:
 
 
 func worn(id: String) -> bool:
-	return FieldState.equipped.get("weapon", "") == id or FieldState.equipped.get("armour", "") == id \
-			or (FieldState.equipped.get("accessory", []) as Array).has(id)
+	return FieldState.worn_by(id) >= 0
 
 
 ## The list in the middle for the tab (Buy: the stock; Sell: Wyr's).

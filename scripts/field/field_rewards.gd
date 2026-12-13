@@ -23,6 +23,9 @@ const TABLE := {
 	"Brush Stalker": [22, [["Potion", 0.35]]],
 	"Stray Relay Drone": [28, [["Ether", 0.3], ["Potion", 0.2]]],
 	"Ironback Ram": [42, [["Potion", 0.6]]],
+	# Bandit Camp Boss (Wyr + Estar).
+	"Bandit Chief Varnak": [90, [["Potion", 1.0], ["Ether", 0.75]]],
+	"Varnak's Lieutenant": [30, [["Ether", 0.5]]],
 }
 const DEFAULT := [10, [["Potion", 0.2]]]
 

@@ -1,0 +1,137 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/field/field_room.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/field/field_door.gd" id="2_door"]
+[ext_resource type="Script" path="res://scripts/field/bandit_bunker_decor.gd" id="3_decor"]
+[ext_resource type="Script" path="res://scripts/field/field_enemy.gd" id="4_enemy"]
+[ext_resource type="PackedScene" path="res://scenes/characters/bandit_arcanist.tscn" id="5_arcanist"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_floor"]
+albedo_color = Color(0.24, 0.24, 0.26, 1)
+
+[sub_resource type="BoxShape3D" id="Shape_door"]
+size = Vector3(4.2, 3.0, 0.9)
+
+[node name="BanditBunkerF4" type="Node3D"]
+script = ExtResource("1_room")
+room_name = "Bandit Bunker"
+sub_name = "Floor 4 — Dormitories"
+battle_area = Rect2(-12, -9, 24, 18)
+open_battle_radius = 8.5
+ambient = Color(0.40, 0.42, 0.44, 1)
+ambient_energy = 0.62
+sun_energy = 0.15
+dungeon = true
+music = "bandit_camp"
+ground = "stone"
+camera_yaw = 0
+camera_pitch = 43
+camera_distance = 13.5
+background = Color(0.08, 0.08, 0.10, 1)
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="Entries" type="Node3D" parent="."]
+
+[node name="Doors" type="Node3D" parent="."]
+
+[node name="Enemies" type="Node3D" parent="."]
+
+[node name="Decor" type="Node3D" parent="."]
+script = ExtResource("3_decor")
+floor_num = 4
+
+[node name="Floor" type="CSGBox3D" parent="Geometry"]
+position = Vector3(0, -0.25, 0)
+use_collision = true
+size = Vector3(28, 0.5, 22)
+material = SubResource("Mat_floor")
+
+[node name="BoundW" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(-14.5, 3.0, 0)
+use_collision = true
+size = Vector3(1, 6, 22)
+
+[node name="BoundE" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(14.5, 3.0, 0)
+use_collision = true
+size = Vector3(1, 6, 22)
+
+[node name="BoundN" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(0, 3.0, -11.5)
+use_collision = true
+size = Vector3(28, 6, 1)
+
+[node name="BoundS" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(0, 3.0, 11.5)
+use_collision = true
+size = Vector3(28, 6, 1)
+
+[node name="from_f3" type="Marker3D" parent="Entries"]
+position = Vector3(0, 0, -8.4)
+rotation = Vector3(0, 3.14159, 0)
+
+[node name="from_f5" type="Marker3D" parent="Entries"]
+position = Vector3(0, 0, 8.6)
+
+[node name="Door_f3" type="Area3D" parent="Doors"]
+position = Vector3(0, 1.5, -10.5)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/bandit_bunker_f3.tscn"
+to_entry = "from_f4"
+label = "up to Floor 3"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_f3"]
+shape = SubResource("Shape_door")
+
+[node name="Door_f5" type="Area3D" parent="Doors"]
+position = Vector3(0, 1.5, 10.5)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/bandit_bunker_f5.tscn"
+to_entry = "from_f4"
+label = "down to Floor 5"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_f5"]
+shape = SubResource("Shape_door")
+
+[node name="DormHallPatrol" type="CharacterBody3D" parent="Enemies"]
+position = Vector3(0.0, 0, -6.0)
+script = ExtResource("4_enemy")
+fighter_scene = ExtResource("5_arcanist")
+sight_range = 5.6
+sight_angle = 68.0
+hear_radius = 1.7
+patrol_loop = false
+pause_at_points = 2.6
+sweep_at_points = true
+
+[node name="Patrol" type="Node3D" parent="Enemies/DormHallPatrol"]
+
+[node name="P0" type="Marker3D" parent="Enemies/DormHallPatrol/Patrol"]
+position = Vector3(0, 0, 0)
+
+[node name="P1" type="Marker3D" parent="Enemies/DormHallPatrol/Patrol"]
+position = Vector3(0, 0, 8.2)
+
+[node name="DormLookout" type="CharacterBody3D" parent="Enemies"]
+position = Vector3(6.6, 0, -4.4)
+script = ExtResource("4_enemy")
+fighter_scene = ExtResource("5_arcanist")
+sight_range = 5.2
+sight_angle = 64.0
+hear_radius = 1.6
+patrol_loop = false
+pause_at_points = 2.4
+sweep_at_points = true
+
+[node name="Patrol" type="Node3D" parent="Enemies/DormLookout"]
+
+[node name="P0" type="Marker3D" parent="Enemies/DormLookout/Patrol"]
+position = Vector3(0, 0, 0)
+
+[node name="P1" type="Marker3D" parent="Enemies/DormLookout/Patrol"]
+position = Vector3(3.8, 0, 0)

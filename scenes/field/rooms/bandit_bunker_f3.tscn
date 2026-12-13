@@ -1,0 +1,138 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/field/field_room.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/field/field_door.gd" id="2_door"]
+[ext_resource type="Script" path="res://scripts/field/bandit_bunker_decor.gd" id="3_decor"]
+[ext_resource type="Script" path="res://scripts/field/field_enemy.gd" id="4_enemy"]
+[ext_resource type="PackedScene" path="res://scenes/characters/goblin_fighter.tscn" id="5_fighter"]
+[ext_resource type="PackedScene" path="res://scenes/characters/bandit_arcanist.tscn" id="6_arcanist"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_floor"]
+albedo_color = Color(0.24, 0.25, 0.25, 1)
+
+[sub_resource type="BoxShape3D" id="Shape_door"]
+size = Vector3(4.2, 3.0, 0.9)
+
+[node name="BanditBunkerF3" type="Node3D"]
+script = ExtResource("1_room")
+room_name = "Bandit Bunker"
+sub_name = "Floor 3 — Mess Hall"
+battle_area = Rect2(-12, -9, 24, 18)
+open_battle_radius = 8.5
+ambient = Color(0.42, 0.43, 0.42, 1)
+ambient_energy = 0.64
+sun_energy = 0.15
+dungeon = true
+music = "bandit_camp"
+ground = "stone"
+camera_yaw = 0
+camera_pitch = 43
+camera_distance = 13.5
+background = Color(0.08, 0.09, 0.10, 1)
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="Entries" type="Node3D" parent="."]
+
+[node name="Doors" type="Node3D" parent="."]
+
+[node name="Enemies" type="Node3D" parent="."]
+
+[node name="Decor" type="Node3D" parent="."]
+script = ExtResource("3_decor")
+floor_num = 3
+
+[node name="Floor" type="CSGBox3D" parent="Geometry"]
+position = Vector3(0, -0.25, 0)
+use_collision = true
+size = Vector3(28, 0.5, 22)
+material = SubResource("Mat_floor")
+
+[node name="BoundW" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(-14.5, 3.0, 0)
+use_collision = true
+size = Vector3(1, 6, 22)
+
+[node name="BoundE" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(14.5, 3.0, 0)
+use_collision = true
+size = Vector3(1, 6, 22)
+
+[node name="BoundN" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(0, 3.0, -11.5)
+use_collision = true
+size = Vector3(28, 6, 1)
+
+[node name="BoundS" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(0, 3.0, 11.5)
+use_collision = true
+size = Vector3(28, 6, 1)
+
+[node name="from_f2" type="Marker3D" parent="Entries"]
+position = Vector3(0, 0, -8.4)
+rotation = Vector3(0, 3.14159, 0)
+
+[node name="from_f4" type="Marker3D" parent="Entries"]
+position = Vector3(0, 0, 8.6)
+
+[node name="Door_f2" type="Area3D" parent="Doors"]
+position = Vector3(0, 1.5, -10.5)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/bandit_bunker_f2.tscn"
+to_entry = "from_f3"
+label = "up to Floor 2"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_f2"]
+shape = SubResource("Shape_door")
+
+[node name="Door_f4" type="Area3D" parent="Doors"]
+position = Vector3(0, 1.5, 10.5)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/bandit_bunker_f4.tscn"
+to_entry = "from_f3"
+label = "down to Floor 4"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_f4"]
+shape = SubResource("Shape_door")
+
+[node name="MessPatrolSouth" type="CharacterBody3D" parent="Enemies"]
+position = Vector3(-5.5, 0, 3.2)
+script = ExtResource("4_enemy")
+fighter_scene = ExtResource("5_fighter")
+sight_range = 6.2
+sight_angle = 70.0
+hear_radius = 1.7
+patrol_loop = false
+pause_at_points = 2.0
+sweep_at_points = true
+
+[node name="Patrol" type="Node3D" parent="Enemies/MessPatrolSouth"]
+
+[node name="P0" type="Marker3D" parent="Enemies/MessPatrolSouth/Patrol"]
+position = Vector3(0, 0, 0)
+
+[node name="P1" type="Marker3D" parent="Enemies/MessPatrolSouth/Patrol"]
+position = Vector3(11.0, 0, 0)
+
+[node name="MessPatrolNorth" type="CharacterBody3D" parent="Enemies"]
+position = Vector3(1.5, 0, -3.4)
+script = ExtResource("4_enemy")
+fighter_scene = ExtResource("6_arcanist")
+sight_range = 6.2
+sight_angle = 70.0
+hear_radius = 1.7
+patrol_loop = false
+pause_at_points = 2.6
+sweep_at_points = true
+
+[node name="Patrol" type="Node3D" parent="Enemies/MessPatrolNorth"]
+
+[node name="P0" type="Marker3D" parent="Enemies/MessPatrolNorth/Patrol"]
+position = Vector3(-7.0, 0, 0)
+
+[node name="P1" type="Marker3D" parent="Enemies/MessPatrolNorth/Patrol"]
+position = Vector3(5.0, 0, 0)

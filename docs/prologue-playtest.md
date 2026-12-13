@@ -6,8 +6,8 @@ most want feedback on. Note anything that feels off, confusing, too hard or
 too easy, or simply broken. Screenshots help a lot.
 
 **Reports:** after every fight the game writes a report to
-`%APPDATA%\Godot\app_userdata\Prototype JRPG\playtests` (Windows) or
-`~/.local/share/godot/app_userdata/Prototype JRPG/playtests` (Linux).
+`%APPDATA%\Godot\app_userdata\Dawnwire\playtests` (Windows) or
+`~/.local/share/godot/app_userdata/Dawnwire/playtests` (Linux).
 Please send these along with your notes.
 
 ## The story and the scenes

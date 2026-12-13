@@ -66,7 +66,12 @@ static func walk(c: Combatant, to: Vector3, seconds: float) -> Tween:
 	var flat := to - from
 	flat.y = 0.0
 	if flat.length() > 0.01:
-		c.rotation.y = atan2(-flat.x, -flat.z)
+		var want_yaw := atan2(-flat.x, -flat.z)
+		var dy := wrapf(want_yaw - c.rotation.y, -PI, PI)
+		if absf(dy) > 0.02:
+			var turn_t := clampf(absf(dy) / 7.5, 0.08, minf(0.26, maxf(seconds * 0.45, 0.08)))
+			var rot_tw := c.create_tween()
+			rot_tw.tween_property(c, "rotation:y", c.rotation.y + dy, turn_t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	if c.anim:
 		c.anim.speed_override = flat.length() / maxf(seconds, 0.01)
 	var tween := c.create_tween()
@@ -290,8 +295,10 @@ const HALT := {"len": 1.8, "impact": 0.3, "keys": [
 
 ## Sitting down, standing up, kneeling and getting up: a lean forward from
 ## the waist on the way (as people do), over the eased held pose.
-const SETTLE := {"len": 0.9, "impact": 0.4, "keys": [
-	[0.4, {"lean": Vector3(16, 0, 0), "Head": Vector3(-6, 0, 0), "ArmL": Vector3(-25, 0, 4), "ArmR": Vector3(-25, 0, -4)}],
+const SETTLE := {"len": 0.95, "impact": 0.38, "keys": [
+	[0.20, {"Chest": Vector3(12, 0, 0), "Head": Vector3(-4, 0, 0), "ArmL": Vector3(-16, 0, 4), "ArmR": Vector3(-16, 0, -4), "step": Vector3(0, -0.02, -0.03)}],
+	[0.45, {"lean": Vector3(14, 0, 0), "Chest": Vector3(16, 0, 0), "Head": Vector3(-8, 0, 0), "ArmL": Vector3(-28, 0, 6), "ArmR": Vector3(-28, 0, -6), "step": Vector3(0, -0.03, -0.04)}],
+	[0.72, {"Chest": Vector3(-2, 0, 0), "Head": Vector3(2, 0, 0)}],
 ]}
 
 
@@ -787,31 +794,64 @@ static func draw_weapon(c: Combatant, out := true, seconds := 0.5) -> void:
 		return
 	var spot := stow_spot(c, weapon)
 	var reach := {}
+	var flourish := {}
 	if c.class_id == "knight":
-		reach = {"ArmR": Vector3(-12, 0, -38), "ForearmR": Vector3(-48, 0, 0), "Chest": Vector3(0, -14, 0)}
+		reach = {"ArmR": Vector3(-16, 0, -42), "ForearmR": Vector3(-54, 0, 0), "Chest": Vector3(4, -14, 0), "Head": Vector3(6, -12, 0)}
+		if out:
+			flourish = {"ArmR": Vector3(-42, 0, 14), "ForearmR": Vector3(-18, 0, 0), "Chest": Vector3(2, 6, 0), "ArmL": Vector3(-24, 0, 10), "ForearmL": Vector3(-36, 0, 0)}
+		else:
+			flourish = {"ArmR": Vector3(-6, 0, -12), "ForearmR": Vector3(-18, 0, 0), "Chest": Vector3(0, -4, 0)}
 	elif Vector3(spot[0]).z > 0.2:
-		reach = {"ArmR": Vector3(-165, 0, 10), "ForearmR": Vector3(-70, 0, 0), "Head": Vector3(0, 0, 0)}
+		reach = {"ArmR": Vector3(-165, 0, 10), "ForearmR": Vector3(-70, 0, 0), "Chest": Vector3(3, 8, 0), "Head": Vector3(-4, 10, 0)}
+		if out:
+			flourish = {"ArmR": Vector3(-55, 0, 8), "ForearmR": Vector3(-22, 0, 0), "Chest": Vector3(0, -6, 0)}
+		else:
+			flourish = {"ArmR": Vector3(-45, 0, 6), "ForearmR": Vector3(-24, 0, 0)}
 	else:
-		reach = {"ArmR": Vector3(8, 0, -14), "ForearmR": Vector3(-62, 0, 0)}
+		reach = {"ArmR": Vector3(8, 0, -14), "ForearmR": Vector3(-62, 0, 0), "Chest": Vector3(2, -6, 0)}
+		if out:
+			flourish = {"ArmR": Vector3(-34, 0, -4), "ForearmR": Vector3(-24, 0, 0)}
 	if c.class_id == "knight":
 		# The left arm tucks in a little as the shield goes on (or comes off)
 		# the back: no swinging it out behind (Thiago, 6 Dec: it stuck out).
-		reach["ArmL"] = Vector3(-18, 0, 14)
-		reach["ForearmL"] = Vector3(-28, 0, 0)
+		reach["ArmL"] = Vector3(-20, 0, 14)
+		reach["ForearmL"] = Vector3(-32, 0, 0)
 	for key in reach:
 		c.anim.extra[key] = reach[key]
 	c.set_meta("drawing", true)
-	await c.get_tree().create_timer(seconds * 0.45).timeout
+	if seconds <= 0.01:
+		sheathe(c, not out)
+		for key in reach:
+			c.anim.extra.erase(key)
+		c.remove_meta("drawing")
+		return
+	# Phase 1: Reach to scabbard / back strap.
+	await c.get_tree().create_timer(seconds * 0.42).timeout
 	if not is_instance_valid(c):
 		return
+	# Phase 2: Tactile catch & weapon swap.
 	sheathe(c, not out)
 	if out:
 		Sfx.play("draw_blade", -8.0 if c.class_id == "knight" else -16.0)
 	else:
 		Sfx.play("draw_blade", -18.0)
+	await c.get_tree().create_timer(minf(0.06, seconds * 0.12)).timeout
+	if not is_instance_valid(c):
+		return
+	# Phase 3: Follow-through flourish into ready stance (draw) or relaxed settle (stow).
+	for key in reach:
+		if not flourish.has(key):
+			c.anim.extra.erase(key)
+	for key in flourish:
+		c.anim.extra[key] = flourish[key]
+	await c.get_tree().create_timer(seconds * 0.24).timeout
+	if not is_instance_valid(c):
+		return
+	for key in flourish:
+		c.anim.extra.erase(key)
 	for key in reach:
 		c.anim.extra.erase(key)
-	await c.get_tree().create_timer(seconds * 0.55).timeout
+	await c.get_tree().create_timer(seconds * 0.22).timeout
 	if is_instance_valid(c):
 		c.remove_meta("drawing")
 

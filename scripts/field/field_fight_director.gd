@@ -177,6 +177,14 @@ func build(b: BattleArena, f: FieldFight) -> void:
 			e.cannot_fall = true
 		if data.get("one_skill", false) and e.skills.size() > 1:
 			e.skills = e.skills.slice(0, 1)
+		if data.get("boss_flag", false):
+			e.boss = true
+		if data.has("hp_mult"):
+			e.max_hp = roundi(float(e.max_hp) * float(data["hp_mult"]))
+			e.hp = e.max_hp
+		if data.has("scale"):
+			var sc := float(data["scale"])
+			e.scale = Vector3(sc, sc, sc)
 	battle.add_child(self)
 	_build_zones(center)
 	Sfx.duck(false)
@@ -206,11 +214,13 @@ func after_ready() -> void:
 		member.max_hp = FieldState.max_hp(member, i)
 		# (Strength, Magic, Defence...; the leader's with the Skill Paths)
 		PartyStats.apply(member, PartyLevels.now(), FieldState.stats_of(i, member.class_id))
-		if i == 0 and SkillPaths.has_paths(member.class_id):
-			SkillPaths.equip(member, FieldState.skills)
+		if SkillPaths.has_paths(member.class_id):
+			SkillPaths.equip(member, FieldState.skills_of(i, member.class_id))
 		member.hp = member.max_hp
 		if not member.climbs():
 			member.combo_limit = FieldState.ap_per_turn(i, member)
+		if member.focus_max > 0 and SkillPaths.has(member, "sparking_conduit"):
+			member.set_focus(1)
 		var hp := int(fight.party[i].get("hp", -1))
 		if hp >= 0:
 			member.hp = clampi(hp, 1, member.max_hp)
@@ -242,6 +252,9 @@ func after_ready() -> void:
 		battle.timeline_bar.only = battle.party[0]
 	for e in battle.enemies:
 		_start_hp.append(e.hp)
+	if not battle.party.is_empty() and battle.party[0].class_id == "knight":
+		# Apply Wyr's current story gear (broken shield, helmet off, Aurora arm) in every field battle.
+		FieldScene.wyr_gear.call_deferred(battle.party[0])
 	if fight.kind == "haywire":
 		_haywire_setup()
 	if battle.playtest:
@@ -449,6 +462,11 @@ func _end_hunters(result: String) -> void:
 
 
 ## The party may not switch to the soldiers yet.
+## Whether a mid-fight cutscene or post-fight sequence is playing (no pause menu).
+func in_cutscene() -> bool:
+	return haywire_turning or _finished or vision != null or hunters_ui != null or lost_ui != null
+
+
 func steering_locked() -> bool:
 	return fight.lock_steering
 
@@ -546,7 +564,7 @@ func _build_zones(center: Vector3) -> void:
 		zone.material_override = mat
 		var inward := _inward(i)
 		var mid: Vector3 = Vector3(fight.exits[i]["pos"]) + inward * (ESCAPE_ZONE_DEPTH * 0.5) - center
-		mid.y = 0.03
+		mid.y = 0.052
 		zone.position = mid
 		zone.rotation.y = atan2(inward.x, inward.z)
 		battle.add_child(zone)
@@ -563,7 +581,7 @@ func _build_ring() -> void:
 		var a1 := TAU * float(i + 1) / float(segs)
 		var d0 := Vector3(cos(a0), 0.0, sin(a0))
 		var d1 := Vector3(cos(a1), 0.0, sin(a1))
-		var y := Vector3(0.0, 0.04, 0.0)
+		var y := Vector3(0.0, 0.056, 0.0)
 		verts.append_array([d0 * r_in + y, d0 * r + y, d1 * r + y,
 				d0 * r_in + y, d1 * r + y, d1 * r_in + y])
 	var mesh := ArrayMesh.new()

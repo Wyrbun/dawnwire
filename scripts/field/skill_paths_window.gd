@@ -29,7 +29,10 @@ const FIRST_OPEN := 2.6  ## seconds, the very first time
 const QUICK_OPEN := 0.55  ## seconds, every time after
 
 var class_id := "knight"
-## The party's names for the tabs (only the first has paths).
+var member_index := 0
+var classes: Array = []
+var _tab_rects: Array[Rect2] = []
+## The party's names for the tabs (members with SkillPaths are selectable).
 var names: Array = []
 ## The cursor: which row (path), which node on it, which side of a fork.
 var row := 1
@@ -52,20 +55,66 @@ func _ready() -> void:
 	visible = false
 
 
-func open(party_names: Array) -> void:
-	names = party_names.duplicate()
-	row = ROWS.find("defense")
+func _active_skills() -> Array:
+	return FieldState.skills_of(member_index, class_id)
+
+
+func _set_active_skills(val: Array) -> void:
+	FieldState.set_skills_of(member_index, val)
+
+
+func _tab_enabled(i: int) -> bool:
+	var cid := String(classes[i]) if i < classes.size() else ("knight" if i == 0 else "")
+	return FieldState.is_customizable(i, cid)
+
+
+func _enabled_tab_count() -> int:
+	var n := 0
+	for i in names.size():
+		if _tab_enabled(i):
+			n += 1
+	return n
+
+
+func _select_member_tab(i: int) -> void:
+	if not _tab_enabled(i):
+		return
+	member_index = i
+	class_id = String(classes[i]) if i < classes.size() else "knight"
+	var default_path := "defense" if class_id == "knight" else "damage"
+	row = maxi(ROWS.find(default_path), 0)
 	col = 0
 	side = 0
 	message = ""
+	var taken := _active_skills()
+	var nodes := _nodes(ROWS[row])
+	for k in nodes.size():
+		if SkillPaths.is_taken(nodes[k], taken):
+			col = k
+
+
+func _cycle_member_tab(dir_tab: int) -> void:
+	var count := names.size()
+	if count <= 1:
+		return
+	for step in range(1, count + 1):
+		var cand := posmod(member_index + dir_tab * step, count)
+		if _tab_enabled(cand):
+			if cand != member_index:
+				_select_member_tab(cand)
+				Sfx.play("menu_move")
+			break
+
+
+func open(party_names: Array, party_classes := []) -> void:
+	names = party_names.duplicate()
+	classes = party_classes.duplicate()
+	if classes.is_empty() and not names.is_empty():
+		classes.append("knight")
 	_open_t = 0.0
 	_open_len = QUICK_OPEN if FieldState.skills_seen else FIRST_OPEN
 	FieldState.skills_seen = true
-	# Start on the furthest node taken on Wyr's own path.
-	var nodes := _nodes(ROWS[row])
-	for k in nodes.size():
-		if SkillPaths.is_taken(nodes[k], FieldState.skills):
-			col = k
+	_select_member_tab(0)
 	visible = true
 	if _open_len > 1.0:
 		Sfx.play("menu_confirm", -6.0)
@@ -108,7 +157,7 @@ func selected_side() -> String:
 
 
 func points_left() -> int:
-	return FieldState.skill_points_left()
+	return FieldState.skill_points_left(member_index, class_id)
 
 
 func _panel() -> Rect2:
@@ -153,6 +202,13 @@ func node_pos(i: int, k: int, fork_side := -1) -> Vector2:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		for i in _tab_rects.size():
+			if _tab_rects[i].has_point(event.position) and _tab_enabled(i) and i != member_index:
+				get_viewport().set_input_as_handled()
+				_select_member_tab(i)
+				Sfx.play("menu_move")
+				return
 	var up: bool = event.is_action_pressed("move_forward") or event.is_action_pressed("ui_up")
 	var down: bool = event.is_action_pressed("move_back") or event.is_action_pressed("ui_down")
 	var left: bool = event.is_action_pressed("move_left") or event.is_action_pressed("ui_left")
@@ -160,7 +216,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	var ok: bool = event.is_action_pressed("confirm") or event.is_action_pressed("ui_accept")
 	var back: bool = event.is_action_pressed("menu") or event.is_action_pressed("cancel") or event.is_action_pressed("ui_cancel")
 	var refund_key: bool = event.is_action_pressed("swap_character")
-	if not (up or down or left or right or ok or back or refund_key):
+	var tab_prev: bool = event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_Q
+	var tab_next: bool = (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E) or event.is_action_pressed("switch_tool")
+	if not (up or down or left or right or ok or back or refund_key or tab_prev or tab_next):
 		return
 	get_viewport().set_input_as_handled()
 	if opening() < 1.0 and not back:
@@ -195,16 +253,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		take_selected()
 	elif refund_key:
 		refund_selected()
+	elif tab_prev:
+		_cycle_member_tab(-1)
+	elif tab_next:
+		_cycle_member_tab(1)
 
 
 ## Takes the node (or fork side) under the cursor. Returns true if done.
 func take_selected() -> bool:
 	var n := selected()
-	var why := SkillPaths.blocked(class_id, n["id"], selected_side(), FieldState.skills, points_left())
+	var taken := _active_skills()
+	var why := SkillPaths.blocked(class_id, n["id"], selected_side(), taken, points_left())
 	if why != "":
 		_refuse(why)
 		return false
-	FieldState.skills = SkillPaths.take(class_id, n["id"], selected_side(), FieldState.skills)
+	_set_active_skills(SkillPaths.take(class_id, n["id"], selected_side(), taken))
 	_say("%s taken" % _name_now(), false)
 	Sfx.play("menu_confirm")
 	return true
@@ -214,15 +277,16 @@ func take_selected() -> bool:
 func refund_selected() -> bool:
 	var n := selected()
 	if n.get("start", false):
-		_refuse("Wyr's first step can't be refunded")
+		_refuse("Starting step can't be refunded")
 		return false
-	if not SkillPaths.is_taken(n, FieldState.skills):
+	var taken := _active_skills()
+	if not SkillPaths.is_taken(n, taken):
 		_refuse("Not taken")
 		return false
-	var before := SkillPaths.spent(class_id, FieldState.skills)
-	FieldState.skills = SkillPaths.refund(class_id, n["id"], FieldState.skills)
-	FieldState.fit_accessories()  # (an Accessory Slot refunded: what was in it comes off)
-	var back_pts := before - SkillPaths.spent(class_id, FieldState.skills)
+	var before := SkillPaths.spent(class_id, taken)
+	_set_active_skills(SkillPaths.refund(class_id, n["id"], taken))
+	FieldState.fit_accessories(member_index)  # (an Accessory Slot refunded: what was in it comes off)
+	var back_pts := before - SkillPaths.spent(class_id, _active_skills())
 	_say("Refunded: %d point%s back" % [back_pts, "" if back_pts == 1 else "s"], false)
 	Sfx.play("menu_back")
 	return true
@@ -255,21 +319,28 @@ func _draw() -> void:
 	var p := _panel()
 	HudStyle.draw_panel(self, p, 0.97)
 	HudStyle.draw_header(self, p.position + Vector2(20, 42), "SKILL PATHS", 32, GOLD)
-	# Tabs: only Wyr has paths; the others are greyed.
+	# Tabs: Wyr and any party member with Skill Paths (like Estar) are selectable.
+	_tab_rects.clear()
 	var x := p.position.x + 20.0
 	for i in names.size():
+		var enabled := _tab_enabled(i)
+		var selected_tab := i == member_index
 		var w := font.get_string_size(String(names[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 24.0
 		var tab := Rect2(x, p.position.y + 58, w, 30)
-		if i == 0:
+		_tab_rects.append(tab)
+		if selected_tab:
 			HudStyle.draw_selection(self, tab, GOLD)
-		_text(font, names[i], tab.position + Vector2(12, 21), 18, Color.WHITE if i == 0 else Color(0.38, 0.39, 0.45))
+		_text(font, names[i], tab.position + Vector2(12, 21), 18, Color.WHITE if selected_tab else (SOFT if enabled else Color(0.38, 0.39, 0.45)))
 		x += w + 6.0
 	var ui_a := clampf((o - 0.75) / 0.25, 0.0, 1.0)  # text fades in at the end
 	_text_right(font, "Skill Points  %d" % points_left(), Vector2(p.end.x - 24, p.position.y + 44), 22, Color(GOLD, ui_a))
-	_text_right(font, "AP per turn  %d" % FieldState.ap_per_turn(0, _wyr()), Vector2(p.end.x - 24, p.position.y + 76), 17, Color(SOFT, ui_a))
+	var st_now := FieldState.stats_of(member_index, class_id)
+	var ap_now := int(st_now.get("ap", FieldState.ap_per_turn(0, _wyr())))
+	_text_right(font, "AP per turn  %d" % ap_now, Vector2(p.end.x - 24, p.position.y + 76), 17, Color(SOFT, ui_a))
 	_draw_paths(font, o)
 	_draw_detail(font, ui_a)
-	var hint := Keybinds.fill("{up} / {down} / {left} / {right}: move     {confirm}: take     {swap}: refund     Esc / {cancel}: back")
+	var tab_hint := "Q / E: character     " if _enabled_tab_count() > 1 else ""
+	var hint := Keybinds.fill(tab_hint + "{up} / {down} / {left} / {right}: move     {confirm}: take     {swap}: refund     Esc / {cancel}: back")
 	if o < 1.0:
 		hint = Keybinds.fill("{confirm}: skip")
 	_text(font, hint, Vector2(p.position.x + 20, p.end.y - 12), 15, Color(0.6, 0.6, 0.65))
@@ -318,15 +389,16 @@ func _draw_paths(font: Font, o: float) -> void:
 			draw_polyline(curve, Color(col_c, 0.55), 3.0, true)
 		# The path's name by its first stretch.
 		if fan_t >= 1.0:
-			var label := "%s  ·  %s" % [SkillPaths.PATH_NAMES[path].to_upper(), SkillPaths.PATH_KINDS[path]]
+			var label := "%s  ·  %s" % [SkillPaths.path_name(class_id, path).to_upper(), SkillPaths.PATH_KINDS[path]]
 			_text(font, label, Vector2(start.x - 4, start.y - 40), 15, Color(col_c.lightened(0.15), clampf((grow - fan_share) * 6.0, 0.0, 1.0)))
 		# Lines between nodes, then the nodes.
 		for k in n:
 			var shown := clampf((grow - fan_share * (k + 1)) / fan_share, 0.0, 1.0)
 			if shown <= 0.0:
 				continue
+			var taken_list := _active_skills()
 			var nd: Dictionary = nodes[k]
-			var taken := SkillPaths.is_taken(nd, FieldState.skills)
+			var taken := SkillPaths.is_taken(nd, taken_list)
 			if k > 0:
 				var link_color := Color(col_c, 0.75) if taken else Color(DIM, 0.6)
 				for a_pt in _points(i, k - 1):
@@ -337,7 +409,7 @@ func _draw_paths(font: Font, o: float) -> void:
 			if nd.has("options"):
 				for s2 in 2:
 					var sid := String(nd["options"][s2]["id"])
-					_draw_node(node_pos(i, k, s2), nd, FieldState.skills.has(sid), i, k, s2, col_c, o)
+					_draw_node(node_pos(i, k, s2), nd, taken_list.has(sid), i, k, s2, col_c, o)
 			else:
 				_draw_node(node_pos(i, k), nd, taken, i, k, -1, col_c, o)
 
@@ -354,7 +426,7 @@ func _draw_node(at: Vector2, nd: Dictionary, taken: bool, i: int, k: int, fork_s
 	var cost := int(nd["cost"])
 	var r := 9.0 + (cost - 1) * 3.5
 	var sid := String(nd["options"][fork_side]["id"]) if fork_side >= 0 else ""
-	var can := SkillPaths.blocked(class_id, nd["id"], sid, FieldState.skills, points_left()) == "" and not taken
+	var can := SkillPaths.blocked(class_id, nd["id"], sid, _active_skills(), points_left()) == "" and not taken
 	var pts := PackedVector2Array([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r), at + Vector2(-r, 0)])
 	if taken:
 		# Lit: a soft glow, then the filled diamond. In the opening each one
@@ -385,6 +457,30 @@ func _draw_node(at: Vector2, nd: Dictionary, taken: bool, i: int, k: int, fork_s
 func _draw_emblem(at: Vector2, s: float, a: float) -> void:
 	if s <= 0.5:
 		return
+	if class_id == "mage":
+		# Estar's emblem: an Apprentice's open purple grimoire inside a Pensé astrolabe ring & gold star.
+		draw_circle(at, s * 1.55, Color(0.68, 0.38, 0.95, 0.10 * a))
+		draw_arc(at, s * 1.05, 0, TAU, 32, Color(0.72, 0.44, 0.98, 0.55 * a), 2.0, true)
+		var left_page := PackedVector2Array([
+			at + Vector2(-s * 0.78, -s * 0.48), at + Vector2(-s * 0.05, -s * 0.58),
+			at + Vector2(-s * 0.05, s * 0.62), at + Vector2(-s * 0.78, s * 0.52)])
+		var right_page := PackedVector2Array([
+			at + Vector2(s * 0.05, -s * 0.58), at + Vector2(s * 0.78, -s * 0.48),
+			at + Vector2(s * 0.78, s * 0.52), at + Vector2(s * 0.05, s * 0.62)])
+		draw_colored_polygon(left_page, Color(0.46, 0.24, 0.68, a))
+		draw_colored_polygon(right_page, Color(0.56, 0.30, 0.82, a))
+		draw_polyline(left_page + PackedVector2Array([left_page[0]]), Color(GOLD, a), 2.0, true)
+		draw_polyline(right_page + PackedVector2Array([right_page[0]]), Color(GOLD, a), 2.0, true)
+		var sy := at.y - s * 0.28
+		var r1 := s * 0.34
+		var r2 := s * 0.11
+		var star := PackedVector2Array([
+			Vector2(at.x, sy - r1), Vector2(at.x + r2, sy - r2),
+			Vector2(at.x + r1, sy), Vector2(at.x + r2, sy + r2),
+			Vector2(at.x, sy + r1), Vector2(at.x - r2, sy + r2),
+			Vector2(at.x - r1, sy), Vector2(at.x - r2, sy - r2)])
+		draw_colored_polygon(star, Color(0.96, 0.84, 0.42, a))
+		return
 	# Wyr's shield: a heater shape with a band across and a small diamond.
 	var shape := PackedVector2Array([
 		at + Vector2(-s * 0.8, -s * 0.85), at + Vector2(s * 0.8, -s * 0.85),
@@ -409,10 +505,11 @@ func _draw_detail(font: Font, a: float) -> void:
 	var x := d.position.x + 18
 	var w := d.size.x - 36
 	var y := d.position.y + 34
-	_text(font, "%s  ·  %s" % [SkillPaths.PATH_NAMES[path].to_upper(), SkillPaths.PATH_KINDS[path]], Vector2(x, y), 14, Color(col_c.lightened(0.1), a))
+	_text(font, "%s  ·  %s" % [SkillPaths.path_name(class_id, path).to_upper(), SkillPaths.PATH_KINDS[path]], Vector2(x, y), 14, Color(col_c.lightened(0.1), a))
 	y += 30
 	var cost := int(nd["cost"])
-	var taken := SkillPaths.is_taken(nd, FieldState.skills)
+	var taken_list := _active_skills()
+	var taken := SkillPaths.is_taken(nd, taken_list)
 	if nd.has("options"):
 		_text(font, "Fork: pick one", Vector2(x, y), 22, Color(Color.WHITE, a))
 		_text_right(font, "%d pt" % cost, Vector2(d.end.x - 18, y), 17, Color(GOLD, a))
@@ -420,7 +517,7 @@ func _draw_detail(font: Font, a: float) -> void:
 		for s in 2:
 			var opt: Dictionary = nd["options"][s]
 			var on := s == side
-			var has_it := FieldState.skills.has(opt["id"])
+			var has_it := taken_list.has(opt["id"])
 			var name_c := GOLD if on else SOFT
 			_text(font, ("> " if on else "  ") + String(opt["name"]) + ("   (taken)" if has_it else ""), Vector2(x, y), 18, Color(name_c, a))
 			y += 24
@@ -437,11 +534,11 @@ func _draw_detail(font: Font, a: float) -> void:
 			y += 22
 		y += _wrapped(font, nd["desc"], Vector2(x, y), w, 16, Color(Color(0.86, 0.87, 0.92), a)) * 22 + 12
 	# Its state.
-	var why := SkillPaths.blocked(class_id, nd["id"], selected_side(), FieldState.skills, points_left())
+	var why := SkillPaths.blocked(class_id, nd["id"], selected_side(), _active_skills(), points_left())
 	var state := ""
 	var state_c := SOFT
 	if nd.get("start", false):
-		state = "Wyr's first step (from the start)"
+		state = "Starting step (from the start)"
 		state_c = col_c.lightened(0.2)
 	elif taken and (not nd.has("options") or FieldState.skills.has(selected_side())):
 		state = "Taken   ({swap}: refund)"

@@ -31,7 +31,7 @@ func _process(d) -> bool:
 		if n is BattleArena: b = n
 	var where := f.room_path.get_file() if f and f.room else ("a fight" if b else "?")
 	var ok := (f != null and f.room_path.ends_with(String(c[1]))) or (String(c[5]) == "boss_aurora" and (b != null or f != null))
-	var party_ok := f == null or f.party.size() == (1 if c[4] else 3)
+	var party_ok := f == null or f.party.size() == PrologueChapters.expected_party_size(c)
 	check(ok and party_ok, "%s: %s (%s, party %d)" % [c[0], where, String(c[3]), f.party.size() if f else 0])
 	i += 1
 	started = false

@@ -49,6 +49,10 @@ const BEHIND_DOT := -0.5
 @export var patrol_speed := 1.6
 @export var patrol_loop := true
 @export var pause_at_points := 1.0
+## Sweeps gaze left and right while pausing at patrol waypoints.
+@export var sweep_at_points := false
+## If > 0 (stealth PoV), builds a "?" suspicion beat before triggering spotted.
+var suspicion_seconds := 0.0
 @export var look_angles: PackedFloat32Array = PackedFloat32Array([0.0, 60.0, 0.0, -60.0])
 @export var look_seconds := 2.0
 ## Chasing: faster than its patrol, a little slower than you at full speed
@@ -131,6 +135,9 @@ var no_knock := false
 ## few seconds instead of going about its round.
 var heard_left := 0.0
 var _heard_at := Vector3.ZERO
+var _investigate_walk := false
+var _suspicion := 0.0
+var _pause_base_facing := 0.0
 const HEAR_SECONDS := 3.0
 const HEAR_RANGE := 4.5
 ## (alarm_only) Seconds before it can sound the alarm again.
@@ -207,6 +214,11 @@ func reset() -> void:
 	_look_i = 0
 	_look_t = 0.0
 	_lost_t = 0.0
+	_suspicion = 0.0
+	heard_left = 0.0
+	_investigate_walk = false
+	_alert.text = "!"
+	_alert.modulate = Color(1.0, 0.85, 0.3)
 	_alert.visible = false
 	_face_figure()
 
@@ -277,6 +289,26 @@ func hear(point: Vector3) -> void:
 		return
 	_heard_at = point
 	heard_left = HEAR_SECONDS
+	_investigate_walk = false
+
+
+## Distracted by Estar's Arcane Spark: turns and walks partway toward `point`
+## with a "?" indicator, holding there for `seconds` before resuming patrol.
+func investigate(point: Vector3, seconds := 3.8, max_range := 9.0) -> bool:
+	if gone or off or blind or stunned_left > 0.0 or state != State.UNAWARE:
+		return false
+	var d := point - global_position
+	d.y = 0.0
+	if d.length() > max_range:
+		return false
+	_heard_at = point
+	heard_left = seconds
+	_investigate_walk = true
+	if _alert and _suspicion <= 0.0:
+		_alert.text = "?"
+		_alert.modulate = Color(0.86, 0.72, 1.0)
+		_alert.visible = true
+	return true
 
 
 ## Switches it off for good (see `off`): still, its sight gone.
@@ -331,14 +363,50 @@ func _physics_process(delta: float) -> void:
 		return
 	match state:
 		State.UNAWARE:
-			if heard_left > 0.0:
-				# Looking toward the noise (in real time: it's startled).
-				heard_left -= delta
-				_turn_to(_heard_at, delta, 1.0)
-			else:
-				want = _unaware(delta)
 			if _sees_leader():
-				_notice()
+				if suspicion_seconds > 0.0:
+					if _suspicion <= 0.0:
+						Sfx.play("menu_move", -4.0)
+					_suspicion += delta
+					if leader:
+						_turn_to(leader.global_position, delta, 0.55)
+					var t_s := clampf(_suspicion / suspicion_seconds, 0.0, 1.0)
+					_alert.text = "?"
+					_alert.modulate = Color(1.0, 0.92, 0.45).lerp(Color(1.0, 0.35, 0.2), t_s)
+					_alert.visible = true
+					if _cone_mat:
+						_cone_mat.albedo_color = CALM.lerp(ALARM, t_s)
+					if _suspicion >= suspicion_seconds:
+						_suspicion = 0.0
+						_notice()
+				else:
+					_notice()
+			else:
+				if _suspicion > 0.0:
+					_suspicion = maxf(_suspicion - delta * 1.5, 0.0)
+					if _suspicion <= 0.0:
+						if heard_left <= 0.0:
+							_alert.visible = false
+						_alert.text = "!"
+						_alert.modulate = Color(1.0, 0.85, 0.3)
+						_update_cone()
+				if heard_left > 0.0:
+					# Looking / walking partway toward the distraction.
+					heard_left -= delta
+					if _investigate_walk:
+						var d_h := Vector2(_heard_at.x - global_position.x, _heard_at.z - global_position.z).length()
+						if d_h > 1.8 and heard_left > 1.8:
+							want = _walk_to(_heard_at, patrol_speed * 0.9, delta, 1.0)
+						else:
+							_turn_to(_heard_at, delta, 1.0)
+					else:
+						_turn_to(_heard_at, delta, 1.0)
+					if heard_left <= 0.0:
+						_investigate_walk = false
+						if _suspicion <= 0.0:
+							_alert.visible = false
+				else:
+					want = _unaware(delta)
 		State.RETURN:
 			want = _walk_to(_home, patrol_speed * pace, delta)
 			if Vector2(global_position.x - _home.x, global_position.z - _home.z).length() < 0.2:
@@ -363,7 +431,7 @@ func _physics_process(delta: float) -> void:
 		State.CHASE:
 			if leader:
 				want = _walk_to(leader.global_position, chase_speed, delta, 1.0)
-				var in_view := _distance_to_leader() <= sight_range * 1.4 and _clear_line(leader.global_position)
+				var in_view := absf(leader.global_position.y - global_position.y) <= 1.5 and _distance_to_leader() <= sight_range * 1.4 and _clear_line(leader.global_position)
 				_lost_t = 0.0 if in_view else _lost_t + delta
 				if _lost_t >= give_up_seconds:
 					state = State.RETURN
@@ -379,7 +447,7 @@ func _physics_process(delta: float) -> void:
 		var real := get_real_velocity()
 		figure.anim.speed_override = Vector2(real.x, real.z).length()
 	_face_figure()
-	if leader and calm_left <= 0.0 and _distance_to_leader() <= body_radius + 0.35 + TOUCH_GAP:
+	if leader and calm_left <= 0.0 and absf(leader.global_position.y - global_position.y) <= 1.35 and _distance_to_leader() <= body_radius + 0.35 + TOUCH_GAP:
 		if alarm_only:
 			if _alarm_wait <= 0.0:
 				_sound_alarm()
@@ -415,14 +483,19 @@ func _unaware(delta: float) -> Vector3:
 		return _walk_to(_home, patrol_speed * pace, delta) if global_position.distance_to(_home) > 0.3 else Vector3.ZERO
 	if _wait > 0.0:
 		_wait -= paced
-		# Stopped at the end of its round: it looks out over the room, not at
-		# the wall or the shelf end in front of it (Thiago, 5 Dec).
-		var out := _room_middle()
-		if out != Vector3.INF:
-			var to := out - global_position
-			to.y = 0.0
-			if to.length() > 0.5:
-				facing = rotate_toward(facing, atan2(-to.x, -to.z), TURN_SPEED * paced)
+		if sweep_at_points and pause_at_points > 0.2:
+			var share := clampf(1.0 - _wait / pause_at_points, 0.0, 1.0)
+			var offset_deg := 50.0 if share < 0.42 else (-50.0 if share < 0.84 else 0.0)
+			facing = rotate_toward(facing, _pause_base_facing + deg_to_rad(offset_deg), TURN_SPEED * 1.15 * paced)
+		else:
+			# Stopped at the end of its round: it looks out over the room, not at
+			# the wall or the shelf end in front of it (Thiago, 5 Dec).
+			var out := _room_middle()
+			if out != Vector3.INF:
+				var to := out - global_position
+				to.y = 0.0
+				if to.length() > 0.5:
+					facing = rotate_toward(facing, atan2(-to.x, -to.z), TURN_SPEED * paced)
 		return Vector3.ZERO
 	if on_track:
 		# Knocked aside: back onto the groove first.
@@ -432,6 +505,13 @@ func _unaware(delta: float) -> Vector3:
 	var target := _points[_point_i]
 	if Vector2(global_position.x - target.x, global_position.z - target.z).length() < 0.2:
 		_wait = pause_at_points
+		var out_mid := _room_middle()
+		_pause_base_facing = facing
+		if out_mid != Vector3.INF:
+			var to_mid := out_mid - global_position
+			to_mid.y = 0.0
+			if to_mid.length() > 0.5:
+				_pause_base_facing = atan2(-to_mid.x, -to_mid.z)
 		_next_point()
 		return Vector3.ZERO
 	return _walk_to(target, patrol_speed * pace, delta)
@@ -557,6 +637,8 @@ func _stunned_look(on: bool) -> void:
 func _notice() -> void:
 	state = State.NOTICED
 	_notice_t = notice_seconds
+	_alert.text = "!"
+	_alert.modulate = Color(1.0, 0.85, 0.3)
 	_alert.visible = true
 	_update_cone()
 	spotted.emit(self)
@@ -565,13 +647,15 @@ func _notice() -> void:
 func _sees_leader() -> bool:
 	if blind or leader == null or calm_left > 0.0 or stunned_left > 0.0 or (alarm_only and _alarm_wait > 0.0):
 		return false
+	if absf(leader.global_position.y - global_position.y) > 1.35:
+		return false
 	var dist := _distance_to_leader()
 	match sense:
 		Sense.CIRCLE:
 			return leader_running and dist <= sight_range and _clear_line(leader.global_position)
 		_:
-			if leader_running and dist <= hear_radius and _clear_line(leader.global_position):
-				return true
+			# Cone-sense enemies only detect inside their visible vision cone (plus body touch),
+			# so approaching from behind to land a first strike isn't broken by invisible 360-deg hearing.
 			if dist > sight_range:
 				return false
 			var to := leader.global_position - global_position

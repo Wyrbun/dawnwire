@@ -282,7 +282,8 @@ func _idle_life(delta: float) -> void:
 		if _look_want != Vector2.ZERO and _rng.randf() < 0.6:
 			_look_want = Vector2.ZERO
 		else:
-			_look_want = Vector2(_rng.randf_range(-45.0, 45.0), _rng.randf_range(-8.0, 6.0))
+			var lim := minf(45.0, max_turn * 0.75)
+			_look_want = Vector2(_rng.randf_range(-lim, lim), _rng.randf_range(-8.0, 6.0))
 	_fidget_in -= delta
 	if _fidget_in <= 0.0:
 		_fidget_in = _rng.randf_range(5.0, 11.0)

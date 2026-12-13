@@ -289,7 +289,7 @@ func _rebuild_floor() -> void:
 			var d0 := Vector3(cos(a0), 0, sin(a0))
 			var d1 := Vector3(cos(a1), 0, sin(a1))
 			ground.append_array([Vector3.ZERO, d0 * r, d1 * r])
-			var lift := Vector3(0, 0.02, 0)
+			var lift := Vector3(0, 0.055, 0)
 			if not lethal_rim:
 				edge.append_array([d0 * (r - EDGE_WIDTH) + lift, d0 * r + lift, d1 * r + lift,
 						d0 * (r - EDGE_WIDTH) + lift, d1 * r + lift, d1 * (r - EDGE_WIDTH) + lift])
@@ -301,10 +301,10 @@ func _rebuild_floor() -> void:
 		var z1: float = b[3]
 		ground.append_array([Vector3(x0, 0, z0), Vector3(x1, 0, z0), Vector3(x1, 0, z1),
 				Vector3(x0, 0, z0), Vector3(x1, 0, z1), Vector3(x0, 0, z1)])
-		var outer := [Vector3(x0, 0.02, z0), Vector3(x1, 0.02, z0), Vector3(x1, 0.02, z1), Vector3(x0, 0.02, z1)]
+		var outer := [Vector3(x0, 0.055, z0), Vector3(x1, 0.055, z0), Vector3(x1, 0.055, z1), Vector3(x0, 0.055, z1)]
 		var w := EDGE_WIDTH
-		var inner := [Vector3(x0 + w, 0.02, z0 + w), Vector3(x1 - w, 0.02, z0 + w),
-				Vector3(x1 - w, 0.02, z1 - w), Vector3(x0 + w, 0.02, z1 - w)]
+		var inner := [Vector3(x0 + w, 0.055, z0 + w), Vector3(x1 - w, 0.055, z0 + w),
+				Vector3(x1 - w, 0.055, z1 - w), Vector3(x0 + w, 0.055, z1 - w)]
 		for i in 4:
 			if lethal_sides & (1 << i):
 				continue  # a drop: drawn as a death wall instead (below)
@@ -369,7 +369,7 @@ func _add_death_walls() -> void:
 		if inward_dir.dot(-((a + b) / 2.0)) < 0.0:
 			inward_dir = -inward_dir
 		var w := 0.18
-		var lift := Vector3(0, 0.04, 0)
+		var lift := Vector3(0, 0.068, 0)
 		var a_in := a + inward_dir * 0.15
 		var b_in := b + inward_dir * 0.15
 		strip.append_array([a_in + lift, b_in + lift, b_in + inward_dir * w + lift,
@@ -416,4 +416,4 @@ func _process(delta: float) -> void:
 		if not is_instance_valid(skull):
 			continue
 		entry["offset"] = fmod(float(entry["offset"]) + SKULL_DRIFT_SPEED * delta, float(entry["length"]))
-		skull.position = (entry["from"] as Vector3) + (entry["dir"] as Vector3) * float(entry["offset"]) + Vector3(0, 0.05, 0)
+		skull.position = (entry["from"] as Vector3) + (entry["dir"] as Vector3) * float(entry["offset"]) + Vector3(0, 0.080, 0)

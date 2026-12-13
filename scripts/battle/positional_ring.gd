@@ -19,7 +19,7 @@ var _omni := false
 
 func build(radius: float, omni: bool) -> void:
 	_omni = omni
-	position.y = 0.06
+	position.y = 0.082
 	if omni:
 		_rear_material = _arc(radius, 0.16, 0.0, 360.0, Color(VIOLET, 0.75))
 		_arc(radius - 0.28, 0.06, 0.0, 360.0, Color(VIOLET, 0.45))

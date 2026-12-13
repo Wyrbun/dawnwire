@@ -1,0 +1,88 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/field/field_room.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/field/field_door.gd" id="2_door"]
+[ext_resource type="Script" path="res://scripts/field/hallingbough_decor.gd" id="3_decor"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_grass"]
+albedo_color = Color(0.32, 0.40, 0.25, 1)
+
+[sub_resource type="BoxShape3D" id="Shape_door"]
+size = Vector3(6.4, 3.0, 0.8)
+
+[node name="HallingboughVillage" type="Node3D"]
+script = ExtResource("1_room")
+room_name = "Hallingbough Village"
+sub_name = "Eastern Frontier"
+battle_area = Rect2(-14, -14, 28, 28)
+ambient = Color(0.72, 0.69, 0.62, 1)
+ambient_energy = 0.84
+dungeon = false
+music = "hallingbough_village"
+ground = "grass"
+camera_yaw = 0
+camera_pitch = 42
+camera_distance = 13.0
+background = Color(0.60, 0.67, 0.74, 1)
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="Entries" type="Node3D" parent="."]
+
+[node name="Doors" type="Node3D" parent="."]
+
+[node name="Enemies" type="Node3D" parent="."]
+
+[node name="Decor" type="Node3D" parent="."]
+script = ExtResource("3_decor")
+
+[node name="Floor" type="CSGBox3D" parent="Geometry"]
+position = Vector3(0, -0.25, 0)
+use_collision = true
+size = Vector3(52, 0.5, 46)
+material = SubResource("Mat_grass")
+
+[node name="BoundW" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(-26.5, 3.0, 0)
+use_collision = true
+size = Vector3(1, 6, 46)
+
+[node name="BoundE" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(26.5, 3.0, 0)
+use_collision = true
+size = Vector3(1, 6, 46)
+
+[node name="BoundN" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(0, 3.0, -23.5)
+use_collision = true
+size = Vector3(52, 6, 1)
+
+[node name="BoundS" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(0, 3.0, 23.5)
+use_collision = true
+size = Vector3(52, 6, 1)
+
+[node name="from_threshold" type="Marker3D" parent="Entries"]
+position = Vector3(-21.5, 0, 0)
+rotation = Vector3(0, -1.5708, 0)
+
+[node name="from_inn" type="Marker3D" parent="Entries"]
+position = Vector3(-10.5, 0, -5.2)
+
+[node name="from_transport" type="Marker3D" parent="Entries"]
+position = Vector3(-17.0, 0, 1.4)
+
+[node name="Door_threshold" type="Area3D" parent="Doors"]
+position = Vector3(-25.4, 1.5, 0)
+rotation = Vector3(0, 1.5708, 0)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/fields_threshold.tscn"
+to_entry = "from_village"
+label = "west to Hallingbough Field"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_threshold"]
+shape = SubResource("Shape_door")

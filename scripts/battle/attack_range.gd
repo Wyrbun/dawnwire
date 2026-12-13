@@ -44,6 +44,8 @@ var clip_circle := 0.0
 
 
 func _ready() -> void:
+	if position.y < 0.06:
+		position.y = 0.062
 	_base_radius = radius
 	_base_angle = angle_degrees
 	_material = StandardMaterial3D.new()

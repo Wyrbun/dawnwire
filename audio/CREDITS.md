@@ -12,6 +12,8 @@ but here's where each came from. Licenses were checked on download (Nov 2026).
 - **cynicmusic** (OpenGameArt): Battle Theme A, Town Theme, Sirens in Darkness, Another August. CC0 (the author asks for credit: "The Cynic Project / pixelsphere.org / cynicmusic.com").
 - **Wolfgang_** (Ted Kerr, OpenGameArt): Battle, Chase!. CC0.
 - **Centurion_of_war** (OpenGameArt): Morning Sky. CC0.
+- **mrpoly** (OpenGameArt): Awesomeness. CC0.
+- **bart** (OpenGameArt): The Adventure Begins (`little town - orchestral.ogg`). CC0.
 
 ## Music (audio/music)
 
@@ -21,8 +23,8 @@ but here's where each came from. Licenses were checked on download (Nov 2026).
 | boss.mp3 | Boss battles | Wolfgang_: Battle |
 | living_armor.ogg | The Living Armor; the Prologue's boss | Juhani Junkala: Action1 - Encounter With The Witches |
 | gale_maw.ogg | The Gale Maw | Juhani Junkala: Epic Boss Battle (converted from .wav) |
-| title.ogg | Main menu | Juhani Junkala: Calm1 - A Place I Call Home |
-| round_select.ogg | Round Select; the Prologue's camp (the Outskirts) | Juhani Junkala: Exploration2 - Military Base |
+| main_menu.wav | Main menu (replaces title.ogg) | mrpoly: Awesomeness |
+| round_select.ogg | Round Select; the Prologue's camp (the Outskirts); Geldast Guard Camp (Base & Barracks) | Juhani Junkala: Exploration2 - Military Base |
 | opening.mp3 | The Prologue's opening cutscene | cynicmusic: Town Theme |
 | mines.ogg | The Prologue's coal mine (both floors) | Juhani Junkala: Exploration3 - Tha'el Mines |
 | tutorial.ogg | The tutorial | Juhani Junkala: Action3 - Preparing For Battle |
@@ -31,6 +33,11 @@ but here's where each came from. Licenses were checked on download (Nov 2026).
 | aurora.ogg | Aurora's space, mid-fight | cynicmusic (The Cynic Project): Sirens in Darkness (trimmed, converted from .mp3) |
 | relief.ogg | After the Haywire Automaton, up the service way | cynicmusic (The Cynic Project): Another August (converted from .mp3) |
 | reunion.ogg | Albert and Merlowe find Wyr in the cave | Centurion_of_war: Morning Sky |
+| geldast_town.ogg | Geldast Town | Juhani Junkala: Calm3 - Peaceful Days |
+| geldast_castle.ogg | Geldast Castle | bart: The Adventure Begins (little town - orchestral) |
+| geldast_fields.ogg | Geldast Fields (Causeway, Relay, Threshold) | Juhani Junkala: Exploration1 - Grasslands |
+| hidden_caves.ogg | Hidden Caves | Juhani Junkala: Exploration5 - Sneaking Around |
+| tropical_island.ogg | Tropical Island | Juhani Junkala: Exploration6 - Tropical Island |
 
 Made in code (no files): the voice blips, the save terminal's hum, the
 transport's engine and road (`scripts/ambience.gd`) and the footsteps

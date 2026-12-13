@@ -5,26 +5,28 @@
 [ext_resource type="Script" path="res://scripts/field/fields_decor.gd" id="3_decor"]
 [ext_resource type="Script" path="res://scripts/field/field_enemy.gd" id="4_enemy"]
 [ext_resource type="PackedScene" path="res://scenes/characters/brush_stalker.tscn" id="5_stalker"]
+[ext_resource type="PackedScene" path="res://scenes/characters/stray_relay_drone.tscn" id="6_drone"]
+[ext_resource type="PackedScene" path="res://scenes/characters/ironback_ram.tscn" id="7_ram"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_grass"]
 albedo_color = Color(0.32, 0.37, 0.25, 1)
 
 [sub_resource type="BoxShape3D" id="Shape_door"]
-size = Vector3(6.0, 3.0, 0.8)
+size = Vector3(6.4, 3.0, 0.8)
 
 [node name="FieldsThreshold" type="Node3D"]
 script = ExtResource("1_room")
-room_name = "Southern Geldast Fields"
-sub_name = "Southern Ridge"
-battle_area = Rect2(-10, -10, 20, 20)
+room_name = "Hallingbough Field"
+sub_name = "Eastern Crossroads"
+battle_area = Rect2(-22, -22, 44, 44)
 open_battle_radius = 9.5
 ambient = Color(0.65, 0.64, 0.60, 1)
 ambient_energy = 0.8
 dungeon = true
-music = "round_select"
+music = "geldast_fields"
 ground = "grass"
 camera_yaw = 0
-camera_pitch = 42
+camera_pitch = 43
 camera_distance = 13.5
 background = Color(0.58, 0.64, 0.70, 1)
 
@@ -43,49 +45,84 @@ kind = "threshold"
 [node name="Floor" type="CSGBox3D" parent="Geometry"]
 position = Vector3(0, -0.25, 0)
 use_collision = true
-size = Vector3(36, 0.5, 44)
+size = Vector3(58, 0.5, 58)
 material = SubResource("Mat_grass")
 
 [node name="BoundW" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
 visible = false
-position = Vector3(-18.5, 3.0, 0)
+position = Vector3(-29.5, 3.0, 0)
 use_collision = true
-size = Vector3(1, 6, 44)
+size = Vector3(1, 6, 58)
 
 [node name="BoundE" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
 visible = false
-position = Vector3(18.5, 3.0, 0)
+position = Vector3(29.5, 3.0, 0)
 use_collision = true
-size = Vector3(1, 6, 44)
+size = Vector3(1, 6, 58)
 
 [node name="BoundN" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
 visible = false
-position = Vector3(0, 3.0, -22.5)
+position = Vector3(0, 3.0, -29.5)
 use_collision = true
-size = Vector3(36, 6, 1)
+size = Vector3(58, 6, 1)
 
 [node name="BoundS" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
 visible = false
-position = Vector3(0, 3.0, 22.5)
+position = Vector3(0, 3.0, 29.5)
 use_collision = true
-size = Vector3(36, 6, 1)
+size = Vector3(58, 6, 1)
 
 [node name="from_relay" type="Marker3D" parent="Entries"]
-position = Vector3(0, 0, -18.5)
+position = Vector3(-25.0, 0, 10.0)
+rotation = Vector3(0, -1.5708, 0)
+
+[node name="from_bandits" type="Marker3D" parent="Entries"]
+position = Vector3(-25.0, 0, -13.0)
+rotation = Vector3(0, -1.5708, 0)
+
+[node name="from_forest" type="Marker3D" parent="Entries"]
+position = Vector3(0, 0, -25.0)
 rotation = Vector3(0, 3.14159, 0)
 
+[node name="from_village" type="Marker3D" parent="Entries"]
+position = Vector3(25.0, 0, 0)
+rotation = Vector3(0, 1.5708, 0)
+
 [node name="Door_relay" type="Area3D" parent="Doors"]
-position = Vector3(0, 1.5, -21.2)
+position = Vector3(-28.4, 1.5, 10.0)
+rotation = Vector3(0, 1.5708, 0)
 script = ExtResource("2_door")
 to_room = "res://scenes/field/rooms/fields_relay.tscn"
 to_entry = "from_threshold"
-label = "back to the Sunken Relay"
+label = "west to the Sunken Relay"
 
 [node name="Shape" type="CollisionShape3D" parent="Doors/Door_relay"]
 shape = SubResource("Shape_door")
 
+[node name="Door_bandits" type="Area3D" parent="Doors"]
+position = Vector3(-28.4, 1.5, -13.0)
+rotation = Vector3(0, 1.5708, 0)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/fields_bandit_camp.tscn"
+to_entry = "from_threshold"
+label = "west to the Bandit Camp"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_bandits"]
+shape = SubResource("Shape_door")
+
+[node name="Door_village" type="Area3D" parent="Doors"]
+position = Vector3(28.4, 1.5, 0.0)
+rotation = Vector3(0, 1.5708, 0)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/hallingbough_village.tscn"
+to_entry = "from_threshold"
+label = "east to Hallingbough Village"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_village"]
+shape = SubResource("Shape_door")
+
 [node name="ApproachStalker" type="CharacterBody3D" parent="Enemies"]
-position = Vector3(3.5, 0, -11.0)
+position = Vector3(6.5, 0, -5.0)
 script = ExtResource("4_enemy")
 fighter_scene = ExtResource("5_stalker")
 sight_range = 6.5
@@ -100,4 +137,40 @@ pause_at_points = 1.6
 position = Vector3(0, 0, 0)
 
 [node name="P1" type="Marker3D" parent="Enemies/ApproachStalker/Patrol"]
-position = Vector3(-7.0, 0, 0.0)
+position = Vector3(-11.0, 0, -3.5)
+
+[node name="CrossroadsDrone" type="CharacterBody3D" parent="Enemies"]
+position = Vector3(11.5, 0, 13.0)
+script = ExtResource("4_enemy")
+fighter_scene = ExtResource("6_drone")
+sight_range = 6.5
+sight_angle = 75.0
+hear_radius = 2.0
+patrol_loop = true
+pause_at_points = 1.8
+
+[node name="Patrol" type="Node3D" parent="Enemies/CrossroadsDrone"]
+
+[node name="P0" type="Marker3D" parent="Enemies/CrossroadsDrone/Patrol"]
+position = Vector3(0, 0, 0)
+
+[node name="P1" type="Marker3D" parent="Enemies/CrossroadsDrone/Patrol"]
+position = Vector3(5.0, 0, -8.0)
+
+[node name="TrailRam" type="CharacterBody3D" parent="Enemies"]
+position = Vector3(-13.5, 0, -9.5)
+script = ExtResource("4_enemy")
+fighter_scene = ExtResource("7_ram")
+sight_range = 6.0
+sight_angle = 65.0
+hear_radius = 2.2
+patrol_loop = false
+pause_at_points = 2.0
+
+[node name="Patrol" type="Node3D" parent="Enemies/TrailRam"]
+
+[node name="P0" type="Marker3D" parent="Enemies/TrailRam/Patrol"]
+position = Vector3(0, 0, 0)
+
+[node name="P1" type="Marker3D" parent="Enemies/TrailRam/Patrol"]
+position = Vector3(-4.0, 0, 6.0)

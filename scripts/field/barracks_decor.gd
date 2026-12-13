@@ -26,6 +26,8 @@ var rested := false
 
 
 func _ready() -> void:
+	if get_parent() is FieldRoom:
+		(get_parent() as FieldRoom).music = "round_select"
 	_room()
 	_bunks()
 	_table()
@@ -44,7 +46,7 @@ func _solid(size: Vector3, at: Vector3) -> CSGBox3D:
 
 
 func _room() -> void:
-	Props.box(self, Vector3(HALF_X * 2, 0.2, HALF_Z * 2), Vector3(0, -0.1, 0), FLOOR)
+	Props.tbox(self, Vector3(HALF_X * 2, 0.2, HALF_Z * 2), Vector3(0, -0.1, 0), FLOOR, "wood")
 	for x in range(-6, 7, 2):
 		Props.box(self, Vector3(0.04, 0.005, HALF_Z * 2), Vector3(x, 0.002, 0), FLOOR.darkened(0.15))
 	# The vault: ribbed sheet down both sides, curving over (the camera
@@ -52,10 +54,10 @@ func _room() -> void:
 	for k in 8:
 		var x := -HALF_X + 0.9 + k * 1.75
 		Props.box(self, Vector3(0.14, 3.2, 0.2), Vector3(x, 1.6, -HALF_Z), VAULT.darkened(0.2), Vector3(12, 0, 0))
-	Props.box(self, Vector3(HALF_X * 2, 3.2, 0.12), Vector3(0, 1.6, -HALF_Z - 0.08), VAULT, Vector3(12, 0, 0))
-	Props.box(self, Vector3(HALF_X * 2, 0.6, 0.12), Vector3(0, 0.3, HALF_Z), VAULT.darkened(0.1))
-	for sx in [-1.0, 1.0]:
-		Props.box(self, Vector3(0.12, 3.4, HALF_Z * 2), Vector3(sx * HALF_X, 1.7, 0), VAULT.darkened(0.08))
+	Props.tbox(self, Vector3(HALF_X * 2, 3.2, 0.12), Vector3(0, 1.6, -HALF_Z - 0.08), VAULT, "corrugated", Vector3(12, 0, 0), true)
+	Props.tbox(self, Vector3(HALF_X * 2, 0.6, 0.12), Vector3(0, 0.3, HALF_Z), VAULT.darkened(0.1), "corrugated", Vector3.ZERO, true)
+	for sx: float in [-1.0, 1.0]:
+		Props.tbox(self, Vector3(0.12, 3.4, HALF_Z * 2), Vector3(sx * HALF_X, 1.7, 0), VAULT.darkened(0.08), "corrugated", Vector3.ZERO, true)
 	# Lamps hung from an overhead steel wire, a stove with its pipe, lockers.
 	Props.box(self, Vector3(HALF_X * 2.0, 0.04, 0.04), Vector3(0, 3.25, -1.4), Props.STEEL_DARK)
 	for x in [-4.0, 0.0, 4.0]:
@@ -100,7 +102,7 @@ func _bunk_at(at: Vector3, blanket: Color) -> Node3D:
 	for dz in [-0.9, 0.9]:
 		for dx in [-0.4, 0.4]:
 			Props.box(b, Vector3(0.08, 0.45, 0.08), Vector3(dx, 0.22, dz), WOOD.darkened(0.2))
-	Props.box(b, Vector3(0.84, 0.1, 1.5), Vector3(0, 0.54, 0.2), blanket)
+	Props.tbox(b, Vector3(0.84, 0.1, 1.5), Vector3(0, 0.54, 0.2), blanket, "cloth", Vector3.ZERO, false, true)
 	Props.box(b, Vector3(0.6, 0.12, 0.35), Vector3(0, 0.55, -0.75), Color(0.82, 0.8, 0.74))
 	_solid(Vector3(0.95, 0.7, 2.05), at + Vector3(0, 0.35, 0))
 	return b

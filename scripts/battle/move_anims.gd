@@ -717,32 +717,53 @@ const DATA := {
 		# Wyr (Thiago, 29 Nov): reworked for the new elbows, knees and waist.
 		# Slash is one of three cuts, taking turns; Double Slash pairs them.
 		"Slash": {"variants": [KN_CUT_RL, KN_CUT_LR, KN_CUT_OVER]},
-		"Thrust": {"len": 0.45, "impact": 0.17, "trail": true, "keys": [
-			# a straight stab: the sword drawn back to the hip, then driven
-			# straight ahead at chest height, the wrist turning it level
-			[0.1, {"ArmR": Vector3(40, 0, 8), "WeapR": Vector3(0, 0, 0), "lean": Vector3(-4, 8, 0), "step": Vector3(0, 0, 0.08)}],
-			[0.17, {"ArmR": Vector3(-80, 0, -4), "WeapR": Vector3(115, 0, 0), "lean": Vector3(12, -4, 0), "step": Vector3(0, -0.04, -0.25), "LegL": Vector3(-25, 0, 0), "LegR": Vector3(15, 0, 0)}],
-			[0.28, {"ArmR": Vector3(-80, 0, -4), "WeapR": Vector3(115, 0, 0), "lean": Vector3(12, -4, 0), "step": Vector3(0, -0.04, -0.25), "LegL": Vector3(-25, 0, 0), "LegR": Vector3(15, 0, 0)}],
+		"Thrust": {"len": 0.48, "impact": 0.18, "trail": true, "keys": [
+			# fencer's coil-and-impale: elbow chambered low behind the hip, shield tucked in,
+			# then driven straight through on the front knee with dead-level blade alignment
+			[0.10, {"ArmR": Vector3(40, 0, 10), "ForearmR": Vector3(-62, 0, 0), "WeapR": Vector3(0, 0, 0),
+					"ArmL": Vector3(-56, -20, 18), "ForearmL": Vector3(-46, 0, 0),
+					"Chest": Vector3(2, -10, 0), "lean": Vector3(-4, -8, 0), "Head": Vector3(0, 8, 0),
+					"LegL": Vector3(-14, 0, -4), "ShinL": Vector3(18, 0, 0), "LegR": Vector3(16, 0, 4), "ShinR": Vector3(20, 0, 0), "step": Vector3(0, -0.04, 0.09)}],
+			[0.18, {"ArmR": Vector3(-82, 0, -4), "ForearmR": Vector3(-2, 0, 0), "WeapR": Vector3(116, 0, 0),
+					"ArmL": Vector3(-24, -8, 22), "ForearmL": Vector3(-36, 0, 0),
+					"Chest": Vector3(5, 8, 0), "lean": Vector3(12, 4, 0), "Head": Vector3(-2, -4, 0),
+					"LegL": Vector3(-32, 0, -4), "ShinL": Vector3(34, 0, 0), "LegR": Vector3(24, 0, 4), "ShinR": Vector3(16, 0, 0), "step": Vector3(0, -0.06, -0.26)}],
+			[0.31, {"ArmR": Vector3(-84, 0, -6), "ForearmR": Vector3(-5, 0, 0), "WeapR": Vector3(118, 0, 0),
+					"ArmL": Vector3(-20, -6, 24), "ForearmL": Vector3(-38, 0, 0),
+					"Chest": Vector3(6, 10, 0), "lean": Vector3(13, 6, 0), "Head": Vector3(-2, -6, 0),
+					"LegL": Vector3(-35, 0, -4), "ShinL": Vector3(38, 0, 0), "LegR": Vector3(26, 0, 4), "ShinR": Vector3(18, 0, 0), "step": Vector3(0, -0.08, -0.29)}],
 		]},
-		"Guard Strike": {"len": 0.45, "impact": 0.18, "keys": [
-			# the shield pulled in tight, the body turned away; then punched
-			# straight out with a short step, the sword held back
-			[0.1, {"ArmL": Vector3(-50, -20, 10), "ForearmL": Vector3(-85, 0, 0), "ArmR": Vector3(-20, 0, 15), "ForearmR": Vector3(-40, 0, 0),
-					"Chest": Vector3(0, 12, 0), "lean": Vector3(0, 10, 0), "step": Vector3(0, -0.04, 0.05), "LegR": Vector3(10, 0, 0), "ShinR": Vector3(12, 0, 0)}],
-			[0.18, {"ArmL": Vector3(-88, -20, 15), "ForearmL": Vector3(-8, 0, 0), "ArmR": Vector3(-15, 0, 18), "ForearmR": Vector3(-45, 0, 0),
-					"Chest": Vector3(0, -14, 0), "lean": Vector3(4, -12, 0), "step": Vector3(0, -0.04, -0.22), "dash": 0.2}],
-			[0.3, {"ArmL": Vector3(-86, -20, 15), "ForearmL": Vector3(-10, 0, 0), "ArmR": Vector3(-15, 0, 18), "ForearmR": Vector3(-45, 0, 0),
-					"Chest": Vector3(0, -12, 0), "lean": Vector3(4, -10, 0), "step": Vector3(0, -0.04, -0.22), "dash": 0.2}],
+		"Guard Strike": {"len": 0.48, "impact": 0.18, "keys": [
+			# shield loaded tight against the ribs with knees coiled, then punched out
+			# with full shoulder torque and a solid front-foot plant
+			[0.10, {"ArmL": Vector3(-50, -20, 12), "ForearmL": Vector3(-88, 0, 0), "ArmR": Vector3(14, 0, 22), "ForearmR": Vector3(-42, 0, 0), "WeapR": Vector3(32, 0, -24),
+					"Chest": Vector3(2, 12, 0), "lean": Vector3(-2, 10, 0), "Head": Vector3(0, -8, 0),
+					"LegL": Vector3(-10, 0, -4), "ShinL": Vector3(16, 0, 0), "LegR": Vector3(16, 0, 4), "ShinR": Vector3(20, 0, 0), "step": Vector3(0, -0.05, 0.06)}],
+			[0.18, {"ArmL": Vector3(-90, -22, 16), "ForearmL": Vector3(-6, 0, 0), "ArmR": Vector3(22, 0, 24), "ForearmR": Vector3(-48, 0, 0), "WeapR": Vector3(26, 0, -26),
+					"Chest": Vector3(6, -14, 0), "lean": Vector3(6, -12, 0), "Head": Vector3(-2, 8, 0),
+					"LegL": Vector3(-30, 0, -4), "ShinL": Vector3(32, 0, 0), "LegR": Vector3(22, 0, 4), "ShinR": Vector3(14, 0, 0), "step": Vector3(0, -0.07, -0.24), "dash": 0.22}],
+			[0.32, {"ArmL": Vector3(-88, -22, 18), "ForearmL": Vector3(-12, 0, 0), "ArmR": Vector3(20, 0, 22), "ForearmR": Vector3(-46, 0, 0), "WeapR": Vector3(28, 0, -26),
+					"Chest": Vector3(8, -13, 0), "lean": Vector3(5, -10, 0), "Head": Vector3(-2, 8, 0),
+					"LegL": Vector3(-32, 0, -4), "ShinL": Vector3(36, 0, 0), "LegR": Vector3(24, 0, 4), "ShinR": Vector3(16, 0, 0), "step": Vector3(0, -0.09, -0.26), "dash": 0.22}],
 		]},
 		"Double Slash": {"combos": [
 			[KN_CUT_RL_FAST, KN_CUT_LR_FAST], [KN_CUT_LR_FAST, KN_CUT_RL_FAST],
 			[KN_CUT_RL_FAST, KN_CUT_OVER_FAST], [KN_CUT_OVER_FAST, KN_CUT_RL_FAST],
 			[KN_CUT_LR_FAST, KN_CUT_OVER_FAST], [KN_CUT_RL_FAST, KN_CUT_RISE],
 		]},
-		"Lunge": {"len": 0.8, "impact": 0.32, "trail": true, "keys": [
-			[0.18, {"ArmR": Vector3(20, 0, 10), "lean": Vector3(18, 0, 0), "step": Vector3(0, -0.12, 0.1), "LegL": Vector3(-30, 0, 0), "LegR": Vector3(30, 0, 0)}],
-			[0.32, {"ArmR": Vector3(-95, 0, 0), "lean": Vector3(25, 0, 0), "dash": 1.0, "LegL": Vector3(-50, 0, 0), "LegR": Vector3(40, 0, 0)}],
-			[0.5, {"ArmR": Vector3(-95, 0, 0), "lean": Vector3(22, 0, 0), "dash": 1.0, "LegL": Vector3(-50, 0, 0), "LegR": Vector3(40, 0, 0)}],
+		"Lunge": {"len": 0.82, "impact": 0.32, "trail": true, "keys": [
+			[0.18, {"ArmR": Vector3(28, 0, 12), "ForearmR": Vector3(-58, 0, 0), "WeapR": Vector3(-8, 0, 0),
+					"ArmL": Vector3(-64, -24, 20), "ForearmL": Vector3(-52, 0, 0),
+					"Chest": Vector3(6, -10, 0), "lean": Vector3(16, -6, 0), "Head": Vector3(-6, 6, 0),
+					"step": Vector3(0, -0.12, 0.10), "LegL": Vector3(-32, 0, -4), "ShinL": Vector3(40, 0, 0), "LegR": Vector3(28, 0, 4), "ShinR": Vector3(36, 0, 0)}],
+			[0.32, {"ArmR": Vector3(-90, 0, -4), "ForearmR": Vector3(-2, 0, 0), "WeapR": Vector3(112, 0, 0),
+					"ArmL": Vector3(-20, -6, 24), "ForearmL": Vector3(-38, 0, 0),
+					"Chest": Vector3(8, 10, 0), "lean": Vector3(24, 6, 0), "Head": Vector3(-10, -6, 0),
+					"dash": 1.0, "step": Vector3(0, -0.10, 0.0), "LegL": Vector3(-50, 0, -4), "ShinL": Vector3(46, 0, 0), "LegR": Vector3(38, 0, 4), "ShinR": Vector3(22, 0, 0)}],
+			[0.52, {"ArmR": Vector3(-92, 0, -6), "ForearmR": Vector3(-5, 0, 0), "WeapR": Vector3(114, 0, 0),
+					"ArmL": Vector3(-16, -4, 26), "ForearmL": Vector3(-40, 0, 0),
+					"Chest": Vector3(10, 12, 0), "lean": Vector3(22, 8, 0), "Head": Vector3(-8, -8, 0),
+					"dash": 1.0, "step": Vector3(0, -0.12, 0.0), "LegL": Vector3(-52, 0, -4), "ShinL": Vector3(50, 0, 0), "LegR": Vector3(40, 0, 4), "ShinR": Vector3(24, 0, 0)}],
 		]},
 		"Shield Rush": {"hits": [
 			# hunkered behind the shield, a charge, the shield slammed in...
@@ -789,8 +810,8 @@ const DATA := {
 					"lean": Vector3(-7, 0, 0), "Chest": Vector3(-14, 0, 0), "Head": Vector3(-8, 0, 0), "step": Vector3(0, -0.04, 0.12), "LegL": Vector3(-20, 0, 0), "ShinL": Vector3(15, 0, 0), "LegR": Vector3(14, 0, 0)}],
 			[0.3, {"ArmR": Vector3(-62, 0, -10), "ForearmR": Vector3(-5, 0, 0), "WeapR": Vector3(110, 0, 0), "ArmL": Vector3(-55, 0, 32), "ForearmL": Vector3(-15, 0, 0),
 					"lean": Vector3(22, 0, 0), "Head": Vector3(10, 0, 0), "step": Vector3(0, -0.1, -0.25), "dash": 0.6, "LegL": Vector3(-45, 0, 0), "ShinL": Vector3(50, 0, 0), "LegR": Vector3(25, 0, 0), "ShinR": Vector3(30, 0, 0)}],
-			[0.58, {"ArmR": Vector3(-60, 0, -10), "ForearmR": Vector3(-5, 0, 0), "WeapR": Vector3(112, 0, 0), "ArmL": Vector3(-55, 0, 32), "ForearmL": Vector3(-15, 0, 0),
-					"lean": Vector3(22, 0, 0), "Head": Vector3(10, 0, 0), "step": Vector3(0, -0.1, -0.25), "dash": 0.6, "LegL": Vector3(-45, 0, 0), "ShinL": Vector3(50, 0, 0), "LegR": Vector3(25, 0, 0), "ShinR": Vector3(30, 0, 0)}],
+			[0.58, {"ArmR": Vector3(-56, 0, -12), "ForearmR": Vector3(-8, 0, 0), "WeapR": Vector3(116, 0, 0), "ArmL": Vector3(-52, 0, 34), "ForearmL": Vector3(-18, 0, 0),
+					"lean": Vector3(24, 0, 0), "Head": Vector3(12, 0, 0), "step": Vector3(0, -0.125, -0.27), "dash": 0.6, "LegL": Vector3(-48, 0, 0), "ShinL": Vector3(56, 0, 0), "LegR": Vector3(27, 0, 0), "ShinR": Vector3(34, 0, 0)}],
 			[0.9, {"ArmR": Vector3(-35, 0, 10), "ForearmR": Vector3(-30, 0, 0), "WeapR": Vector3(20, 0, 0), "ArmL": Vector3(-40, 0, 10), "ForearmL": Vector3(-30, 0, 0),
 					"lean": Vector3(6, 0, 0), "step": Vector3(0, -0.04, -0.1), "dash": 0.3}],
 			[1.15, {"ArmR": Vector3(-20, 0, 8), "ForearmR": Vector3(-20, 0, 0), "ArmL": Vector3(-25, 0, 5), "ForearmL": Vector3(-20, 0, 0), "lean": Vector3(2, 0, 0), "dash": 0.1}],
@@ -809,8 +830,8 @@ const DATA := {
 						"ArmR": Vector3(-178, 0, 0), "ForearmR": Vector3(-80, 0, 0), "WeapR": Vector3(90, 0, 0), "ArmL": Vector3(-150, 0, 25), "ForearmL": Vector3(-70, 0, 0), "Head": Vector3(-6, 0, 0)}],
 				[0.5, {"lean": Vector3(14, 0, 0), "step": Vector3(0, -0.25, 0), "dash": 0.9, "LegL": Vector3(-82, 0, -4), "ShinL": Vector3(82, 0, 0), "LegR": Vector3(6, 0, 4), "ShinR": Vector3(92, 0, 0),
 						"ArmR": Vector3(-55, 0, -5), "ForearmR": Vector3(-5, 0, 0), "WeapR": Vector3(110, 0, 0), "ArmL": Vector3(-40, 0, 20), "ForearmL": Vector3(-30, 0, 0), "Head": Vector3(8, 0, 0)}],
-				[0.72, {"lean": Vector3(14, 0, 0), "step": Vector3(0, -0.25, 0), "dash": 0.9, "LegL": Vector3(-82, 0, -4), "ShinL": Vector3(82, 0, 0), "LegR": Vector3(6, 0, 4), "ShinR": Vector3(92, 0, 0),
-						"ArmR": Vector3(-55, 0, -5), "ForearmR": Vector3(-5, 0, 0), "WeapR": Vector3(110, 0, 0), "ArmL": Vector3(-40, 0, 20), "ForearmL": Vector3(-30, 0, 0), "Head": Vector3(8, 0, 0)}],
+				[0.72, {"lean": Vector3(16, 0, 0), "step": Vector3(0, -0.27, -0.03), "dash": 0.9, "LegL": Vector3(-84, 0, -4), "ShinL": Vector3(86, 0, 0), "LegR": Vector3(8, 0, 4), "ShinR": Vector3(95, 0, 0),
+						"ArmR": Vector3(-52, 0, -7), "ForearmR": Vector3(-8, 0, 0), "WeapR": Vector3(114, 0, 0), "ArmL": Vector3(-38, 0, 22), "ForearmL": Vector3(-34, 0, 0), "Head": Vector3(10, 0, 0)}],
 				[0.88, {"lean": Vector3(4, 0, 0), "step": Vector3(0, -0.08, 0), "dash": 0.9, "LegL": Vector3(-30, 0, 0), "ShinL": Vector3(30, 0, 0), "LegR": Vector3(8, 0, 0), "ShinR": Vector3(25, 0, 0),
 						"ArmR": Vector3(-30, 0, 10), "ForearmR": Vector3(-25, 0, 0), "WeapR": Vector3(20, 0, 0)}],
 			]},
@@ -824,37 +845,49 @@ const DATA := {
 ## the left shoulder down and out to the right), overhead (straight down);
 ## and a rising backhand for Double Slash. Each with a quicker version for
 ## the double moves.
-const KN_CUT_RL := {"len": 0.5, "impact": 0.22, "trail": true, "keys": [
-	[0.12, {"ArmR": Vector3(-150, 0, 40), "ForearmR": Vector3(-50, 0, 0), "WeapR": Vector3(55, 0, 0), "ArmL": Vector3(-40, 0, 10), "ForearmL": Vector3(-30, 0, 0),
-			"Chest": Vector3(0, -14, 0), "lean": Vector3(-2, -10, 0), "LegR": Vector3(8, 0, 0)}],
-	[0.22, {"ArmR": Vector3(-85, 0, -15), "ForearmR": Vector3(-5, 0, 0), "WeapR": Vector3(100, 0, -15), "ArmL": Vector3(-35, 0, 15), "ForearmL": Vector3(-30, 0, 0),
-			"Chest": Vector3(0, 8, 0), "lean": Vector3(4, 6, 0), "Head": Vector3(5, 0, 0), "step": Vector3(0, -0.04, -0.18)}],
-	[0.34, {"ArmR": Vector3(-45, 0, -50), "ForearmR": Vector3(-15, 0, 0), "WeapR": Vector3(105, 0, -25), "ArmL": Vector3(-35, 0, 15), "ForearmL": Vector3(-30, 0, 0),
-			"Chest": Vector3(0, 14, 0), "lean": Vector3(6, 10, 0), "step": Vector3(0, -0.04, -0.18)}],
+const KN_CUT_RL := {"len": 0.52, "impact": 0.22, "trail": true, "keys": [
+	[0.12, {"ArmR": Vector3(-155, 0, 44), "ForearmR": Vector3(-56, 0, 0), "WeapR": Vector3(50, 0, 0), "ArmL": Vector3(-48, -14, 14), "ForearmL": Vector3(-42, 0, 0),
+			"Chest": Vector3(-4, -14, 0), "lean": Vector3(-3, -12, 0), "Head": Vector3(2, 10, 0),
+			"LegL": Vector3(-10, 0, -4), "ShinL": Vector3(14, 0, 0), "LegR": Vector3(16, 0, 4), "ShinR": Vector3(18, 0, 0), "step": Vector3(0, -0.04, 0.06)}],
+	[0.22, {"ArmR": Vector3(-85, 0, -18), "ForearmR": Vector3(-4, 0, 0), "WeapR": Vector3(102, 0, -16), "ArmL": Vector3(-28, -8, 20), "ForearmL": Vector3(-36, 0, 0),
+			"Chest": Vector3(4, 8, 0), "lean": Vector3(5, 8, 0), "Head": Vector3(4, -4, 0),
+			"LegL": Vector3(-30, 0, -4), "ShinL": Vector3(30, 0, 0), "LegR": Vector3(24, 0, 4), "ShinR": Vector3(14, 0, 0), "step": Vector3(0, -0.07, -0.22)}],
+	[0.35, {"ArmR": Vector3(-42, 0, -54), "ForearmR": Vector3(-16, 0, 0), "WeapR": Vector3(108, 0, -28), "ArmL": Vector3(-22, -6, 22), "ForearmL": Vector3(-38, 0, 0),
+			"Chest": Vector3(6, 14, 0), "lean": Vector3(7, 12, 0), "Head": Vector3(4, -8, 0),
+			"LegL": Vector3(-34, 0, -4), "ShinL": Vector3(36, 0, 0), "LegR": Vector3(26, 0, 4), "ShinR": Vector3(16, 0, 0), "step": Vector3(0, -0.09, -0.24)}],
 ]}
-const KN_CUT_LR := {"len": 0.5, "impact": 0.22, "trail": true, "keys": [
-	[0.12, {"ArmR": Vector3(-90, 70, 0), "ForearmR": Vector3(-100, 0, 0), "WeapR": Vector3(20, 0, 40), "ArmL": Vector3(-30, 0, 5), "ForearmL": Vector3(-35, 0, 0),
-			"Chest": Vector3(0, 14, 0), "lean": Vector3(-2, 10, 0), "LegL": Vector3(8, 0, 0)}],
-	[0.22, {"ArmR": Vector3(-85, 0, 15), "ForearmR": Vector3(-5, 0, 0), "WeapR": Vector3(100, 0, 15), "ArmL": Vector3(-40, 0, 15), "ForearmL": Vector3(-30, 0, 0),
-			"Chest": Vector3(0, -8, 0), "lean": Vector3(4, -6, 0), "Head": Vector3(5, 0, 0), "step": Vector3(0, -0.04, -0.18)}],
-	[0.34, {"ArmR": Vector3(-50, 0, 55), "ForearmR": Vector3(-15, 0, 0), "WeapR": Vector3(105, 0, 25), "ArmL": Vector3(-40, 0, 15), "ForearmL": Vector3(-30, 0, 0),
-			"Chest": Vector3(0, -14, 0), "lean": Vector3(6, -10, 0), "step": Vector3(0, -0.04, -0.18)}],
+const KN_CUT_LR := {"len": 0.52, "impact": 0.22, "trail": true, "keys": [
+	[0.12, {"ArmR": Vector3(-92, 72, 0), "ForearmR": Vector3(-104, 0, 0), "WeapR": Vector3(18, 0, 42), "ArmL": Vector3(-26, -6, 6), "ForearmL": Vector3(-40, 0, 0),
+			"Chest": Vector3(-2, 14, 0), "lean": Vector3(-3, 12, 0), "Head": Vector3(2, -10, 0),
+			"LegL": Vector3(14, 0, -4), "ShinL": Vector3(16, 0, 0), "LegR": Vector3(-10, 0, 4), "ShinR": Vector3(14, 0, 0), "step": Vector3(0, -0.04, 0.06)}],
+	[0.22, {"ArmR": Vector3(-84, 0, 18), "ForearmR": Vector3(-4, 0, 0), "WeapR": Vector3(100, 0, 16), "ArmL": Vector3(-48, -16, 18), "ForearmL": Vector3(-38, 0, 0),
+			"Chest": Vector3(4, -8, 0), "lean": Vector3(5, -8, 0), "Head": Vector3(4, 4, 0),
+			"LegL": Vector3(-28, 0, -4), "ShinL": Vector3(28, 0, 0), "LegR": Vector3(22, 0, 4), "ShinR": Vector3(14, 0, 0), "step": Vector3(0, -0.07, -0.22)}],
+	[0.35, {"ArmR": Vector3(-48, 0, 58), "ForearmR": Vector3(-16, 0, 0), "WeapR": Vector3(106, 0, 28), "ArmL": Vector3(-52, -18, 20), "ForearmL": Vector3(-40, 0, 0),
+			"Chest": Vector3(6, -14, 0), "lean": Vector3(7, -12, 0), "Head": Vector3(4, 8, 0),
+			"LegL": Vector3(-32, 0, -4), "ShinL": Vector3(34, 0, 0), "LegR": Vector3(24, 0, 4), "ShinR": Vector3(16, 0, 0), "step": Vector3(0, -0.09, -0.24)}],
 ]}
-const KN_CUT_OVER := {"len": 0.52, "impact": 0.24, "trail": true, "keys": [
-	[0.14, {"ArmR": Vector3(-165, 0, 5), "ForearmR": Vector3(-40, 0, 0), "WeapR": Vector3(80, 0, 0), "ArmL": Vector3(-60, 0, 15), "ForearmL": Vector3(-35, 0, 0),
-			"lean": Vector3(-5, 0, 0), "Chest": Vector3(-6, 0, 0), "Head": Vector3(-6, 0, 0), "step": Vector3(0, 0, 0.05)}],
-	[0.24, {"ArmR": Vector3(-80, 0, -5), "ForearmR": Vector3(-5, 0, 0), "WeapR": Vector3(90, 0, 0), "ArmL": Vector3(-40, 0, 15), "ForearmL": Vector3(-30, 0, 0),
-			"lean": Vector3(14, 0, 0), "Head": Vector3(6, 0, 0), "step": Vector3(0, -0.06, -0.2)}],
-	[0.36, {"ArmR": Vector3(-55, 0, -5), "ForearmR": Vector3(-8, 0, 0), "WeapR": Vector3(100, 0, 0), "ArmL": Vector3(-40, 0, 15), "ForearmL": Vector3(-30, 0, 0),
-			"lean": Vector3(14, 0, 0), "Head": Vector3(6, 0, 0), "step": Vector3(0, -0.06, -0.2)}],
+const KN_CUT_OVER := {"len": 0.54, "impact": 0.24, "trail": true, "keys": [
+	[0.14, {"ArmR": Vector3(-168, 0, 6), "ForearmR": Vector3(-44, 0, 0), "WeapR": Vector3(78, 0, 0), "ArmL": Vector3(-68, -18, 18), "ForearmL": Vector3(-44, 0, 0),
+			"lean": Vector3(-6, -4, 0), "Chest": Vector3(-8, -4, 0), "Head": Vector3(-8, 0, 0),
+			"LegL": Vector3(-14, 0, -4), "ShinL": Vector3(16, 0, 0), "LegR": Vector3(14, 0, 4), "ShinR": Vector3(18, 0, 0), "step": Vector3(0, -0.02, 0.08)}],
+	[0.24, {"ArmR": Vector3(-78, 0, -6), "ForearmR": Vector3(-4, 0, 0), "WeapR": Vector3(94, 0, 0), "ArmL": Vector3(-34, -10, 18), "ForearmL": Vector3(-34, 0, 0),
+			"lean": Vector3(15, 4, 0), "Head": Vector3(6, 0, 0),
+			"LegL": Vector3(-34, 0, -4), "ShinL": Vector3(36, 0, 0), "LegR": Vector3(24, 0, 4), "ShinR": Vector3(18, 0, 0), "step": Vector3(0, -0.08, -0.22)}],
+	[0.38, {"ArmR": Vector3(-52, 0, -6), "ForearmR": Vector3(-10, 0, 0), "WeapR": Vector3(102, 0, 0), "ArmL": Vector3(-30, -8, 20), "ForearmL": Vector3(-36, 0, 0),
+			"lean": Vector3(16, 6, 0), "Head": Vector3(7, 0, 0),
+			"LegL": Vector3(-38, 0, -4), "ShinL": Vector3(42, 0, 0), "LegR": Vector3(26, 0, 4), "ShinR": Vector3(20, 0, 0), "step": Vector3(0, -0.10, -0.25)}],
 ]}
-const KN_CUT_RISE := {"len": 0.45, "impact": 0.18, "trail": true, "keys": [
-	[0.08, {"ArmR": Vector3(-25, 0, -50), "ForearmR": Vector3(-30, 0, 0), "WeapR": Vector3(110, 0, 0), "ArmL": Vector3(-35, 0, 15), "ForearmL": Vector3(-30, 0, 0),
-			"Chest": Vector3(0, 14, 0), "lean": Vector3(8, 10, 0), "step": Vector3(0, -0.06, -0.15)}],
-	[0.18, {"ArmR": Vector3(-110, 0, 15), "ForearmR": Vector3(-10, 0, 0), "WeapR": Vector3(80, 0, 10), "ArmL": Vector3(-35, 0, 10), "ForearmL": Vector3(-30, 0, 0),
-			"Chest": Vector3(0, -6, 0), "lean": Vector3(2, -4, 0), "step": Vector3(0, -0.03, -0.22)}],
-	[0.3, {"ArmR": Vector3(-150, 0, 40), "ForearmR": Vector3(-20, 0, 0), "WeapR": Vector3(50, 0, 0), "ArmL": Vector3(-35, 0, 10), "ForearmL": Vector3(-30, 0, 0),
-			"Chest": Vector3(0, -14, 0), "lean": Vector3(-4, -10, 0), "Head": Vector3(-4, 0, 0), "step": Vector3(0, -0.02, -0.25)}],
+const KN_CUT_RISE := {"len": 0.48, "impact": 0.18, "trail": true, "keys": [
+	[0.08, {"ArmR": Vector3(-24, 0, -52), "ForearmR": Vector3(-34, 0, 0), "WeapR": Vector3(102, 0, -10), "ArmL": Vector3(-38, -10, 16), "ForearmL": Vector3(-34, 0, 0),
+			"Chest": Vector3(6, 14, 0), "lean": Vector3(8, 10, 0),
+			"LegL": Vector3(-28, 0, -4), "ShinL": Vector3(34, 0, 0), "LegR": Vector3(20, 0, 4), "ShinR": Vector3(20, 0, 0), "step": Vector3(0, -0.09, -0.15)}],
+	[0.18, {"ArmR": Vector3(-114, 0, 16), "ForearmR": Vector3(-8, 0, 0), "WeapR": Vector3(78, 0, 10), "ArmL": Vector3(-32, -8, 12), "ForearmL": Vector3(-30, 0, 0),
+			"Chest": Vector3(0, -6, 0), "lean": Vector3(2, -4, 0),
+			"LegL": Vector3(-22, 0, -4), "ShinL": Vector3(20, 0, 0), "LegR": Vector3(16, 0, 4), "ShinR": Vector3(12, 0, 0), "step": Vector3(0, -0.03, -0.22)}],
+	[0.32, {"ArmR": Vector3(-154, 0, 42), "ForearmR": Vector3(-22, 0, 0), "WeapR": Vector3(48, 0, 0), "ArmL": Vector3(-30, -6, 10), "ForearmL": Vector3(-28, 0, 0),
+			"Chest": Vector3(-6, -14, 0), "lean": Vector3(-5, -10, 0), "Head": Vector3(-5, 0, 0),
+			"LegL": Vector3(-16, 0, -4), "ShinL": Vector3(12, 0, 0), "LegR": Vector3(12, 0, 4), "ShinR": Vector3(10, 0, 0), "step": Vector3(0, -0.01, -0.25)}],
 ]}
 const KN_CUT_RL_FAST := {"len": 0.4, "impact": 0.18, "trail": true, "keys": [
 	[0.1, KN_CUT_RL["keys"][0][1]], [0.18, KN_CUT_RL["keys"][1][1]], [0.27, KN_CUT_RL["keys"][2][1]]]}

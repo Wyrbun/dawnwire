@@ -17,7 +17,7 @@ extends RefCounted
 
 const BASE := {
 	"knight": {"hp": 140, "str": 11, "mag": 4, "def": 14, "res": 6, "spd": 10.0, "luck": 5, "ap": 30.0},
-	"mage": {"hp": 70, "str": 5, "mag": 12, "def": 5, "res": 12, "spd": 8.0, "luck": 6, "ap": 25.0},
+	"mage": {"hp": 70, "str": 5, "mag": 12, "def": 5, "res": 12, "spd": 8.0, "luck": 6, "ap": 50.0},
 	"cleric": {"hp": 90, "str": 8, "mag": 10, "def": 8, "res": 10, "spd": 9.0, "luck": 8, "ap": 30.0},
 }
 ## Each level past the first adds this share of the Lv 1 value.

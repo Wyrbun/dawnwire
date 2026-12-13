@@ -78,7 +78,7 @@ signal chosen(index: int)
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_mode = Node.PROCESS_MODE_PAUSABLE
 	_player = AudioStreamPlayer.new()
 	add_child(_player)
 
@@ -354,10 +354,12 @@ func _balloon_fits() -> bool:
 		return false
 	if small:
 		return true  # (small talk is a balloon or nothing)
-	# Well out of frame as the line opens: the bottom bar, the whole line.
+	# Prefer speech balloons for any speaker in front of the camera (even near
+	# the frame edges); only behind-camera speakers or unanchored voices (Aurora)
+	# fall back to the bottom letterbox bar.
 	var tip := camera.unproject_position(head)
 	var view := camera.get_viewport().get_visible_rect()
-	return view.grow(view.size.x * 0.1).has_point(tip)
+	return view.grow(view.size.x * 0.35).has_point(tip)
 
 
 func _balloon(font: Font) -> bool:

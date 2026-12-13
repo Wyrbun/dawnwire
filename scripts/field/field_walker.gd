@@ -99,6 +99,10 @@ func _ready() -> void:
 
 ## Puts it somewhere at once (a room's entry), facing a direction.
 func place(at: Vector3, face: float) -> void:
+	ScenePaths.stop(self)
+	_scripted_to = Vector3.INF
+	_scripted_via.clear()
+	_tween_pace = 0.0
 	global_position = at
 	_last_pos = at  # (a teleport, not a walk)
 	velocity = Vector3.ZERO
@@ -252,7 +256,8 @@ func _physics_process(delta: float) -> void:
 		velocity.x = flat.x
 		velocity.z = flat.z
 	if flat.length() > 0.3:
-		facing = rotate_toward(facing, atan2(-flat.x, -flat.z), deg_to_rad(turn_speed) * delta)
+		var want_yaw := atan2(-flat.x, -flat.z)
+		facing = lerp_angle(facing, want_yaw, 1.0 - exp(-15.0 * delta))
 	figure.rotation.y = facing
 	if is_leader:
 		_record_trail()

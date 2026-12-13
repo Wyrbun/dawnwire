@@ -114,8 +114,8 @@ func run() -> void:
 func _shot1() -> void:
 	shot = 1
 	show_set(IntroSets.city_lights())
-	set_light(Color(0.02, 0.025, 0.04), Color(0.2, 0.22, 0.3), 0.3, Color(0.4, 0.45, 0.6), 0.2, Vector3(-60, 20, 0), Color(0.03, 0.04, 0.07), 0.004)
-	move_camera(Vector3(0, 170, 230), Vector3(0, 0, -40), Vector3(-30, 120, 120), Vector3(-10, 0, -90), 22.0)
+	set_light(Color(0.048, 0.068, 0.122), Color(0.56, 0.64, 0.85), 1.05, Color(0.84, 0.90, 1.0), 0.95, Vector3(-55, 25, 0), Color(0.048, 0.068, 0.122), 0.0024)
+	move_camera(Vector3(48, 92, 145), Vector3(-8, 8, -55), Vector3(-34, 66, 72), Vector3(-6, 6, -90), 22.0)
 	await wait(0.6)
 	await fade_in(2.0)
 	await narrate(LINES[0])

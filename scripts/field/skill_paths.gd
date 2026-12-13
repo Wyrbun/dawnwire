@@ -23,7 +23,16 @@ extends RefCounted
 ## The taken list holds node ids, and for a fork the side's id.
 
 const PATHS := ["damage", "defense", "support"]
-const PATH_NAMES := {"damage": "Edge", "defense": "Bulwark", "support": "Oath"}
+const PATH_NAMES := {
+	"damage": "Edge", "defense": "Bulwark", "support": "Oath",
+	"mage_damage": "Pyre & Flux", "mage_defense": "Aegis Ward", "mage_support": "Pensé Link",
+}
+
+
+static func path_name(class_id: String, path: String) -> String:
+	if class_id == "mage":
+		return String(PATH_NAMES.get("mage_" + path, PATH_NAMES.get(path, path)))
+	return String(PATH_NAMES.get(path, path))
 const PATH_KINDS := {"damage": "Damage", "defense": "Defense", "support": "Support"}
 
 ## Levels that give a Skill Point: every level to 10, every 2 to 30, every
@@ -40,7 +49,7 @@ static func level_point_levels() -> Array:
 	return out
 
 ## Bosses that give a point when beaten (their "won_" flag).
-const BOSS_FLAGS := ["won_haywire"]
+const BOSS_FLAGS := ["won_haywire", "won_bandit_camp_boss"]
 
 const NODES := {
 	"knight": [
@@ -146,6 +155,124 @@ const NODES := {
 		{"id": "steady_soul_2", "path": "support", "name": "Steady Soul II", "cost": 1, "desc": "Resistance +3, Magic +3.", "stats": {"res": 3, "mag": 3}},
 		{"id": "sworn_shield", "path": "support", "name": "Sworn Shield", "cost": 3,
 			"desc": "Capstone. Allies within 3 m of Wyr always take 15% less damage."},
+	],
+	"mage": [
+		# --- Damage: "Pyre & Flux" (Estar's role: starting point is here) ---
+		{"id": "sparking_conduit", "path": "damage", "name": "Sparking Conduit", "cost": 1, "start": true,
+			"desc": "Magic +2. Starts every fight with 1 Focus charge (Bar 60).", "stats": {"mag": 2}},
+		{"id": "flux_flow", "path": "damage", "name": "Flux Flow", "cost": 1, "desc": "AP per turn +5.", "ap": 5},
+		{"id": "elemental_catalyst", "path": "damage", "name": "Elemental Catalyst", "cost": 1,
+			"desc": "Spells deal 15% more damage to enemies already Burning, Chilled, Frozen, or Staggered."},
+		{"id": "mage_damage_fork_1", "path": "damage", "name": "Kindling or arc", "cost": 1, "options": [
+			{"id": "pyroclasm", "name": "Pyroclasm", "desc": "Fire's Burn ticks 30% harder, and Flare detonates Burns for 1.25x damage."},
+			{"id": "voltaic_surge", "name": "Voltaic Surge", "desc": "Lightning spells fill 25% more Stagger, and Chain Lightning jumps to 1 extra enemy."},
+		]},
+		{"id": "flux_flow_2", "path": "damage", "name": "Flux Flow II", "cost": 1, "desc": "AP per turn +5.", "ap": 5},
+		{"id": "kinetic_tap", "path": "damage", "name": "Kinetic Tap", "cost": 2,
+			"desc": "Energy Blast, Arcane Barrage, and Arcane Overload get +4 max taps, and each tap adds +2% more damage."},
+		{"id": "arcane_savant", "path": "damage", "name": "Arcane Savant", "cost": 1,
+			"desc": "Magic +3.", "stats": {"mag": 3}},
+		{"id": "mage_damage_fork_2", "path": "damage", "name": "Thermal or kinetic", "cost": 1, "options": [
+			{"id": "frost_conduit", "name": "Frost Conduit", "desc": "Ice discounts Fire by 30% per stack (carry +30%, cap 60%)."},
+			{"id": "shatterpoint", "name": "Shatterpoint", "desc": "Shatter hits 3.0x on Frozen and 2.0x on Chilled; her other spells deal +15% to Frozen enemies."},
+		]},
+		{"id": "quick_cast", "path": "damage", "name": "Quick Cast", "cost": 1,
+			"desc": "Speed +0.5. Landing a Perfect Spell Code on a 3+ element Art restores 10 AP (once per turn).", "stats": {"spd": 0.5}},
+		{"id": "mage_damage_slot", "path": "damage", "name": "Accessory Slot", "cost": 1, "accessory_slot": true,
+			"desc": "One more accessory slot. (Every path has one; two of them count at most.)"},
+		{"id": "flux_flow_3", "path": "damage", "name": "Flux Flow III", "cost": 1, "desc": "AP per turn +5.", "ap": 5},
+		{"id": "prism_channel", "path": "damage", "name": "Prism Channel", "cost": 2, "ability": "Prism Channel",
+			"desc": "New Ability (20 AP): your next Art can't be Countered, and every spell in your next combo deals +8% damage per Focus charge held (up to +40%)."},
+		{"id": "lingering_charge", "path": "damage", "name": "Lingering Charge", "cost": 1,
+			"desc": "Casting a combo keeps 1 Focus charge (or 2 if every hit was a Perfect Spell Code) instead of resetting to 0."},
+		{"id": "mage_damage_fork_3", "path": "damage", "name": "Focus or echo", "cost": 1, "options": [
+			{"id": "deep_focus", "name": "Deep Focus", "desc": "Focus builds every 1.4 s instead of 2.0 s, and max Focus rises from 5 to 6 (+60 bar)."},
+			{"id": "elemental_echo", "name": "Elemental Echo", "desc": "Multi-element Arts extend their ailments: Burn lasts +1 action; Ice Spear and Static Frost Freeze lasts +1 s."},
+		]},
+		{"id": "arc_mastery", "path": "damage", "name": "Arc Mastery", "cost": 1,
+			"desc": "Magic +3, Luck +1. Spell Code Perfects deal 10% more damage.", "stats": {"mag": 3, "luck": 1}},
+		{"id": "flux_flow_4", "path": "damage", "name": "Flux Flow IV", "cost": 1, "desc": "AP per turn +5.", "ap": 5},
+		{"id": "spellweave", "path": "damage", "name": "Spellweave", "cost": 2,
+			"desc": "Casting an Art with 2+ distinct elements refunds 10 AP (15 AP for 3+ distinct elements, once per turn)."},
+		{"id": "grand_convergence", "path": "damage", "name": "Grand Convergence", "cost": 3,
+			"desc": "Capstone. Each distinct element cast in a combo adds +12% damage to the rest of that combo (+36% max); an all-Perfect combo using 3+ elements pulls Estar's next turn 25% sooner (cap 40% with Haste)."},
+		# --- Defense: "Aegis Ward" ---
+		{"id": "ward_touch", "path": "defense", "name": "Ward Touch", "cost": 1,
+			"desc": "Resistance +2, max HP +5%.", "stats": {"res": 2}, "hp_pct": 0.05},
+		{"id": "ward_reserve", "path": "defense", "name": "Ward Reserve", "cost": 1, "desc": "AP per turn +5.", "ap": 5},
+		{"id": "runic_plating", "path": "defense", "name": "Runic Plating", "cost": 1,
+			"desc": "Defence +2, Resistance +2. When Arcane Barrier breaks, Estar gains a 10% max-HP shield.", "stats": {"def": 2, "res": 2}},
+		{"id": "mage_defense_fork_1", "path": "defense", "name": "Thick or swift barrier", "cost": 1, "options": [
+			{"id": "reinforced_barrier", "name": "Reinforced Barrier", "desc": "Arcane Barrier absorbs 2 hits before breaking instead of 1."},
+			{"id": "quick_barrier", "name": "Quick Barrier", "desc": "Arcane Barrier costs 15 AP instead of 30 and immediately grants +1 Focus charge."},
+		]},
+		{"id": "aegis_shell", "path": "defense", "name": "Aegis Shell", "cost": 2, "ability": "Aegis Shell",
+			"desc": "New Ability (35 AP): raise a ward dome giving Estar and allies within 5 m a 15% max-HP shield (2 turns)."},
+		{"id": "ward_reserve_2", "path": "defense", "name": "Ward Reserve II", "cost": 1, "desc": "AP per turn +5.", "ap": 5},
+		{"id": "hardened_shell", "path": "defense", "name": "Hardened Shell", "cost": 1, "desc": "Max HP +8%.", "hp_pct": 0.08},
+		{"id": "mage_defense_fork_2", "path": "defense", "name": "Blink or dome", "cost": 1, "options": [
+			{"id": "phase_step", "name": "Phase Step", "desc": "Teleport costs 15 AP instead of 30; blinking away from an enemy within 3 m grants Arcane Barrier."},
+			{"id": "aegis_shell_plus", "name": "Aegis Shell+", "desc": "Aegis Shell's barrier grows from 15% to 22% of max HP and stays until broken."},
+		]},
+		{"id": "static_ground", "path": "defense", "name": "Static Ground", "cost": 1,
+			"desc": "Defence +3. While Arcane Barrier or a shield is up, Estar can't be knocked back and builds Focus 25% faster.", "stats": {"def": 3}},
+		{"id": "mage_defense_slot", "path": "defense", "name": "Accessory Slot", "cost": 1, "accessory_slot": true,
+			"desc": "One more accessory slot. (Every path has one; two of them count at most.)"},
+		{"id": "ward_reserve_3", "path": "defense", "name": "Ward Reserve III", "cost": 1, "desc": "AP per turn +5.", "ap": 5},
+		{"id": "pense_grounding", "path": "defense", "name": "Pensé Grounding", "cost": 2,
+			"desc": "Each hit Arcane Barrier absorbs raises party max AP by +6 (at most +24 per fight) and refunds 10 AP."},
+		{"id": "ward_bastion_stat", "path": "defense", "name": "Ward Bastion", "cost": 1,
+			"desc": "Defence +3, Resistance +3.", "stats": {"def": 3, "res": 3}},
+		{"id": "mage_defense_fork_3", "path": "defense", "name": "Turret or frost", "cost": 1, "options": [
+			{"id": "rooted_focus", "name": "Rooted Focus", "desc": "Walking 3.5 m loses a Focus charge instead of 2.0 m, and Estar takes 15% less damage while holding 3+ Focus."},
+			{"id": "permafrost_chill", "name": "Permafrost Chill", "desc": "Chilled enemies walk at 30% speed instead of 50% and deal 15% less damage."},
+		]},
+		{"id": "counter_ward", "path": "defense", "name": "Counter-Ward", "cost": 1,
+			"desc": "Resistance +3, max HP +5%. A Parry grants Estar +1 Focus charge and a 10% max-HP shield (once per turn).", "stats": {"res": 3}, "hp_pct": 0.05},
+		{"id": "ward_reserve_4", "path": "defense", "name": "Ward Reserve IV", "cost": 1, "desc": "AP per turn +5.", "ap": 5},
+		{"id": "pense_failsafe", "path": "defense", "name": "Pensé Failsafe", "cost": 2,
+			"desc": "Once per fight, a hit that would knock Estar down from above 25% HP leaves her at 1 HP and raises Arcane Barrier."},
+		{"id": "archivist_bulwark", "path": "defense", "name": "Archivist Bulwark", "cost": 3,
+			"desc": "Capstone. Once per fight, when an ally would be knocked down, Estar projects a remote ward from any range—negating the hit completely and giving them a 20% max-HP shield."},
+		# --- Support: "Pensé Link" ---
+		{"id": "archive_lore", "path": "support", "name": "Archive Lore", "cost": 1,
+			"desc": "Magic +2, Resistance +1.", "stats": {"mag": 2, "res": 1}},
+		{"id": "relay_cadence", "path": "support", "name": "Relay Cadence", "cost": 1, "desc": "AP per turn +5.", "ap": 5},
+		{"id": "long_enchant", "path": "support", "name": "Long Enchant", "cost": 1,
+			"desc": "Enchant lasts 3 of Estar's turns instead of 2."},
+		{"id": "mage_support_fork_1", "path": "support", "name": "Cost or potency", "cost": 1, "options": [
+			{"id": "cheap_enchant", "name": "Cheap Enchant", "desc": "Enchant costs 15 AP instead of 30."},
+			{"id": "elemental_infusion", "name": "Elemental Infusion", "desc": "Enchant converts 45% of allies' physical hits to Estar's Magic instead of 30% (and boosts its Burn and Push)."},
+		]},
+		{"id": "relay_cadence_2", "path": "support", "name": "Relay Cadence II", "cost": 1, "desc": "AP per turn +5.", "ap": 5},
+		{"id": "pense_bridge", "path": "support", "name": "Pensé Bridge", "cost": 2, "ability": "Pensé Bridge",
+			"desc": "New Ability (30 AP): allies within 6 m get +15 AP on their next turn and have their active Enchant extended by +1 turn."},
+		{"id": "scholar_insight", "path": "support", "name": "Scholar Insight", "cost": 1,
+			"desc": "Resistance +3, Magic +2.", "stats": {"res": 3, "mag": 2}},
+		{"id": "mage_support_fork_2", "path": "support", "name": "Blink or focus", "cost": 1, "options": [
+			{"id": "blink_ward", "name": "Blink Ward", "desc": "Teleporting next to an ally gives both Estar and that ally a 12% max-HP shield and clears 1 ailment from that ally."},
+			{"id": "shared_focus", "name": "Shared Focus", "desc": "While Estar stands still, the party's AP refills 80% faster instead of 50%."},
+		]},
+		{"id": "shared_enchant", "path": "support", "name": "Shared Enchant", "cost": 1,
+			"desc": "Enchant also applies to Estar—adding its element's bonus effect (Burn, Chill, 1.5x Stagger, or Push) to all her spells."},
+		{"id": "mage_support_slot", "path": "support", "name": "Accessory Slot", "cost": 1, "accessory_slot": true,
+			"desc": "One more accessory slot. (Every path has one; two of them count at most.)"},
+		{"id": "relay_cadence_3", "path": "support", "name": "Relay Cadence III", "cost": 1, "desc": "AP per turn +5.", "ap": 5},
+		{"id": "harmonic_chorus", "path": "support", "name": "Harmonic Chorus", "cost": 2,
+			"desc": "When an Enchanted ally lands a Perfect hit, party max AP rises by +3 extra and Estar gains +1 Focus charge (once per ally turn)."},
+		{"id": "mage_support_fork_3", "path": "support", "name": "Reach or mend", "cost": 1, "options": [
+			{"id": "wide_relay", "name": "Wide Relay", "desc": "Pensé Bridge reaches 10 m and Teleport reaches 11 m instead of 8 m."},
+			{"id": "siphon_relay", "name": "Siphon Relay", "desc": "Pensé Bridge also heals affected allies for 12% max HP and clears 1 ailment."},
+		]},
+		{"id": "resonance_tuning", "path": "support", "name": "Resonance Tuning", "cost": 1,
+			"desc": "Resistance +3, Magic +2. Enemies hit by Enchanted allies are Primed, taking +10% damage from Estar's next spell.", "stats": {"res": 3, "mag": 2}},
+		{"id": "relay_cadence_4", "path": "support", "name": "Relay Cadence IV", "cost": 1, "desc": "AP per turn +5.", "ap": 5},
+		{"id": "ether_conduit", "path": "support", "name": "Ether Conduit", "cost": 2,
+			"desc": "Using an Ether restores +25 extra AP and grants Estar 2 Focus charges; Potions Estar gives an ally also heal her for 50%."},
+		{"id": "scholar_insight_2", "path": "support", "name": "Scholar Insight II", "cost": 1,
+			"desc": "Resistance +3, Magic +3.", "stats": {"res": 3, "mag": 3}},
+		{"id": "old_mind_harmony", "path": "support", "name": "Old Mind Harmony", "cost": 3,
+			"desc": "Capstone. While any Enchant is active, all Enchanted allies take 15% less damage (from any distance) and move 10% faster on the timeline."},
 	],
 }
 
@@ -271,6 +398,12 @@ static func bonuses(class_id: String, taken: Array) -> Dictionary:
 			out[key] += n["stats"][key]
 		out["hp_pct"] += float(n.get("hp_pct", 0.0))
 		out["ap"] += int(n.get("ap", 0))
+		for o in n.get("options", []):
+			if taken.has(o["id"]):
+				for key in o.get("stats", {}):
+					out[key] += o["stats"][key]
+				out["hp_pct"] += float(o.get("hp_pct", 0.0))
+				out["ap"] += int(o.get("ap", 0))
 	return out
 
 
@@ -300,7 +433,37 @@ static func has(fighter: Node, effect_id: String) -> bool:
 	return fighter != null and (fighter.get_meta("skill_effects", {}) as Dictionary).has(effect_id)
 
 
+## Cleans a saved taken-node list against the current path layout: drops
+## obsolete/renamed node IDs and any downstream nodes whose prerequisite was
+## removed (returning their points as unspent Skill Points), and guarantees
+## the class's starting node is present.
+static func sanitize(class_id: String, taken: Array) -> Array:
+	if not has_paths(class_id):
+		return []
+	var clean: Array = []
+	for path in PATHS:
+		var nodes := path_nodes(class_id, path)
+		for n in nodes:
+			if n.get("start", false):
+				clean.append(n["id"])
+				continue
+			if n.has("options"):
+				var picked := side_taken(n, taken)
+				if picked != "":
+					clean.append(picked)
+				else:
+					break
+			elif taken.has(n["id"]):
+				clean.append(n["id"])
+			else:
+				break
+	return clean
+
+
 ## (Fights) Puts the taken nodes' effects and Abilities on a fighter.
 static func equip(fighter: Combatant, taken: Array) -> void:
-	fighter.set_meta("skill_effects", effects(fighter.class_id, taken))
+	var eff := effects(fighter.class_id, taken)
+	fighter.set_meta("skill_effects", eff)
 	fighter.set_meta("extra_skills", abilities(fighter.class_id, taken))
+	if fighter.focus_max > 0:
+		fighter.focus_max = 6 if eff.has("deep_focus") else 5

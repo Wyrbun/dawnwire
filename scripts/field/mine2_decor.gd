@@ -93,10 +93,12 @@ func _arrival() -> void:
 	# showing from under it, and a backpack beside it.
 	if spot("rubble"):
 		var at := _at("rubble")
-		for k in 16:
-			var s := _rng.randf_range(0.4, 1.1)
-			var off := Vector3(_rng.randf_range(-1.6, 1.6), s * 0.35 + _rng.randf_range(0.0, 0.5), _rng.randf_range(-1.3, 1.3))
-			Props.box(self, Vector3(s, s * 0.75, s), at + off, ROCK.darkened(_rng.randf_range(0.0, 0.25)), Vector3(_rng.randf_range(-25, 25), _rng.randf_range(0, 90), _rng.randf_range(-25, 25)))
+		for k in 18:
+			var s := _rng.randf_range(0.48, 1.25)
+			var off := Vector3(_rng.randf_range(-1.6, 1.6), s * 0.30 + _rng.randf_range(0.0, 0.45), _rng.randf_range(-1.3, 1.3))
+			var sc := Vector3(s * _rng.randf_range(0.85, 1.3), s * _rng.randf_range(0.6, 0.95), s * _rng.randf_range(0.85, 1.3))
+			Props.rock(self, sc, at + off, ROCK.darkened(_rng.randf_range(0.0, 0.25)),
+					Vector3(_rng.randf_range(-25, 25), _rng.randf_range(0, 360), _rng.randf_range(-25, 25)), "rock")
 		_solid(Vector3(3.6, 1.6, 3.0), at + Vector3(0, 0.8, 0))
 	if spot("hand"):
 		# Palm down, limp, out from under the rocks: a sleeve and a glove.
@@ -742,7 +744,9 @@ func _hunters_after() -> void:
 	var f := field
 	await f.scene_begin(true, false)
 	await f.face_group([gritt, vessa, tamsin])
-	f.frame([gritt.global_position, vessa.global_position, tamsin.global_position] + f.party_points())
+	f.frame([gritt.global_position, vessa.global_position, tamsin.global_position] + f.party_points(), 0.0)
+	await get_tree().process_frame
+	await f._fade_to(0.0, 0.35)
 	# (Their first words, "you're not it", are said in the fight itself:
 	# FieldFightDirector.HUNTERS_LINES.)
 	await f.say("Albert", "We're with the Kingdom. We came down because the night shift keeps going missing.", "albert", f.party[1].figure)
@@ -782,6 +786,10 @@ func _stonework() -> void:
 
 
 # --- What happens -------------------------------------------------------------
+
+func holds_fade_on_enter() -> bool:
+	return kind == "hunters" and FieldState.flag("hunters_fought") and not FieldState.flag("hunters_talked")
+
 
 func field_enter(f: FieldScene) -> void:
 	super.field_enter(f)

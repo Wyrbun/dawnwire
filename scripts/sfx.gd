@@ -272,8 +272,14 @@ func _track(track: String) -> AudioStream:
 	for file in _list(MUSIC_DIR):
 		if file.get_basename() == track:
 			var stream := _stream(MUSIC_DIR + "/" + file)
-			if stream != null and "loop" in stream:
-				stream.set("loop", true)
+			if stream != null:
+				if "loop" in stream:
+					stream.set("loop", true)
+				elif stream is AudioStreamWAV:
+					var wav := stream as AudioStreamWAV
+					wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+					wav.loop_begin = 0
+					wav.loop_end = int(round(wav.get_length() * float(wav.mix_rate)))
 			return stream
 	return null
 

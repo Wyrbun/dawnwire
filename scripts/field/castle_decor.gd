@@ -77,6 +77,8 @@ var core_was_off := false
 
 
 func _ready() -> void:
+	if get_parent() is FieldRoom:
+		(get_parent() as FieldRoom).music = "geldast_castle"
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4410
 	_floor()
@@ -97,13 +99,13 @@ func _process(delta: float) -> void:
 	if field and field.talk_ui and field.talk_ui.off_screen and field.talk_ui.text != "":
 		_screen_text = field.talk_ui.text.substr(0, int(field.talk_ui.shown))
 	var c := "_" if cursor_on and fmod(_blink, 0.9) < 0.5 else " "
-	screen_label.text = _terminal(_screen_text + c) if screen_on else ""
+	screen_label.text = _terminal(_screen_text, c) if screen_on else ""
 
 
-## The screen's text as a terminal shows it: wrapped at SCREEN_COLS, every
-## line padded to the full width and SCREEN_ROWS rows, so it starts at the
-## top left however short it is.
-func _terminal(text: String) -> String:
+## The screen's text as a terminal shows it: wrapped at SCREEN_COLS first,
+## then the blinking cursor appended after wrapping so a line at the exact
+## column width never jumps between rows when the cursor blinks.
+func _terminal(text: String, cursor := "") -> String:
 	var rows: Array[String] = []
 	var line := ""
 	for word in text.split(" "):
@@ -112,12 +114,13 @@ func _terminal(text: String) -> String:
 			line = word
 		else:
 			line = word if line == "" else line + " " + word
-	rows.append(line)
+	rows.append(line + cursor)
 	while rows.size() < SCREEN_ROWS:
 		rows.append("")
 	var out: Array[String] = []
+	var pad_w := SCREEN_COLS + cursor.length()
 	for r in rows:
-		out.append(r + "\u00a0".repeat(maxi(0, SCREEN_COLS - r.length())))
+		out.append(r + "\u00a0".repeat(maxi(0, pad_w - r.length())))
 	return "\n".join(out)
 
 
@@ -341,7 +344,18 @@ func field_enter(f: FieldScene) -> void:
 	var door := get_node("AcademyDoor")
 	door.add_to_group("talkable")
 	door.set_meta("on_talk", func(ff: FieldScene):
-		await ff.say("Aurora", "They're in there, taking the machine apart. ...Gently, I hope.", "aurora", null))
+		var leaf := get_node_or_null("AcademyDoor/Leaf") as Node3D
+		if leaf and not leaf.has_meta("peeking"):
+			leaf.set_meta("peeking", true)
+			var open_t := create_tween()
+			open_t.tween_property(leaf, "rotation_degrees:y", -32.0, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			await open_t.finished
+		await ff.say("Aurora", "They're in there, taking the machine apart. ...Gently, I hope.", "aurora", null)
+		if leaf and is_instance_valid(leaf):
+			var close_t := create_tween()
+			close_t.tween_property(leaf, "rotation_degrees:y", 0.0, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+			await close_t.finished
+			leaf.remove_meta("peeking"))
 	if not FieldState.flag("geldast_audience"):
 		_audience.call_deferred()
 

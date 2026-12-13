@@ -363,7 +363,7 @@ func _build_reach_ring() -> void:
 	_reach_ring.mesh = ring_mesh
 	_reach_ring.material_override = _reach_material
 	_reach_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_reach_ring.position.y = 0.04
+	_reach_ring.position.y = 0.072
 	add_child(_reach_ring)
 	update_reach_ring(false, false)
 
@@ -427,7 +427,12 @@ func mitigate_share(amount: int, share: float) -> int:
 
 func take_damage(amount: int, recoverable_hit: bool) -> int:
 	if statuses.has("arcane_barrier"):
-		statuses.erase("arcane_barrier")
+		var left := int(get_meta("arcane_barrier_hits", 1)) - 1
+		if left > 0:
+			set_meta("arcane_barrier_hits", left)
+		else:
+			remove_meta("arcane_barrier_hits")
+			statuses.erase("arcane_barrier")
 		return 0
 	if damage_taken_share < 1.0:
 		amount = maxi(ceili(amount * damage_taken_share), 1)  # Gust Sprites shrug most of it off
@@ -928,13 +933,14 @@ func flat_forward() -> Vector3:
 
 
 ## Walks in a direction for one frame, turning to face it.
-func step(direction: Vector3, delta: float) -> void:
+func step(direction: Vector3, delta: float, turn_to_move := true) -> void:
 	direction.y = 0.0
 	if direction.length_squared() < 0.0001:
 		return
 	direction = direction.normalized()
 	global_position += direction * current_move_speed() * delta
-	face_toward(direction, delta)
+	if turn_to_move:
+		face_toward(direction, delta)
 
 
 ## Turns toward a direction, no faster than turn_speed_degrees allows

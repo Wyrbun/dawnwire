@@ -148,9 +148,15 @@ func _process(_delta: float) -> void:
 ## Slides in from the right edge of the screen to `at` (top-left, screen
 ## pixels), tilted `tilt` degrees.
 func slide_in(at: Vector2, tilt := -2.0, seconds := 0.55) -> Tween:
+	var screen := get_viewport_rect().size
+	# Keep photo cards strictly clear of the cutscene letterbox bars (plus tilt headroom).
+	var bar_h := screen.y * CutsceneUI.BAR_SHARE
+	var tilt_pad := absf(sin(deg_to_rad(tilt))) * size.x * 0.5 + 14.0
+	var min_y := bar_h + tilt_pad
+	var max_y := maxf(min_y, screen.y - bar_h - size.y - tilt_pad)
+	at = Vector2(at.x, clampf(at.y, min_y, max_y))
 	rest_at = at
 	rest_tilt = tilt
-	var screen := get_viewport_rect().size
 	position = Vector2(screen.x + 40.0, at.y + 30.0)
 	rotation_degrees = tilt + 7.0
 	visible = true

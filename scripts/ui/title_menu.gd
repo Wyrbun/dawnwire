@@ -132,7 +132,7 @@ func _skip_notice(event: InputEvent) -> bool:
 ## The main menu's theme; Round Select has its own.
 func _sync_music() -> void:
 	Sfx.duck(false)
-	Sfx.music("round_select" if page == Page.ROUNDS else "title")
+	Sfx.music("round_select" if page == Page.ROUNDS else "main_menu")
 
 
 func _items() -> Array:
@@ -634,7 +634,7 @@ func _keep_visible() -> void:
 
 
 func _list_rect() -> Rect2:
-	var width := 760.0 if page == Page.ROUNDS or page == Page.KEYS or _options_page() else 600.0
+	var width := 760.0 if page == Page.ROUNDS or page == Page.KEYS or page == Page.LOAD or _options_page() else 600.0
 	return Rect2((size.x - width) / 2.0, _list_top(), width, 24.0 + _visible_rows() * _row_height())
 
 
@@ -654,8 +654,7 @@ func _draw() -> void:
 	# A dim veil over the arena behind (TitleBackdrop), so the menu reads.
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.09, 0.1, 0.15, BACKDROP_VEIL))
 	var font := ThemeDB.fallback_font
-	HudStyle.draw_header(self, Vector2((size.x - HudStyle.header_width("PROTOTYPE JRPG", 60)) / 2.0, 120.0), "PROTOTYPE JRPG", 60, GOLD)
-	_centered(font, "A battle system prototype", 165.0, 20, Color(0.7, 0.72, 0.8))
+	HudStyle.draw_header(self, Vector2((size.x - HudStyle.header_width("DAWNWIRE", 64)) / 2.0, 130.0), "DAWNWIRE", 64, GOLD)
 	# The build's version (Project Settings > Application > Config > Version),
 	# so play-testers can say which build they played.
 	var version := "v" + str(ProjectSettings.get_setting("application/config/version", "dev"))
@@ -702,6 +701,14 @@ func _draw() -> void:
 			_text(font, row.position + Vector2(36, 24), items[i], 20, Color.WHITE if selected else Color(0.85, 0.85, 0.9))
 			var note := _option_note(i)
 			_text(font, row.position + Vector2(36, 45), note, Settings.fit_size(font, note, row.size.x - 48.0), Color(0.6, 0.62, 0.7))
+		elif page == Page.LOAD and i < _load_slots().size():
+			var load_note := _main_note(items[i])
+			var note_w := font.get_string_size(load_note, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x if load_note != "" else 0.0
+			var max_label_w := row.size.x - 36.0 - (note_w + 36.0 if load_note != "" else 24.0)
+			var label_size := mini(Settings.fit_size(font, String(items[i]), max_label_w), font_size)
+			_text(font, row.position + Vector2(36, baseline), items[i], label_size, Color.WHITE if selected else Color(0.85, 0.85, 0.9))
+			if load_note != "":
+				_text(font, row.position + Vector2(row.size.x - note_w - 18.0, baseline), load_note, 14, Color(0.6, 0.62, 0.7))
 		else:
 			_text(font, row.position + Vector2(36, baseline), items[i], font_size, Color.WHITE if selected else Color(0.85, 0.85, 0.9))
 		if page == Page.KEYS and i < Keybinds.ACTIONS.size():
@@ -715,8 +722,6 @@ func _draw() -> void:
 				var extras := _extra_keys(action)
 				if extras != "":
 					_text(font, row.position + Vector2(540, baseline), extras, 14, Color(0.55, 0.57, 0.65))
-		if page == Page.LOAD and i < _load_slots().size() and _main_note(items[i]) != "":
-			_text(font, row.position + Vector2(row.size.x - 250.0, baseline), _main_note(items[i]), 14, Color(0.6, 0.62, 0.7))
 		if page == Page.MAIN and _main_note(items[i]) != "":
 			var note_color := Color(1.0, 0.6, 0.45) if items[i] == FORGET_ROW and _forget_armed else Color(0.6, 0.62, 0.7)
 			_text(font, row.position + Vector2(220, 27), _main_note(items[i]), 15, note_color)

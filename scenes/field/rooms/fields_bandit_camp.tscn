@@ -1,0 +1,146 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/field/field_room.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/field/field_door.gd" id="2_door"]
+[ext_resource type="Script" path="res://scripts/field/fields_decor.gd" id="3_decor"]
+[ext_resource type="Script" path="res://scripts/field/field_enemy.gd" id="4_enemy"]
+[ext_resource type="PackedScene" path="res://scenes/characters/bandit_arcanist.tscn" id="5_arcanist"]
+[ext_resource type="PackedScene" path="res://scenes/characters/goblin_fighter.tscn" id="6_fighter"]
+[ext_resource type="PackedScene" path="res://scenes/characters/brush_stalker.tscn" id="7_stalker"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_grass"]
+albedo_color = Color(0.28, 0.34, 0.22, 1)
+
+[sub_resource type="BoxShape3D" id="Shape_door"]
+size = Vector3(6.4, 3.0, 0.8)
+
+[node name="FieldsBanditCamp" type="Node3D"]
+script = ExtResource("1_room")
+room_name = "Bandit Camp"
+sub_name = "Hollow Stockade"
+battle_area = Rect2(-22, -18, 44, 36)
+open_battle_radius = 9.5
+ambient = Color(0.62, 0.59, 0.54, 1)
+ambient_energy = 0.78
+dungeon = true
+music = "bandit_camp"
+ground = "grass"
+camera_yaw = 0
+camera_pitch = 43
+camera_distance = 13.5
+background = Color(0.54, 0.56, 0.58, 1)
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="Entries" type="Node3D" parent="."]
+
+[node name="Doors" type="Node3D" parent="."]
+
+[node name="Enemies" type="Node3D" parent="."]
+
+[node name="Decor" type="Node3D" parent="."]
+script = ExtResource("3_decor")
+kind = "bandit_camp"
+
+[node name="Floor" type="CSGBox3D" parent="Geometry"]
+position = Vector3(0, -0.25, 0)
+use_collision = true
+size = Vector3(54, 0.5, 46)
+material = SubResource("Mat_grass")
+
+[node name="BoundW" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(-27.5, 3.0, 0)
+use_collision = true
+size = Vector3(1, 6, 46)
+
+[node name="BoundE" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(27.5, 3.0, 0)
+use_collision = true
+size = Vector3(1, 6, 46)
+
+[node name="BoundN" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(0, 3.0, -23.5)
+use_collision = true
+size = Vector3(54, 6, 1)
+
+[node name="BoundS" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(0, 3.0, 23.5)
+use_collision = true
+size = Vector3(54, 6, 1)
+
+[node name="from_threshold" type="Marker3D" parent="Entries"]
+position = Vector3(23.0, 0, 2.0)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="from_bunker" type="Marker3D" parent="Entries"]
+position = Vector3(-13.6, 0, -4.4)
+rotation = Vector3(0, -0.75, 0)
+
+[node name="Door_threshold" type="Area3D" parent="Doors"]
+position = Vector3(26.4, 1.5, 2.0)
+rotation = Vector3(0, 1.5708, 0)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/fields_threshold.tscn"
+to_entry = "from_bandits"
+label = "east to Hallingbough Field"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_threshold"]
+shape = SubResource("Shape_door")
+
+[node name="CampArcanist" type="CharacterBody3D" parent="Enemies"]
+position = Vector3(7.5, 0, -4.5)
+script = ExtResource("4_enemy")
+fighter_scene = ExtResource("5_arcanist")
+sight_range = 6.5
+sight_angle = 70.0
+hear_radius = 2.0
+patrol_loop = false
+pause_at_points = 1.6
+
+[node name="Patrol" type="Node3D" parent="Enemies/CampArcanist"]
+
+[node name="P0" type="Marker3D" parent="Enemies/CampArcanist/Patrol"]
+position = Vector3(0, 0, 0)
+
+[node name="P1" type="Marker3D" parent="Enemies/CampArcanist/Patrol"]
+position = Vector3(-9.5, 0, 1.5)
+
+[node name="CampRaider" type="CharacterBody3D" parent="Enemies"]
+position = Vector3(2.5, 0, 9.5)
+script = ExtResource("4_enemy")
+fighter_scene = ExtResource("6_fighter")
+sight_range = 6.2
+sight_angle = 65.0
+hear_radius = 2.0
+patrol_loop = false
+pause_at_points = 1.8
+
+[node name="Patrol" type="Node3D" parent="Enemies/CampRaider"]
+
+[node name="P0" type="Marker3D" parent="Enemies/CampRaider/Patrol"]
+position = Vector3(0, 0, 0)
+
+[node name="P1" type="Marker3D" parent="Enemies/CampRaider/Patrol"]
+position = Vector3(-7.5, 0, -2.5)
+
+[node name="YardHound" type="CharacterBody3D" parent="Enemies"]
+position = Vector3(-15.5, 0, 7.2)
+script = ExtResource("4_enemy")
+fighter_scene = ExtResource("7_stalker")
+sight_range = 6.2
+sight_angle = 70.0
+hear_radius = 2.0
+patrol_loop = false
+pause_at_points = 1.8
+
+[node name="Patrol" type="Node3D" parent="Enemies/YardHound"]
+
+[node name="P0" type="Marker3D" parent="Enemies/YardHound/Patrol"]
+position = Vector3(0, 0, 0)
+
+[node name="P1" type="Marker3D" parent="Enemies/YardHound/Patrol"]
+position = Vector3(0.0, 0, -5.5)

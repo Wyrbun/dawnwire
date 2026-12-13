@@ -40,6 +40,8 @@ var people := {}
 
 
 func _ready() -> void:
+	if get_parent() is FieldRoom:
+		(get_parent() as FieldRoom).music = "round_select"
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7311
 	_ground(rng)
@@ -94,7 +96,7 @@ func _walls(rng: RandomNumberGenerator) -> void:
 				var h := rng.randf_range(3.0, 3.8)
 				var col := SHEET.lerp(Props.RUST, rng.randf() * 0.5).darkened(rng.randf() * 0.15)
 				var at := Vector3(mid, h / 2.0, sgn * off) if along_x else Vector3(sgn * off, h / 2.0, mid)
-				Props.box(self, Vector3(piece, h, 0.3) if along_x else Vector3(0.3, h, piece), at, col)
+				Props.tbox(self, Vector3(piece, h, 0.3) if along_x else Vector3(0.3, h, piece), at, col, "corrugated", Vector3.ZERO, true)
 			x += piece
 		for k in 6:
 			var px := -half + 2.5 + k * ((half * 2.0 - 5.0) / 5.0)
@@ -119,12 +121,14 @@ func _walls(rng: RandomNumberGenerator) -> void:
 func _command_post() -> void:
 	var p := Props.node(self, POST_AT, 0)
 	p.name = "CommandPost"
-	Props.box(p, Vector3(6.0, 2.6, 2.5), Vector3(0, 1.3, -0.6), Npc.KINGDOM_RED.darkened(0.15))
+	Props.tbox(p, Vector3(6.0, 2.6, 2.5), Vector3(0, 1.3, -0.6), Npc.KINGDOM_RED.darkened(0.15), "corrugated", Vector3.ZERO, true, true)
+	Props.box(p, Vector3(6.14, 0.16, 2.64), Vector3(0, 2.62, -0.6), Npc.KINGDOM_RED.darkened(0.32))
 	for k in 9:
 		Props.box(p, Vector3(0.06, 2.5, 2.56), Vector3(-2.8 + k * 0.7, 1.3, -0.6), Npc.KINGDOM_RED.darkened(0.3))
-	Props.box(p, Vector3(1.2, 0.8, 0.06), Vector3(1.4, 1.7, 0.66), Props.WINDOW)
-	Props.box(p, Vector3(0.9, 2.0, 0.06), Vector3(-1.4, 1.0, 0.66), WOOD.darkened(0.2))
-	Props.box(p, Vector3(6.4, 0.08, 2.2), Vector3(0, 2.7, 1.4), Props.CLOTH.darkened(0.1), Vector3(-10, 0, 0))
+	Props.box(p, Vector3(1.34, 0.94, 0.08), Vector3(1.4, 1.7, 0.64), Props.STEEL_DARK)
+	Props.box(p, Vector3(1.18, 0.78, 0.06), Vector3(1.4, 1.7, 0.67), Props.WINDOW)
+	Props.tbox(p, Vector3(0.9, 2.0, 0.08), Vector3(-1.4, 1.0, 0.66), WOOD.darkened(0.2), "wood", Vector3.ZERO, false, true)
+	Props.tbox(p, Vector3(6.4, 0.08, 2.2), Vector3(0, 2.7, 1.4), Props.CLOTH.darkened(0.1), "cloth", Vector3(-10, 0, 0), false, true)
 	for sx in [-3.0, 3.0]:
 		Props.box(p, Vector3(0.1, 2.6, 0.1), Vector3(sx, 1.3, 2.4), WOOD)
 	# The desk, maps on it.
@@ -143,7 +147,7 @@ func _command_post() -> void:
 func _hangar() -> void:
 	var h := Props.node(self, HANGAR_AT, 0)
 	h.name = "Barracks"
-	Props.cyl(h, HANGAR_R, HANGAR_R, HANGAR_LEN, Vector3(0, 0, 0), HANGAR, Vector3(0, 0, 90), 14)
+	Props.tcyl(h, HANGAR_R, HANGAR_R, HANGAR_LEN, Vector3(0, 0, 0), HANGAR, "corrugated", Vector3(0, 0, 90), 14, true)
 	for k in 8:
 		Props.cyl(h, HANGAR_R + 0.05, HANGAR_R + 0.05, 0.12, Vector3(-HANGAR_LEN / 2.0 + 1.0 + k * 1.7, 0, 0), HANGAR.darkened(0.2), Vector3(0, 0, 90), 14)
 	# Round end caps matching the hangar's arch, plus a few rusted roof patches.

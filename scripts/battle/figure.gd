@@ -34,6 +34,7 @@ static func set_snap_lines(lines: float) -> void:
 	_snap_lines = lines
 	for m in _materials.values():
 		(m as ShaderMaterial).set_shader_parameter("snap_lines", lines)
+	WorldTex.set_snap_lines(lines)
 
 
 ## A shared PS1 material for one colour.
@@ -731,11 +732,10 @@ static func _wyr_face() -> Array:
 		parts += [
 			# Dark brown iris kept directly on Head for Face blinking & expressions.
 			["box", Vector3(0.05, 0.055, 0.02), Vector3(s * 0.068, 0.662, -0.168), Vector3.ZERO, WYR_EYE],
-			# White catchlight, curved dark lash, and subtle blue under-eye blush.
+			# Centered white catchlight and level dark lash/brow (no under-eye blue mark).
 			["subj", "WyrEyeDetail" + side_tag, Vector3(s * 0.068, 0.662, -0.164), Vector3.ZERO, [
-				["box", Vector3(0.015, 0.015, 0.012), Vector3(-s * 0.010, 0.012, -0.011), Vector3.ZERO, WHITE],
-				["box", Vector3(0.062, 0.012, 0.018), Vector3(s * 0.002, 0.030, -0.003), Vector3(0, 0, -s * 8), WYR_EYE.darkened(0.45)],
-				["box", Vector3(0.046, 0.011, 0.010), Vector3(s * 0.010, -0.042, 0.006), Vector3(0, 0, s * 6), WYR_CHEEK_BLUE],
+				["box", Vector3(0.015, 0.015, 0.012), Vector3(0.0, 0.0, -0.011), Vector3.ZERO, WHITE],
+				["box", Vector3(0.062, 0.012, 0.018), Vector3(0.0, 0.030, -0.003), Vector3.ZERO, WYR_EYE.darkened(0.45)],
 			]],
 			# Tapered side locks visible both under the helmet and bare-headed.
 			["cyl", 0.032, 0.016, 0.22, 4, Vector3(s * 0.155, 0.64, -0.095), Vector3(4, 0, s * 8), WYR_HAIR],

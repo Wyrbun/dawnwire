@@ -525,6 +525,44 @@ static func skills_of(fighter: Combatant) -> Array[Dictionary]:
 					skill = skill.duplicate()
 					skill["turns"] = int(skill["turns"]) + 1
 					skill["desc"] = "Enemies nearby target you, %d turns; you guard allies near you" % int(skill["turns"])
+			"Arcane Barrier":
+				if SkillPaths.has(fighter, "quick_barrier") or SkillPaths.has(fighter, "reinforced_barrier"):
+					skill = skill.duplicate()
+					if SkillPaths.has(fighter, "quick_barrier"):
+						skill["cost"] = 15
+						skill["desc"] = "Ignore the next hit and gain +1 Focus charge"
+					if SkillPaths.has(fighter, "reinforced_barrier"):
+						skill["desc"] = "Ignore the next 2 hits"
+			"Teleport":
+				if SkillPaths.has(fighter, "phase_step") or SkillPaths.has(fighter, "wide_relay"):
+					skill = skill.duplicate()
+					if SkillPaths.has(fighter, "phase_step"):
+						skill["cost"] = 15
+					var r_tp := 11 if SkillPaths.has(fighter, "wide_relay") else 8
+					if SkillPaths.has(fighter, "wide_relay"):
+						skill["range"] = 11.0
+					skill["desc"] = "Blink to a spot within %d m, or next to any ally (Tab)" % r_tp
+			"Enchant":
+				if SkillPaths.has(fighter, "cheap_enchant") or SkillPaths.has(fighter, "long_enchant"):
+					skill = skill.duplicate()
+					if SkillPaths.has(fighter, "cheap_enchant"):
+						skill["cost"] = 15
+					if SkillPaths.has(fighter, "long_enchant"):
+						skill["turns"] = int(skill.get("turns", 2)) + 1
+						skill["desc"] = "Pick an element (W/S/A/D): allies carry it for %d of her turns" % int(skill["turns"])
+			"Aegis Shell":
+				if SkillPaths.has(fighter, "aegis_shell_plus"):
+					skill = skill.duplicate()
+					skill["shield"] = 0.22
+					skill["desc"] = "Ward dome: allies within 5 m get a 22% max-HP shield that stays until broken"
+			"Pensé Bridge":
+				if SkillPaths.has(fighter, "wide_relay") or SkillPaths.has(fighter, "siphon_relay"):
+					skill = skill.duplicate()
+					var r_br := "10 m" if SkillPaths.has(fighter, "wide_relay") else "6 m"
+					if SkillPaths.has(fighter, "wide_relay"):
+						skill["radius"] = 10.0
+					var extra_br := "; heals 12% HP and clears 1 ailment" if SkillPaths.has(fighter, "siphon_relay") else ""
+					skill["desc"] = "Allies within %s get +15 AP next turn and +1 Enchant turn%s" % [r_br, extra_br]
 		list[k] = skill
 	return list
 ## Guardian's Poise: Brace's cost. Warm Hands: Light Heal's share.
@@ -542,6 +580,12 @@ static func path_skill(skill_name: String) -> Dictionary:
 			return _skill("Blade Oath", 30, Target.SELF, GOLD, "This turn, your next Art costs 10 AP less and can't be Countered")
 		"Rally":
 			return _skill("Rally", 30, Target.NONE, GREEN, "Allies within 6 m get 10 more AP on their next turn", {"radius": 6.0})
+		"Prism Channel":
+			return _skill("Prism Channel", 20, Target.SELF, GOLD, "Next Art can't be Countered; next combo deals +8% damage per Focus charge (up to +40%)")
+		"Aegis Shell":
+			return _skill("Aegis Shell", 35, Target.NONE, BLUE, "Ward dome: allies within 5 m get a 15% max-HP shield (2 turns)", {"radius": 5.0, "shield": 0.15})
+		"Pensé Bridge":
+			return _skill("Pensé Bridge", 30, Target.NONE, GREEN, "Allies within 6 m get +15 AP next turn and +1 Enchant turn", {"radius": 6.0})
 	return {}
 
 

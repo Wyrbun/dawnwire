@@ -32,6 +32,16 @@ var body_rest := Vector3.ZERO
 var _time := 0.0
 var _walk_phase := 0.0
 var _walk := 0.0
+var _run := 0.0
+var _armed_w := 0.0
+## Set by BattleArena when this party member is actively selecting an attack
+## (Grandia 2-style tense, coiled battle-ready stance).
+var attack_ready := false
+var _ready_stance_w := 0.0
+var _turn_yaw := 0.0
+var _turn_bank := 0.0
+var _pose_now: Dictionary = {}
+var _pose_ready := false
 ## Lying or sitting (Actor.lie / Actor.sit): no walking swing of the arms
 ## and legs even if the body is moved, and the arms keep still (no standing
 ## sway), Thiago 5 Dec.
@@ -135,6 +145,8 @@ func _ready() -> void:
 	_style = String(fighter.get_meta("figure_style", "biped"))
 	_last_pos = fighter.global_position
 	_last_yaw = fighter.global_rotation.y
+	_turn_yaw = _last_yaw
+	_armed_w = 1.0 if _is_armed_stance() else 0.0
 	_find_ponytail()
 	_time = randf() * 10.0  # not everyone breathes in step
 
@@ -266,8 +278,20 @@ func _seq_pose(t: float) -> Dictionary:
 	var i := 0
 	while i < keys.size() - 2 and t >= float(keys[i + 1][0]):
 		i += 1
-	var span := maxf(float(keys[i + 1][0]) - float(keys[i][0]), 0.0001)
-	return _mix(keys[i][1], keys[i + 1][1], _ease((t - float(keys[i][0])) / span))
+	var t0 := float(keys[i][0])
+	var t1 := float(keys[i + 1][0])
+	var span := maxf(t1 - t0, 0.0001)
+	var u := clampf((t - t0) / span, 0.0, 1.0)
+	var impact := float(_seq.get("impact", 0.0))
+	var w := _ease(u)
+	if impact > 0.02:
+		if absf(t1 - impact) <= 0.015:
+			# Strike acceleration: whip straight through the impact frame instead of braking into it.
+			w = _ease_strike(u)
+		elif absf(t0 - impact) <= 0.015:
+			# Follow-through deceleration: burst out of impact and settle with weight.
+			w = _ease_out(u)
+	return _mix(keys[i][1], keys[i + 1][1], w)
 
 
 func _mix(a: Dictionary, b: Dictionary, w: float) -> Dictionary:
@@ -455,12 +479,16 @@ func play(action: String, move: Dictionary = {}) -> void:
 						"step": Vector3(0, -0.05, 0)}
 			_action_len = 0.6
 		"parry":
-			# A quick turn of the blade (or forearm): drawn in, then swept out
-			# across the body, the upper body turning with it, a half step in.
-			_wind = {"ArmR": Vector3(-30, 0, 25), "ForearmR": Vector3(-60, 0, 0), "Chest": Vector3(0, 10, 0)}
-			_strike = {"ArmR": Vector3(-85, 0, -35), "ForearmR": Vector3(-15, 0, 0), "Chest": Vector3(0, -12, 0), "lean": Vector3(0, -8, 0),
-					"LegL": Vector3(-12, 0, 0), "ShinL": Vector3(12, 0, 0), "step": Vector3(0, -0.02, -0.06)}
-			_action_len = 0.4
+			# A crisp deflection: coiled inward behind the guard, then snapped across
+			# with wrist turn, waist torque, and a grounded front-knee step.
+			_wind = {"ArmR": Vector3(-28, 0, 26), "ForearmR": Vector3(-68, 0, 0), "WeapR": Vector3(25, 0, 18),
+					"ArmL": Vector3(-54, -18, 16), "ForearmL": (-48.0 * Vector3.RIGHT),
+					"Chest": Vector3(4, 11, 0), "LegL": Vector3(-10, 0, 0), "ShinL": Vector3(16, 0, 0), "step": Vector3(0, -0.04, 0.04)}
+			_strike = {"ArmR": Vector3(-88, 0, -40), "ForearmR": Vector3(-10, 0, 0), "WeapR": Vector3(72, 0, -24),
+					"ArmL": Vector3(-34, -10, 18), "ForearmL": Vector3(-34, 0, 0),
+					"Chest": Vector3(2, -13, 0), "lean": Vector3(2, -8, 0), "Head": Vector3(0, 6, 0),
+					"LegL": Vector3(-20, 0, 0), "ShinL": Vector3(22, 0, 0), "LegR": Vector3(12, 0, 0), "ShinR": Vector3(14, 0, 0), "step": Vector3(0, -0.05, -0.10)}
+			_action_len = 0.42
 		"cast":
 			var own := MoveAnims.ability(fighter.class_id, String(move.get("name", "")))
 			if not own.is_empty():
@@ -509,9 +537,12 @@ func _attack_poses(move: Dictionary) -> void:
 		return
 	match fighter.class_id:
 		"knight":
-			# a slash: sword back over the shoulder, then across and down
-			_wind = {"ArmR": Vector3(60, 0, 35), "lean": Vector3(0, 22, 0)}
-			_strike = {"ArmR": Vector3(-85, 0, -20), "lean": Vector3(6, -22, 0), "step": Vector3(0, 0, -0.25)}
+			# fallback slash: coiled back with elbow & waist, driven through on the front knee
+			_wind = {"ArmR": Vector3(-148, 0, 38), "ForearmR": Vector3(-52, 0, 0), "WeapR": Vector3(52, 0, 0),
+					"ArmL": Vector3(-48, -14, 14), "ForearmL": Vector3(-40, 0, 0), "Chest": Vector3(-4, -12, 0), "lean": Vector3(-2, -10, 0)}
+			_strike = {"ArmR": Vector3(-62, 0, -34), "ForearmR": Vector3(-10, 0, 0), "WeapR": Vector3(104, 0, -20),
+					"ArmL": Vector3(-26, -8, 20), "ForearmL": Vector3(-34, 0, 0), "Chest": Vector3(6, 12, 0), "lean": Vector3(6, 10, 0),
+					"LegL": Vector3(-28, 0, 0), "ShinL": Vector3(28, 0, 0), "LegR": Vector3(20, 0, 0), "step": Vector3(0, -0.06, -0.24)}
 		"archer":
 			# draw to the cheek, loose
 			_wind = {"ArmL": Vector3(-85, 0, 0), "ArmR": Vector3(-85, 35, 0)}
@@ -565,9 +596,12 @@ func _enemy_attack() -> void:
 					_wind = {"ArmL": Vector3(-175, 0, -25), "ArmR": Vector3(-20, 0, 15), "lean": Vector3(-8, 12, 10)}
 					_strike = {"ArmL": Vector3(-35, 0, -45), "ArmR": Vector3(-20, 0, 10), "Head": Vector3(10, 0, 0), "lean": Vector3(18, 20, -12), "step": Vector3(0, -0.08, -0.2)}
 				_:
-					# an overhead blow with the weapon arm, the other arm in
-					_wind = {"ArmR": Vector3(-150, 0, 10), "ArmL": Vector3(-50, 0, 0), "lean": Vector3(-8, 0, 0)}
-					_strike = {"ArmR": Vector3(-40, 0, -10), "ArmL": Vector3(-30, 0, 0), "Head": Vector3(10, 0, 0), "lean": Vector3(14, 0, 0), "step": Vector3(0, 0, -0.3)}
+					# weighted overhead blow with elbow bend, waist torque, and knee drive
+					_wind = {"ArmR": Vector3(-158, 0, 18), "ForearmR": Vector3(-46, 0, 0), "ArmL": Vector3(-58, 0, 12), "ForearmL": Vector3(-38, 0, 0),
+							"Chest": Vector3(-6, -10, 0), "Head": Vector3(-6, 0, 0), "lean": Vector3(-8, -8, 0), "step": Vector3(0, -0.02, 0.08)}
+					_strike = {"ArmR": Vector3(-38, 0, -18), "ForearmR": Vector3(-8, 0, 0), "ArmL": Vector3(-24, 0, 18), "ForearmL": Vector3(-30, 0, 0),
+							"Chest": Vector3(8, 10, 0), "Head": Vector3(10, 0, 0), "lean": Vector3(15, 8, 0),
+							"LegL": Vector3(-28, 0, 0), "ShinL": Vector3(30, 0, 0), "LegR": Vector3(20, 0, 0), "step": Vector3(0, -0.08, -0.30)}
 	_action_len = 0.5
 
 
@@ -629,20 +663,50 @@ func _process(delta: float) -> void:
 	var speed := moved.length() / maxf(delta, 0.0001)
 	if speed_override >= 0.0:
 		speed = speed_override
-	var target := clampf(speed / 4.0, 0.0, 1.0) if speed > 0.3 and speed < 30.0 else 0.0
+	var valid_spd := speed if (speed > 0.3 and speed < 30.0) else 0.0
+	var target := clampf(valid_spd / 3.6, 0.0, 1.0)
+	var run_target := clampf((valid_spd - 3.6) / 2.4, 0.0, 1.0)
 	# A charge (Shield Bash) keys its own legs while the root runs: the walk
 	# cycle on top flickered.
 	var charging: bool = not _seq.is_empty() and _seq.get("charge", false)
 	if charging or still:
 		target = 0.0  # (still: lying or sitting, even while carried or moved)
-	_walk = move_toward(_walk, target, delta * (12.0 if charging else 6.0))
+		run_target = 0.0
+	var walk_rate := 14.0 if charging else 8.0
+	_walk = lerpf(_walk, target, 1.0 - exp(-walk_rate * delta))
+	if target == 0.0 and _walk < 0.01:
+		_walk = 0.0
+	_run = lerpf(_run, run_target, 1.0 - exp(-7.5 * delta))
+	if run_target == 0.0 and _run < 0.01:
+		_run = 0.0
+	# Smooth angular velocity for natural turn banking & head-lead while moving.
+	var cur_yaw := fighter.global_rotation.y
+	var yaw_vel := wrapf(cur_yaw - _turn_yaw, -PI, PI) / maxf(delta, 0.001)
+	_turn_yaw = cur_yaw
+	var bank_target := clampf(yaw_vel * 0.22, -1.0, 1.0) * _walk if not (still or charging) else 0.0
+	_turn_bank = lerpf(_turn_bank, bank_target, 1.0 - exp(-10.0 * delta))
+	# Smooth ready-stance blend when holding a drawn weapon (party members).
+	var want_armed := 1.0 if (_is_armed_stance() and not still and _seq.is_empty() and _action == "") else 0.0
+	_armed_w = lerpf(_armed_w, want_armed, 1.0 - exp(-9.0 * delta))
+	# Grandia 2-style coiled attack-ready stance when actively choosing attacks on the bar.
+	var want_ready := 1.0 if (attack_ready and not still and _seq.is_empty() and _action == "") else 0.0
+	_ready_stance_w = lerpf(_ready_stance_w, want_ready, 1.0 - exp(-11.0 * delta))
+	if want_ready == 0.0 and _ready_stance_w < 0.005:
+		_ready_stance_w = 0.0
 	if not charging:
 		var before := _walk_phase
-		_walk_phase += (speed_override * delta if speed_override >= 0.0 else moved.length()) * 4.5
+		var dist := speed_override * delta if speed_override >= 0.0 else moved.length()
+		# Running lengthens the stride instead of spinning feet twice as fast.
+		var cadence := lerpf(4.2, 3.05, _run)
+		_walk_phase += dist * cadence
 		# A foot comes down each half cycle: a footstep (faint; lower for
 		# bigger walkers).
 		if _walk > 0.25 and floor(_walk_phase / PI + 0.5) != floor(before / PI + 0.5) and _style != "float" and _style != "wall":
-			Footsteps.step(fighter, _walk, fighter.scale.y * (body.scale.y if body else 1.0))
+			var step_str := _walk + _run * 0.22
+			var par := fighter.get_parent()
+			if par is FieldWalker and not (par as FieldWalker).is_leader:
+				step_str *= 0.78
+			Footsteps.step(fighter, step_str, _footstep_size(), _footstep_ground())
 	var pose := _base_pose()
 	# Settled offsets (eased in and out): a knight's sword arm hanging
 	# straight with the sword away (Actor.sheathe).
@@ -724,6 +788,7 @@ func _process(delta: float) -> void:
 	_ease_extra(delta)
 	for key in _extra_now:
 		pose[key] = Vector3(pose.get(key, Vector3.ZERO)) + Vector3(_extra_now[key])
+	pose = _smooth_pose(pose, delta)
 	_hold_steady(pose)
 	_apply(pose)
 	_tick_ponytail(delta, moved)
@@ -851,6 +916,19 @@ func _ease(x: float) -> float:
 	return x * x * (3.0 - 2.0 * x)
 
 
+## Whip acceleration straight into impact (power-in curve).
+func _ease_strike(x: float) -> float:
+	x = clampf(x, 0.0, 1.0)
+	return lerpf(x * x, x * x * x, 0.35)
+
+
+## Snappy deceleration out of impact into weighted follow-through (cubic-out).
+func _ease_out(x: float) -> float:
+	x = clampf(x, 0.0, 1.0)
+	var inv := 1.0 - x
+	return 1.0 - inv * inv * inv
+
+
 ## Breathing, the walk cycle, ears and tail sway.
 ## Offsets held on top of the base pose until cleared (eased).
 var relax := {}
@@ -893,33 +971,221 @@ func _base_pose() -> Dictionary:
 				"Tail": Vector3(sin(_time * 1.3) * 4.0, sin(_time * 1.8) * 12.0 + stride * 15.0, 0),
 				"step": Vector3(0, breathe * 0.02 + bob * 0.06, 0),
 			}
-	# Knees bend as each leg swings through (most on the way forward),
-	# elbows stay soft and bend more as the arm comes forward, and the upper
-	# body sways a touch at rest (Thiago, 29 Nov: proper limb movement).
-	var swing := cos(_walk_phase)
+	# Biped locomotion & alive idle:
+	#   - Asymmetrical contrapposto idle (gentle weight shift + delayed arm breath)
+	#   - Weighted walk -> athletic run continuum (hip drop on plant, counter-twist,
+	#     phase-lagged knee & elbow recovery, forward lean, and turn banking)
+	#   - Weapon-out ready stance blended smoothly via _armed_w
 	if still:
-		# Lying or sitting: only a soft breath in the chest and head.
+		# Lying or sitting: soft breath in chest & head, no arm/leg standing sway.
 		return {
-			"Head": Vector3(breathe * 1.0, 0, 0),
-			"Chest": Vector3(-breathe * 0.8, 0, 0),
+			"Head": Vector3(breathe * 1.1, sin(_time * 0.42) * 1.8, 0),
+			"Chest": Vector3(-breathe * 1.0, 0, sin(_time * 0.35) * 0.6),
 			"Tail": Vector3(sin(_time * 1.6) * 3.0, sin(_time * 2.3 + 1.0) * 5.0, 0),
 		}
-	var arm_breath := breathe * (1.0 - _seq_hands)  # (see the two-handed holds in _process)
-	return {
-		"Head": Vector3(breathe * 1.5 + bob * 4.0, sin(_time * 0.7) * 4.0 * (1.0 - _walk), 0),
-		"ArmL": Vector3(stride * 28.0, 0, -2.0 - arm_breath * 1.5),
-		"ArmR": Vector3(-stride * 28.0, 0, 2.0 + arm_breath * 1.5),
-		"ForearmL": Vector3(-(10.0 + 12.0 * _walk + maxf(0.0, -stride) * 24.0) - arm_breath * 1.5, 0, 0),
-		"ForearmR": Vector3(-(10.0 + 12.0 * _walk + maxf(0.0, stride) * 24.0) - arm_breath * 1.5, 0, 0),
-		"LegL": Vector3(-stride * 34.0, 0, 0),
-		"LegR": Vector3(stride * 34.0, 0, 0),
-		"ShinL": Vector3(3.0 + _walk * (6.0 + 44.0 * maxf(0.0, swing)), 0, 0),
-		"ShinR": Vector3(3.0 + _walk * (6.0 + 44.0 * maxf(0.0, -swing)), 0, 0),
-		"Chest": Vector3(-breathe * 0.8, sin(_time * 0.45) * 2.5 * (1.0 - _walk), sin(_time * 0.6) * 0.8 * (1.0 - _walk)),
-		"Tail": Vector3(sin(_time * 1.6) * 5.0, sin(_time * 2.3 + 1.0) * 10.0 + stride * 18.0, 0),
-		"lean": Vector3(6.0 * _walk, 0, 0),
-		"step": Vector3(0, breathe * 0.008 + bob * 0.05, 0),
+	var idle_w := 1.0 - _walk
+	var arm_breath := sin(_time * 2.0 - 0.55) * (1.0 - _seq_hands)  # slight phase lag behind chest
+	var sway := sin(_time * 0.52) * idle_w  # slow natural weight shift at rest
+	# Stride kinematics: phase-lagged knees bend sharply on swing-through and straighten before heel-strike.
+	var s_raw := sin(_walk_phase)
+	var knee_l := maxf(0.0, cos(_walk_phase - 0.48))
+	var knee_r := maxf(0.0, -cos(_walk_phase - 0.48))
+	var plant_l := maxf(0.0, -s_raw) * 0.22  # subtle knee cushion on weight-bearing foot
+	var plant_r := maxf(0.0, s_raw) * 0.22
+	var leg_amp := lerpf(32.0, 50.0, _run) * _walk
+	var knee_amp := lerpf(44.0, 74.0, _run) * _walk
+	var leg_l_x := -s_raw * leg_amp - (maxf(0.0, s_raw) * 8.0 * _run * _walk) + idle_w * (-2.5 + sway * 2.0)
+	var leg_r_x := s_raw * leg_amp - (maxf(0.0, -s_raw) * 8.0 * _run * _walk) + idle_w * (2.5 - sway * 2.0)
+	var shin_l_x := 3.5 + idle_w * (2.0 + maxf(0.0, sway) * 4.5) + _walk * (5.0 + 7.0 * _run) + knee_amp * (knee_l + plant_l)
+	var shin_r_x := 3.5 + idle_w * (2.0 + maxf(0.0, -sway) * 4.5) + _walk * (5.0 + 7.0 * _run) + knee_amp * (knee_r + plant_r)
+
+	# Arms: relaxed swing while walking -> bent athletic pump while running.
+	var arm_amp := lerpf(26.0, 44.0, _run) * _walk
+	var arm_l := Vector3(
+		s_raw * arm_amp - 6.0 * _run * _walk,
+		0.0,
+		-2.5 - arm_breath * 1.6 - _walk * 2.0 + 4.0 * _run * _walk
+	)
+	var arm_r := Vector3(
+		-s_raw * arm_amp - 6.0 * _run * _walk,
+		0.0,
+		2.5 + arm_breath * 1.6 + _walk * 2.0 - 4.0 * _run * _walk
+	)
+	var fore_base := lerpf(11.0, 20.0, _walk) + 34.0 * _run * _walk
+	var fore_l_x := -(fore_base + maxf(0.0, -s_raw) * lerpf(22.0, 32.0, _run) * _walk) - arm_breath * 1.5
+	var fore_r_x := -(fore_base + maxf(0.0, s_raw) * lerpf(22.0, 32.0, _run) * _walk) - arm_breath * 1.5
+
+	# Grounded double-frequency bounce (sinks on heel-strike, rises through passing step) + lateral weight transfer.
+	var bounce := -cos(_walk_phase * 2.0)  # -1 at plant, +1 at mid-stride passing
+	var step_y := breathe * 0.009 * idle_w + _walk * (lerpf(-0.008, -0.020, _run) + bounce * lerpf(0.030, 0.052, _run))
+	var step_x := sway * 0.018 + s_raw * 0.022 * _walk * (1.0 - 0.35 * _run)
+
+	# Spine counter-twist, weight roll, forward sprint pitch, and turn banking.
+	var chest_x := -breathe * 1.1 * idle_w + (3.5 + 8.5 * _run) * _walk
+	var chest_y := (sin(_time * 0.44) * 2.2 + sin(_time * 0.21) * 1.2) * idle_w - s_raw * lerpf(4.8, 7.5, _run) * _walk
+	var chest_z := -sway * 1.8 + s_raw * lerpf(2.2, 3.6, _run) * _walk + _turn_bank * (4.5 + 4.0 * _run)
+	var lean_x := lerpf(4.0, 7.5, _run) * _walk
+	var lean_z := _turn_bank * (3.2 + 3.0 * _run)
+	# Head counter-pitches against sprint lean and leads into turns.
+	var head_x := breathe * 1.4 * idle_w - (2.5 + 6.5 * _run) * _walk + bounce * 2.4 * _walk
+	var head_y := (sin(_time * 0.63) * 3.0 + sin(_time * 0.29 + 1.1) * 2.0) * idle_w + _turn_bank * 12.0
+	var head_z := -_turn_bank * 3.5
+
+	var weap_r := Vector3.ZERO
+	var has_weap_r := false
+	var leg_l_z := -1.5 * idle_w
+	var leg_r_z := 1.5 * idle_w
+
+	# Weapon-out ready stance overlay (Knight low-outward guard, Mage/Cleric staff, etc.).
+	if _armed_w > 0.005:
+		var aw := _armed_w
+		var bob_arm := bounce * lerpf(2.2, 4.2, _run) * _walk
+		if fighter.class_id == "knight":
+			# Low-outward guard: shield angled forward-left, sword arm relaxed & angled
+			# out to the right so the blade sits cleanly low-outward (and trails back when sprinting).
+			var shield_arm := Vector3(-28.0 + s_raw * 6.0 * _walk - 8.0 * _run * _walk + bob_arm, -12.0, 12.0 - 2.0 * _run)
+			var sword_arm := Vector3(10.0 + 16.0 * _run * _walk - s_raw * 8.0 * _walk + bob_arm, 0.0, 20.0 + 2.0 * _run)
+			arm_l = arm_l.lerp(shield_arm, aw)
+			arm_r = arm_r.lerp(sword_arm, aw)
+			fore_l_x = lerpf(fore_l_x, -(40.0 + 6.0 * _walk + 6.0 * _run), aw)
+			fore_r_x = lerpf(fore_r_x, -(26.0 + 4.0 * _walk + maxf(0.0, s_raw) * 10.0 * _walk), aw)
+			# Keep WeapR.y == 0 so _hold_steady maintains exact blade stability during walking.
+			weap_r = Vector3(42.0, 0.0, -28.0) * aw
+			has_weap_r = true
+			chest_y = lerpf(chest_y, clampf(chest_y - 7.5 * idle_w, -12.0, 12.0), aw)
+			head_y = lerpf(head_y, head_y + 7.5 * idle_w, aw)
+			chest_x += 3.0 * idle_w * aw
+			leg_l_x = lerpf(leg_l_x, -6.0 + sway * 1.5, idle_w * aw)
+			leg_r_x = lerpf(leg_r_x, 6.0 - sway * 1.5, idle_w * aw)
+			shin_l_x += 8.0 * idle_w * aw
+			shin_r_x += 8.0 * idle_w * aw
+			step_y -= 0.020 * idle_w * aw
+		elif STAFF_USERS.has(fighter.class_id):
+			# Staff carried steadily forward-right instead of swinging like a pendulum.
+			var staff_arm := Vector3(-18.0 - s_raw * 8.0 * _walk + bob_arm, 0.0, -4.0)
+			arm_r = arm_r.lerp(staff_arm, aw)
+			fore_r_x = lerpf(fore_r_x, -(24.0 + 8.0 * _walk + 6.0 * _run), aw)
+			if idle_w > 0.2:
+				arm_l = arm_l.lerp(Vector3(-10.0, 0.0, 5.0), aw * idle_w)
+				fore_l_x = lerpf(fore_l_x, -22.0, aw * idle_w)
+		else:
+			# Other armed party classes: lighter damped weapon arm & alert stance.
+			arm_r = arm_r.lerp(Vector3(-16.0 - s_raw * 14.0 * _walk + bob_arm, 0.0, -4.0), aw * 0.75)
+			fore_r_x = lerpf(fore_r_x, -(22.0 + 14.0 * _walk), aw * 0.75)
+
+	# Grandia 2-style coiled battle-ready stance when locked in & in reach.
+	# Upper body stays coiled on target even while strafing/backpedaling; legs step underneath.
+	if _ready_stance_w > 0.005:
+		var rw := _ready_stance_w
+		var leg_rw := rw * idle_w
+		var pulse := sin(_time * 3.8)
+		var step_bob := bounce * 2.4 * _walk
+		lean_z *= 1.0 - 0.6 * rw
+		match fighter.class_id:
+			"knight":
+				# Drop low behind the kite shield, sword cocked back-and-out ready to whip across.
+				arm_l = arm_l.lerp(Vector3(-64.0 + pulse * 1.8 + step_bob, -22.0, 18.0), rw)
+				fore_l_x = lerpf(fore_l_x, -52.0 - pulse * 1.5, rw)
+				arm_r = arm_r.lerp(Vector3(22.0 - pulse * 2.0 + step_bob, 0.0, 26.0), rw)
+				fore_r_x = lerpf(fore_r_x, -42.0 - pulse * 2.0, rw)
+				weap_r = weap_r.lerp(Vector3(28.0, 0.0, -26.0), rw)
+				has_weap_r = true
+				chest_x = lerpf(chest_x, 8.0 + pulse * 1.2, rw)
+				chest_y = lerpf(chest_y, -11.0, rw)
+				chest_z = lerpf(chest_z, 0.0, rw * 0.75)
+				head_x = lerpf(head_x, -4.0 + pulse * 0.8, rw)
+				head_y = lerpf(head_y, 11.0, rw)
+				leg_l_x = lerpf(leg_l_x, -16.0, leg_rw)
+				leg_r_x = lerpf(leg_r_x, 14.0, leg_rw)
+				leg_l_z = lerpf(leg_l_z, -6.0, leg_rw)
+				leg_r_z = lerpf(leg_r_z, 6.0, leg_rw)
+				shin_l_x = lerpf(shin_l_x, 24.0 + pulse * 1.5, leg_rw) + 8.0 * rw * _walk
+				shin_r_x = lerpf(shin_r_x, 22.0 + pulse * 1.5, leg_rw) + 8.0 * rw * _walk
+				step_x = lerpf(step_x, 0.0, leg_rw)
+				step_y = lerpf(step_y, -0.060 - pulse * 0.006, leg_rw) - 0.032 * rw * _walk
+			"mage":
+				# Staff braced upright-right, free left palm raised forward priming spell energy.
+				arm_r = arm_r.lerp(Vector3(-24.0 + pulse * 2.0 + step_bob, 0.0, 10.0), rw)
+				fore_r_x = lerpf(fore_r_x, -46.0 - pulse * 1.5, rw)
+				weap_r = weap_r.lerp(Vector3(16.0, 0.0, -8.0), rw)
+				has_weap_r = true
+				arm_l = arm_l.lerp(Vector3(-62.0 - pulse * 2.5 + step_bob, 0.0, 8.0), rw)
+				fore_l_x = lerpf(fore_l_x, -56.0 + pulse * 2.0, rw)
+				chest_x = lerpf(chest_x, 5.0 + pulse * 1.0, rw)
+				chest_y = lerpf(chest_y, 10.0, rw)
+				head_x = lerpf(head_x, -2.0, rw)
+				head_y = lerpf(head_y, -10.0, rw)
+				step_y = lerpf(step_y, -0.035 - pulse * 0.005, leg_rw) - 0.018 * rw * _walk
+			"cleric":
+				arm_r = arm_r.lerp(Vector3(-30.0 + pulse * 1.8 + step_bob, 0.0, 12.0), rw)
+				fore_r_x = lerpf(fore_r_x, -54.0, rw)
+				arm_l = arm_l.lerp(Vector3(-42.0 + step_bob, 0.0, 16.0), rw)
+				fore_l_x = lerpf(fore_l_x, -64.0, rw)
+				chest_x = lerpf(chest_x, 5.0 + pulse * 1.0, rw)
+				chest_y = lerpf(chest_y, -8.0, rw)
+				head_y = lerpf(head_y, 8.0, rw)
+				step_y = lerpf(step_y, -0.03, leg_rw) - 0.016 * rw * _walk
+			"monk":
+				# Tight low boxing guard, shoulders rolled, bouncing lightly on the balls of the feet.
+				arm_l = arm_l.lerp(Vector3(-78.0 + pulse * 2.5 + step_bob, 0.0, 20.0), rw)
+				fore_l_x = lerpf(fore_l_x, -72.0, rw)
+				arm_r = arm_r.lerp(Vector3(-76.0 - pulse * 2.5 + step_bob, 18.0, -6.0), rw)
+				fore_r_x = lerpf(fore_r_x, -74.0, rw)
+				chest_x = lerpf(chest_x, 8.0, rw)
+				chest_y = lerpf(chest_y, -14.0, rw)
+				head_y = lerpf(head_y, 14.0, rw)
+				leg_l_x = lerpf(leg_l_x, -20.0, leg_rw)
+				leg_r_x = lerpf(leg_r_x, 16.0, leg_rw)
+				shin_l_x = lerpf(shin_l_x, 28.0, leg_rw) + 8.0 * rw * _walk
+				shin_r_x = lerpf(shin_r_x, 30.0, leg_rw) + 8.0 * rw * _walk
+				step_y = lerpf(step_y, -0.10 - pulse * 0.012, leg_rw) - 0.04 * rw * _walk
+			"assassin":
+				# Low predator crouch, twin daggers tucked low and poised.
+				arm_l = arm_l.lerp(Vector3(-22.0 + step_bob, 0.0, -14.0), rw)
+				fore_l_x = lerpf(fore_l_x, -64.0, rw)
+				arm_r = arm_r.lerp(Vector3(18.0 + step_bob, 0.0, 18.0), rw)
+				fore_r_x = lerpf(fore_r_x, -56.0, rw)
+				chest_x = lerpf(chest_x, 14.0 + pulse * 1.4, rw)
+				chest_y = lerpf(chest_y, -12.0, rw)
+				head_x = lerpf(head_x, -10.0, rw)
+				head_y = lerpf(head_y, 12.0, rw)
+				leg_l_x = lerpf(leg_l_x, -26.0, leg_rw)
+				leg_r_x = lerpf(leg_r_x, 22.0, leg_rw)
+				shin_l_x = lerpf(shin_l_x, 38.0, leg_rw) + 10.0 * rw * _walk
+				shin_r_x = lerpf(shin_r_x, 36.0, leg_rw) + 10.0 * rw * _walk
+				step_y = lerpf(step_y, -0.11 - pulse * 0.008, leg_rw) - 0.045 * rw * _walk
+			"archer":
+				# Side-on stance, bow half-raised, right hand near the string.
+				arm_l = arm_l.lerp(Vector3(-68.0 + pulse * 1.5 + step_bob, 0.0, -6.0), rw)
+				fore_l_x = lerpf(fore_l_x, -14.0, rw)
+				arm_r = arm_r.lerp(Vector3(-36.0 + step_bob, 24.0, 14.0), rw)
+				fore_r_x = lerpf(fore_r_x, -76.0, rw)
+				chest_y = lerpf(chest_y, -14.0, rw)
+				head_y = lerpf(head_y, 14.0, rw)
+				leg_l_x = lerpf(leg_l_x, -14.0, leg_rw)
+				leg_r_x = lerpf(leg_r_x, 14.0, leg_rw)
+				shin_l_x = lerpf(shin_l_x, 18.0, leg_rw) + 6.0 * rw * _walk
+				shin_r_x = lerpf(shin_r_x, 18.0, leg_rw) + 6.0 * rw * _walk
+				step_y = lerpf(step_y, -0.045, leg_rw) - 0.02 * rw * _walk
+
+	var out := {
+		"Head": Vector3(head_x, head_y, head_z),
+		"ArmL": arm_l,
+		"ArmR": arm_r,
+		"ForearmL": Vector3(fore_l_x, 0, 0),
+		"ForearmR": Vector3(fore_r_x, 0, 0),
+		"LegL": Vector3(leg_l_x, 0, leg_l_z),
+		"LegR": Vector3(leg_r_x, 0, leg_r_z),
+		"ShinL": Vector3(shin_l_x, 0, 0),
+		"ShinR": Vector3(shin_r_x, 0, 0),
+		"Chest": Vector3(chest_x, chest_y, chest_z),
+		"Tail": Vector3(sin(_time * 1.6) * 5.0 + 6.0 * _run * _walk, sin(_time * 2.3 + 1.0) * 10.0 + s_raw * lerpf(18.0, 26.0, _run) * _walk - _turn_bank * 14.0, 0),
+		"lean": Vector3(lean_x, 0, lean_z),
+		"step": Vector3(step_x, step_y, 0),
 	}
+	if has_weap_r:
+		out["WeapR"] = weap_r
+	return out
 
 
 func _ease_extra(delta: float) -> void:
@@ -935,9 +1201,81 @@ func _ease_extra(delta: float) -> void:
 				_extra_now[key] = v
 
 
+## Effective weight/size for Footsteps: accounts for native-sized large
+## enemies (golems, living armor, rams, dragons) whose body.scale stays 1.0.
+func _footstep_size() -> float:
+	var s := fighter.scale.y * (body.scale.y if body else 1.0)
+	var id := fighter.scene_file_path.get_file().get_basename()
+	match id:
+		"haywire_automaton":
+			s = maxf(s, 2.35)
+		"stone_golem", "training_golem":
+			s = maxf(s, 1.85)
+		"ogre_warrior":
+			s = maxf(s * 1.25, 1.65)
+		"living_armor":
+			s = maxf(s, 1.55)
+		"dragon_hatchling":
+			s = maxf(s, 1.50)
+		"ironback_ram":
+			s = maxf(s, 1.45)
+	if fighter.body_radius >= 0.85:
+		s = maxf(s, fighter.body_radius / 0.58)
+	return s
+
+
+func _footstep_ground() -> String:
+	var id := fighter.scene_file_path.get_file().get_basename()
+	if id == "living_armor" or id == "haywire_automaton" or id == "defective_sentry":
+		return "metal"
+	return ""
+
+
+func _is_armed_stance() -> bool:
+	return fighter != null and fighter.team == Combatant.Team.PARTY and joints.has("WeapR")
+
+
+## Smoothly damps every joint, lean, and body step toward the composed target
+## pose so transitions (start/stop walking, walk->run, sit/stand, weapon draw)
+## never snap on a single frame. Combat sequences use a crisp high rate so
+## timed attacks and parries stay snappy.
+func _smooth_pose(target: Dictionary, delta: float) -> Dictionary:
+	if not _pose_ready or _time < 0.3:
+		_pose_now = target.duplicate()
+		_pose_ready = true
+		return _pose_now
+	var in_combat_move := not _seq.is_empty() or _action != "" 			or float(_flurry["ArmL"]) >= 0.0 or float(_flurry["ArmR"]) >= 0.0
+	var rot_rate := 42.0 if in_combat_move else 15.0
+	var step_rate := 42.0 if in_combat_move else 17.0
+	var k_rot := 1.0 - exp(-rot_rate * delta)
+	var k_step := 1.0 - exp(-step_rate * delta)
+	var all_keys: Dictionary = {}
+	for key in target:
+		all_keys[key] = true
+	for key in _pose_now:
+		all_keys[key] = true
+	for key in all_keys:
+		if key == "GripR" or key == "GripL" or key == "Draw" or key == "Nock" or key == "WeapR" or key == "WeapL":
+			# Weapon wrist & bow/grip channels stay exact (no lag vs _hold_steady / arrow).
+			if target.has(key):
+				_pose_now[key] = target[key]
+			else:
+				_pose_now.erase(key)
+			continue
+		var want: Vector3 = Vector3(target.get(key, Vector3.ZERO))
+		var cur: Vector3 = Vector3(_pose_now.get(key, Vector3.ZERO))
+		var next_v: Vector3 = cur.lerp(want, k_step if key == "step" else k_rot)
+		if not target.has(key) and next_v.length() < 0.02:
+			_pose_now.erase(key)
+		else:
+			_pose_now[key] = next_v
+	return _pose_now
+
+
 ## Held poses straight to where they're going (no easing).
 func snap_extra() -> void:
 	_extra_now = extra.duplicate()
+	_pose_ready = false
 
 
 
@@ -1275,4 +1613,8 @@ func reset() -> void:
 	_seq = {}
 	_queue.clear()
 	_pending = []
+	attack_ready = false
+	_ready_stance_w = 0.0
+	_pose_ready = false
+	_pose_now.clear()
 	_last_pos = fighter.global_position

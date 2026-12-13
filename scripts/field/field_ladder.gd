@@ -105,12 +105,15 @@ static func climb(f: FieldScene, root: Node3D, height: float,
 	if w.figure:
 		w.figure.rotation.y = climb_face
 
-	# Step onto the rungs.
+	# Step onto the rungs while keeping the character squarely facing the ladder.
 	var mount := w.create_tween()
 	mount.tween_property(w, "global_position", entry, 0.16).set_trans(Tween.TRANS_SINE)
 	await mount.finished
 	if not is_instance_valid(w):
 		return
+	w.facing = climb_face
+	if w.figure:
+		w.figure.rotation.y = climb_face
 
 	# Climb rung by rung with alternating limbs and rung footsteps.
 	var rungs := maxi(int(round(height / RUNG_STEP)), 2)
@@ -121,6 +124,9 @@ static func climb(f: FieldScene, root: Node3D, height: float,
 		if not is_instance_valid(w):
 			return
 		w.global_position = entry.lerp(finish, t)
+		w.facing = climb_face
+		if w.figure:
+			w.figure.rotation.y = climb_face
 		var cycle := t * float(rungs)
 		var rung_idx := int(floor(cycle))
 		if rung_idx != last_rung[0]:

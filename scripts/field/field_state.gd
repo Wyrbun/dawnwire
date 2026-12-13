@@ -36,10 +36,12 @@ static var ap: Array = []
 ## Wyr's Skill Paths: the nodes (and fork sides) taken (SkillPaths).
 ## Only the leader has paths in the Prologue (Thiago, 5 Dec).
 static var skills: Array = []
+static var member_skills := {}
 ## Equipment (Thiago, 6 Dec): Wyr's equipped gear ({"weapon", "armour",
 ## "accessory": [ids]}) and everything owned (item ids, Equipment.ITEMS).
 ## Only the leader equips anything in the Prologue.
 static var equipped := {}
+static var member_equipped := {}
 static var owned: Array = []
 ## The Skill Paths window has been opened before (its long opening
 ## animation plays only the first time).
@@ -83,8 +85,10 @@ static func new_game(members: Array, room: String, entry: String) -> void:
 	experience = 0
 	marks = 0
 	skills = SkillPaths.start_taken("knight") if prologue else []
+	member_skills = {}
 	skills_seen = false
 	equipped = Equipment.START_EQUIPPED.duplicate(true) if prologue else {}
+	member_equipped = {}
 	owned = Equipment.START_OWNED.duplicate() if prologue else []
 	beaten = {}
 	respawn_room = room
@@ -121,22 +125,101 @@ static func keep_party(keep: int) -> void:
 	ap = ap.slice(0, keep)
 
 
+## Fast class_id lookup from party slot scene path (no scene instantiation).
+static func class_id_of(i: int) -> String:
+	if i < 0 or i >= party.size():
+		return "knight" if i == 0 else ""
+	var base := String(party[i]).get_file().get_basename()
+	return base if PartyStats.has(base) or SkillPaths.has_paths(base) else ""
+
+
+## Guest party members (Prologue-only soldiers) who stay locked in Arts,
+## Equipment, and Skill Paths. Permanent party members (Estar and anyone who
+## joins later) are automatically unlocked.
+const GUEST_NAMES := ["Albert", "Merlowe"]
+
+
+static func is_guest(i: int) -> bool:
+	if i <= 0:
+		return false
+	return GUEST_NAMES.has(member_name(i))
+
+
+## Whether party slot `i` has Skill Paths & Equipment unlocked.
+## Wyr (slot 0) and any permanent party member with Skill Paths do; guests stay locked.
+static func is_customizable(i: int, class_id := "") -> bool:
+	if i < 0 or is_guest(i):
+		return false
+	var cid := class_id if class_id != "" else class_id_of(i)
+	if cid == "" or not SkillPaths.has_paths(cid):
+		return false
+	return true
+
+
+## A member's taken Skill Path nodes for slot `i` (defaulting to the
+## class's starting nodes if not yet customized).
+static func skills_of(i: int, class_id := "") -> Array:
+	if i == 0:
+		return skills
+	if not is_customizable(i, class_id):
+		return []
+	if member_skills.has(i):
+		var cid_now := class_id if class_id != "" else class_id_of(i)
+		if cid_now != "" and SkillPaths.has_paths(cid_now):
+			var cleaned := SkillPaths.sanitize(cid_now, member_skills[i] as Array)
+			if cleaned != (member_skills[i] as Array):
+				member_skills[i] = cleaned
+		return member_skills[i] as Array
+	var cid := class_id if class_id != "" else class_id_of(i)
+	if cid != "" and SkillPaths.has_paths(cid):
+		member_skills[i] = SkillPaths.start_taken(cid)
+		return member_skills[i] as Array
+	return []
+
+
+## A member's equipped gear dictionary for slot `i`.
+## Initializes Estar's Academy gear + accessory automatically on first access.
+static func equipped_of(i: int, class_id := "") -> Dictionary:
+	if i == 0:
+		return equipped
+	if not is_customizable(i, class_id):
+		return {}
+	if member_equipped.has(i):
+		return member_equipped[i] as Dictionary
+	var cid := class_id if class_id != "" else class_id_of(i)
+	if cid == "mage":
+		for item_id in Equipment.ESTAR_START_OWNED:
+			gain_item(item_id)
+		member_equipped[i] = Equipment.ESTAR_START_EQUIPPED.duplicate(true)
+		return member_equipped[i] as Dictionary
+	return {}
+
+
+static func set_skills_of(i: int, taken: Array) -> void:
+	if i == 0:
+		skills = taken
+	else:
+		member_skills[i] = taken
+
+
 ## A member's stats at the party's level, with the Skill Paths' bonuses
-## for the leader ({} for a class without PartyStats).
+## for any class that has Skill Paths (Wyr, Estar...).
 static func stats_of(i: int, class_id: String) -> Dictionary:
 	if not PartyStats.has(class_id):
 		return {}
 	var st := PartyStats.at(class_id, PartyLevels.now())
-	if i == 0 and SkillPaths.has_paths(class_id):
-		var b := SkillPaths.bonuses(class_id, skills)
+	if is_customizable(i, class_id):
+		var taken := skills_of(i, class_id)
+		var b := SkillPaths.bonuses(class_id, taken)
 		for key in ["str", "mag", "def", "res", "luck"]:
 			st[key] = int(st[key]) + int(b[key])
 		st["spd"] = snappedf(float(st["spd"]) + float(b["spd"]), 0.1)
 		st["hp"] = roundi(float(st["hp"]) * (1.0 + float(b["hp_pct"])))
 		st["ap"] = float(st["ap"]) + float(b["ap"])
-	if i == 0 and not equipped.is_empty():
+	var eq := equipped_of(i, class_id)
+	if not eq.is_empty():
 		# Equipment (flat, after the paths' share of HP).
-		var e := Equipment.bonuses(equipped)
+		var e := Equipment.bonuses(eq)
 		for key in ["str", "mag", "def", "res", "luck", "hp"]:
 			st[key] = int(st[key]) + int(e[key])
 		st["spd"] = snappedf(float(st["spd"]) + float(e["spd"]), 0.1)
@@ -144,47 +227,86 @@ static func stats_of(i: int, class_id: String) -> Dictionary:
 	return st
 
 
-## Wyr's accessory slots now (the Skill Paths' Accessory Slot nodes).
-static func accessory_slots() -> int:
-	return Equipment.accessory_slots("knight", skills)
+## Accessory slots for party slot `i` (from their Skill Paths' Accessory Slot nodes).
+static func accessory_slots(i := 0, class_id := "") -> int:
+	var cid := class_id if class_id != "" else class_id_of(i)
+	if cid == "" and i == 0:
+		cid = "knight"
+	return Equipment.accessory_slots(cid, skills_of(i, cid))
 
 
-## Puts an owned item on (an accessory: into slot `k`). Returns false if it
-## can't be worn there.
-static func equip(id: String, k := 0) -> bool:
+## Which party slot is currently wearing `id` (-1 if nobody).
+static func worn_by(id: String) -> int:
+	if id == "":
+		return -1
+	for idx in party.size():
+		var eq := equipped_of(idx)
+		if eq.is_empty():
+			continue
+		if String(eq.get("weapon", "")) == id or String(eq.get("armour", "")) == id 				or (eq.get("accessory", []) as Array).has(id):
+			return idx
+	return -1
+
+
+## Puts an owned item on party slot `i` (an accessory: into slot `k`).
+## If another party member is wearing that unique item, it moves off them cleanly.
+static func equip(id: String, k := 0, i := 0) -> bool:
 	var it := Equipment.item(id)
 	if it.is_empty() or not owned.has(id):
 		return false
+	var cid := class_id_of(i)
+	if cid == "" and i == 0:
+		cid = "knight"
+	if not is_customizable(i, cid):
+		return false
+	var eq := equipped_of(i, cid)
 	var slot := String(it["slot"])
 	if slot == "accessory":
-		if k < 0 or k >= accessory_slots():
+		if k < 0 or k >= accessory_slots(i, cid):
 			return false
-		var acc: Array = equipped.get("accessory", []).duplicate()
+		# Remove from any other party member who is currently wearing this accessory.
+		for other in party.size():
+			if other == i:
+				continue
+			var oeq := equipped_of(other)
+			var oacc: Array = (oeq.get("accessory", []) as Array).duplicate()
+			var oidx := oacc.find(id)
+			if oidx >= 0:
+				oacc[oidx] = ""
+				oeq["accessory"] = oacc
+		var acc: Array = (eq.get("accessory", []) as Array).duplicate()
 		var old := acc.find(id)
 		if old >= 0:
 			acc[old] = ""  # (from another slot: moved)
 		while acc.size() <= k:
 			acc.append("")
 		acc[k] = id
-		equipped["accessory"] = acc
+		eq["accessory"] = acc
 	else:
-		equipped[slot] = id
+		eq[slot] = id
 	return true
 
 
-## Takes an accessory off (weapons and armour are swapped, not removed).
-static func unequip_accessory(k: int) -> void:
-	var acc: Array = equipped.get("accessory", []).duplicate()
+## Takes an accessory off party slot `i` (weapons and armour are swapped, not removed).
+static func unequip_accessory(k: int, i := 0) -> void:
+	var eq := equipped_of(i)
+	if eq.is_empty():
+		return
+	var acc: Array = (eq.get("accessory", []) as Array).duplicate()
 	if k < acc.size():
 		acc[k] = ""
-	equipped["accessory"] = acc
+	eq["accessory"] = acc
 
 
 ## Accessories in slots that are gone (a Skill Path refunded) come off.
-static func fit_accessories() -> void:
-	var acc: Array = equipped.get("accessory", [])
-	if acc.size() > accessory_slots():
-		equipped["accessory"] = acc.slice(0, accessory_slots())
+static func fit_accessories(i := 0) -> void:
+	var eq := equipped_of(i)
+	if eq.is_empty():
+		return
+	var slots := accessory_slots(i)
+	var acc: Array = eq.get("accessory", [])
+	if acc.size() > slots:
+		eq["accessory"] = acc.slice(0, slots)
 
 
 static func gain_item(id: String) -> void:
@@ -192,10 +314,25 @@ static func gain_item(id: String) -> void:
 		owned.append(id)
 
 
-## Skill Points the leader has left to spend.
-static func skill_points_left() -> int:
-	var cid := "knight"
-	return SkillPaths.earned(PartyLevels.now(), flags) - SkillPaths.spent(cid, skills)
+## Skill Points left to spend for party slot `i` (default 0).
+static func skill_points_left(i := 0, class_id := "") -> int:
+	var cid := class_id if class_id != "" else class_id_of(i)
+	if cid == "" and i == 0:
+		cid = "knight"
+	if not is_customizable(i, cid):
+		return 0
+	var taken := skills_of(i, cid)
+	return SkillPaths.earned(PartyLevels.now(), flags) - SkillPaths.spent(cid, taken)
+
+
+## Total unspent Skill Points across all party members who have Skill Paths.
+static func total_skill_points_left() -> int:
+	var total := 0
+	for i in party.size():
+		var cid := class_id_of(i)
+		if is_customizable(i, cid):
+			total += maxi(skill_points_left(i, cid), 0)
+	return total
 
 
 ## A member's AP per turn: their own, or the class's (from the scene).
@@ -208,10 +345,11 @@ static func ap_per_turn(i: int, fighter: Combatant) -> int:
 
 
 ## A member's max HP at the party's level (base: the fighter scene's).
-## i: their place in the party (the leader gets the Skill Paths' HP).
+## i: their place in the party (classes with Skill Paths get their path HP%).
 static func max_hp(fighter: Combatant, i := -1) -> int:
 	if PartyStats.has(fighter.class_id):
-		return int(stats_of(i, fighter.class_id)["hp"])
+		var idx := i if i >= 0 else 0
+		return int(stats_of(idx, fighter.class_id)["hp"])
 	return PartyLevels.max_hp(fighter.max_hp, PartyLevels.now())
 
 

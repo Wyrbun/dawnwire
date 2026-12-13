@@ -259,7 +259,7 @@ func _banter(lines: Array) -> void:
 		if who == null:
 			continue
 		field.remark(who, String(l[1]), String(l[2]), String(l[3]), 2.4, String(l[4]))
-		await get_tree().create_timer(String(l[2]).length() / CutsceneUI.TYPE_SPEED + 2.6).timeout
+		await get_tree().create_timer(String(l[2]).length() / CutsceneUI.TYPE_SPEED + 2.6, false).timeout
 
 
 func _read_sign(f: FieldScene) -> void:
@@ -354,7 +354,7 @@ func _out_of_the_shot(f: FieldScene, from: Vector3, to: Vector3) -> Array:
 ## What the party says at the terminal, the first time (rooms with their own
 ## terminal override these).
 func _terminal_first_words(f: FieldScene) -> void:
-	if not FieldState.flag("mine_terminal_seen"):
+	if not FieldState.flag("mine_terminal_seen") and f.party.size() > 2 and FieldState.member_name(1) == "Albert":
 		await f.say("Albert", "What is this thing? It's... humming.", "albert", f.party[1].figure, "surprised")
 		await f.say("Merlowe", "It's older than the mine. The miners dug around it, not through it.", "merlowe", f.party[2].figure)
 
@@ -364,7 +364,7 @@ var _stored := false
 
 
 func _terminal_after_words(f: FieldScene) -> void:
-	if not FieldState.flag("mine_terminal_seen"):
+	if not FieldState.flag("mine_terminal_seen") and f.party.size() > 2 and FieldState.member_name(1) == "Albert":
 		FieldState.set_flag("mine_terminal_seen")
 		if _stored:
 			await f.say("Albert", "\"Session stored\"? Stored where?", "albert", f.party[1].figure, "worried")
@@ -931,23 +931,15 @@ func _post_lamp(at: Vector3, lit: bool) -> void:
 
 
 func _coal_cart(at: Vector3, yaw_deg: float, loaded: bool) -> Node3D:
-	var cart := Props.node(self, at, yaw_deg)
-	Props.box(cart, Vector3(1.0, 0.7, 1.4), Vector3(0, 0.6, 0), Props.RUST)
-	Props.box(cart, Vector3(0.9, 0.2, 1.3), Vector3(0, 0.88 if loaded else 0.7, 0), COAL)
-	if loaded:
-		for k in 4:
-			Props.box(cart, Vector3(0.3, 0.2, 0.3), Vector3(_rng.randf_range(-0.3, 0.3), 1.02, _rng.randf_range(-0.45, 0.45)), COAL, Vector3(_rng.randf_range(0, 40), _rng.randf_range(0, 90), 0))
-	for wx in [-0.5, 0.5]:
-		for wz in [-0.45, 0.45]:
-			Props.cyl(cart, 0.18, 0.18, 0.1, Vector3(wx, 0.18, wz), Props.STEEL_DARK, Vector3(0, 0, 90), 8)
-	return cart
+	return Props.minecart(self, at, yaw_deg, loaded, _rng)
 
 
 func _crate(at: Vector3, yaw_deg: float) -> void:
 	var c := Props.node(self, at, yaw_deg)
 	c.name = "Crate"
-	Props.box(c, Vector3(0.8, 0.8, 0.8), Vector3(0, 0.4, 0), WOOD)
-	Props.box(c, Vector3(0.82, 0.1, 0.82), Vector3(0, 0.62, 0), WOOD_DARK)
+	Props.tbox(c, Vector3(0.8, 0.8, 0.8), Vector3(0, 0.4, 0), WOOD, "wood", Vector3.ZERO, false, true)
+	Props.box(c, Vector3(0.84, 0.10, 0.84), Vector3(0, 0.64, 0), WOOD_DARK)
+	Props.box(c, Vector3(0.84, 0.10, 0.84), Vector3(0, 0.16, 0), WOOD_DARK)
 
 
 func _pick(at: Vector3, yaw_deg: float) -> void:
@@ -963,10 +955,12 @@ func _shovel(at: Vector3, yaw_deg: float) -> void:
 
 
 func _rubble(at: Vector3, radius: float) -> void:
-	for k in 9:
-		var s := _rng.randf_range(0.25, 0.7)
-		var off := Vector3(_rng.randf_range(-radius, radius), s * 0.3, _rng.randf_range(-radius, radius) * 0.6)
-		Props.box(self, Vector3(s, s * 0.7, s), at + off, ROCK.darkened(_rng.randf_range(0.0, 0.25)), Vector3(_rng.randf_range(-20, 20), _rng.randf_range(0, 90), _rng.randf_range(-20, 20)))
+	for k in 11:
+		var s := _rng.randf_range(0.32, 0.82)
+		var off := Vector3(_rng.randf_range(-radius, radius), s * 0.26, _rng.randf_range(-radius, radius) * 0.6)
+		var sc := Vector3(s * _rng.randf_range(0.85, 1.35), s * _rng.randf_range(0.55, 0.92), s * _rng.randf_range(0.85, 1.35))
+		Props.rock(self, sc, at + off, ROCK.darkened(_rng.randf_range(0.0, 0.25)),
+				Vector3(_rng.randf_range(-20, 20), _rng.randf_range(0, 360), _rng.randf_range(-20, 20)), "rock")
 	_solid(Vector3(radius * 1.6, 0.8, radius), at + Vector3(0, 0.4, 0))
 
 
@@ -984,8 +978,10 @@ func _seam(at: Vector3, reach: float) -> void:
 		var local_out: Vector3 = box.basis.inverse() * out
 		var face := -local_out * (box.size.z / 2.0)
 		for k in 3:
-			var p := face + Vector3(_rng.randf_range(-box.size.x * 0.4, box.size.x * 0.4), 0, 0) - local_out * 0.05
-			Props.box(box, Vector3(_rng.randf_range(0.8, 1.8), _rng.randf_range(0.3, 0.7), 0.2), p + Vector3(0, _rng.randf_range(0.6, 2.2) - box.size.y / 2.0, 0), COAL, Vector3(0, 0, _rng.randf_range(-12, 12)))
+			var p := face + Vector3(_rng.randf_range(-box.size.x * 0.4, box.size.x * 0.4), 0, 0) - local_out * 0.04
+			Props.rock(box, Vector3(_rng.randf_range(0.95, 1.9), _rng.randf_range(0.38, 0.75), 0.24),
+					p + Vector3(0, _rng.randf_range(0.6, 2.2) - box.size.y / 2.0, 0), COAL,
+					Vector3(0, 0, _rng.randf_range(-14, 14)), "rock", true)
 
 
 ## Props along the walls of the bigger rooms: timber posts here and there,
@@ -1020,11 +1016,14 @@ func _wall_dressing() -> void:
 			for piece in [post, cap]:
 				piece.reparent(box, true)
 		elif n % 2 == 0:
-			# A rock stuck in the foot of the wall: sunk into it a little, on
-			# the floor, never standing off it (Thiago, 6 Dec). On the wall
-			# itself, so it goes with it when the wall's cut away.
-			var s := _rng.randf_range(0.25, 0.5)
-			var rock := Props.box(self, Vector3(s, s * 0.7, s), face - out * (s * 0.3) + Vector3(0, s * 0.3, 0), ROCK.darkened(0.12), Vector3(0, rad_to_deg(atan2(-out.x, -out.z)) + _rng.randf_range(-20, 20), 0))
+			# A faceted boulder seated at the foot of the wall (floor level, never
+			# floating mid-wall). Parented to the wall so it hides on cutaway.
+			var s := _rng.randf_range(0.42, 0.78)
+			var floor_y := box.position.y - box.size.y * 0.5
+			var at_foot := Vector3(face.x, floor_y, face.z) - out * (s * 0.25) + Vector3(0, s * 0.26, 0)
+			var rock := Props.rock(self, Vector3(s * 1.15, s * 0.72, s * 0.95), at_foot,
+					ROCK.darkened(_rng.randf_range(0.08, 0.20)),
+					Vector3(_rng.randf_range(-8, 8), rad_to_deg(atan2(-out.x, -out.z)) + _rng.randf_range(-25, 25), _rng.randf_range(-8, 8)), "rock")
 			rock.name = "WallRock"
 			rock.reparent(box, true)
 
@@ -1045,27 +1044,36 @@ func _secret_way() -> void:
 	var wall := get_parent().get_node_or_null("Geometry/Wall_2") as CSGBox3D
 	if wall == null:
 		return
+	var wall_xform := wall.transform
+	var wall_out: Vector3 = wall.get_meta("out", Vector3.ZERO)
+	wall.remove_from_group("wall")
 	wall.use_collision = false
 	wall.visible = false
+	wall.queue_free()
+	# WayWall_cp_left_0 overlaps straight across Wall_2 (X -13.15..-8.26, Z -2.04..-0.29),
+	# blocking the secret opening once the reunion camera releases. Remove it too.
+	var overlap_wall := get_parent().get_node_or_null("Geometry/WayWall_cp_left_0") as CSGBox3D
+	if overlap_wall != null:
+		overlap_wall.remove_from_group("wall")
+		overlap_wall.use_collision = false
+		overlap_wall.visible = false
+		overlap_wall.queue_free()
 	var frame := Node3D.new()
 	frame.name = "SecretWay"
 	add_child(frame)
-	frame.transform = wall.transform
+	frame.transform = wall_xform
 	frame.position.y = 0.0
-	for x in [-1.25, 1.25]:
+	# Slim rock jambs with an open top (no overhead lintel) so the passage
+	# stays unmistakably open from the normal high-angle cave camera too.
+	for x: float in [-1.20, 1.20]:
 		var jamb := CSGBox3D.new()
-		jamb.size = Vector3(0.9, 2.6, 1.4)
+		jamb.size = Vector3(0.55, 2.6, 0.9)
 		jamb.position = Vector3(x, 1.3, 0)
 		jamb.use_collision = true
 		jamb.material = _plain(CAVE_ROCK)
 		jamb.add_to_group("wall")
-		jamb.set_meta("out", wall.get_meta("out", Vector3.ZERO))
+		jamb.set_meta("out", wall_out)
 		frame.add_child(jamb)
-	var lintel := CSGBox3D.new()
-	lintel.size = Vector3(1.7, 0.5, 0.35)  # (thin, at the cave's face: a deep one hid the way)
-	lintel.position = Vector3(0, 2.35, -0.55)
-	lintel.material = _plain(CAVE_ROCK)
-	frame.add_child(lintel)
 	var way := CSGBox3D.new()  # (the floor through the opening)
 	way.size = Vector3(1.7, 0.5, 2.6)
 	way.position = Vector3(0, -0.25, 1.2)
@@ -1086,8 +1094,8 @@ func _secret_way() -> void:
 		_secret_light.light_energy = 1.3
 	# The slab: in the opening until it slides aside (the first time).
 	_slab = Props.node(frame, Vector3.ZERO, 0.0)
-	Props.box(_slab, Vector3(1.65, 2.2, 0.35), Vector3(0, 1.1, 0), CAVE_ROCK.darkened(0.05))
-	Props.box(_slab, Vector3(0.5, 0.4, 0.37), Vector3(-0.4, 1.6, 0), CAVE_ROCK.darkened(0.12), Vector3(0, 0, 20))
+	Props.tbox(_slab, Vector3(1.65, 2.2, 0.35), Vector3(0, 1.1, 0), CAVE_ROCK.darkened(0.05), "rock", Vector3.ZERO, false, true)
+	Props.tbox(_slab, Vector3(0.5, 0.4, 0.37), Vector3(-0.4, 1.6, 0), CAVE_ROCK.darkened(0.12), "rock", Vector3(0, 0, 20), false, true)
 	_slab.position = Vector3(0, 0, -0.35) if not FieldState.flag("reunion") else _slab_aside()
 	if FieldState.flag("reunion"):
 		_slab.rotation_degrees.y = 12.0

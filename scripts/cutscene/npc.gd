@@ -312,9 +312,11 @@ static func _build(c: Combatant, look: Dictionary, animate := true) -> void:
 				["box", Vector3(0.36, 0.2, 0.14), Vector3(0, 0.42, 0.2), Vector3(20, 0, 0), cloth.darkened(0.1)],
 			]
 		"armor":
-			var captain := String(look.get("rank", "")) == "captain"
-			var trim := GOLD if captain else STEEL.darkened(0.25)
-			var big := 1.25 if captain else 1.0
+			var rank := String(look.get("rank", ""))
+			var captain := rank == "captain"
+			var warden := rank == "warden"
+			var trim := GOLD if (captain or warden) else STEEL.darkened(0.25)
+			var big := 1.25 if captain else (1.14 if warden else 1.0)
 			parts += [
 				# the tabard's skirt, a belt, the breast and back plates
 				["cyl", 0.28, 0.32, 0.28, 6, Vector3(0, -0.28, 0), Vector3.ZERO, cloth],
@@ -337,6 +339,14 @@ static func _build(c: Combatant, look: Dictionary, animate := true) -> void:
 					["box", Vector3(0.05, 0.5, 0.03), Vector3(0.14, 0.05, -0.3), Vector3(-4, 0, 0), GOLD],
 					["box", Vector3(0.08, 0.08, 0.03), Vector3(0, 0.08, -0.31), Vector3(0, 0, 45), GOLD],
 					["box", Vector3(0.06, 0.4, 0.05), Vector3(0.22, -0.02, -0.25), Vector3(0, 0, 38), cloth2.lightened(0.2)],
+				]
+			elif warden:
+				# Harbour warden's distinctive coat/mantle & gold chest/belt trim (distinct from Captain's full cape).
+				parts += [
+					["cyl", 0.29, 0.35, 0.44, 6, Vector3(0, -0.34, 0), Vector3.ZERO, cloth],
+					["box", Vector3(0.56, 0.62, 0.04), Vector3(0, -0.12, 0.29), Vector3(6, 0, 0), cloth2],
+					["box", Vector3(0.44, 0.035, 0.08), Vector3(0, 0.35, -0.25), Vector3(-4, 0, 0), GOLD],
+					["box", Vector3(0.10, 0.08, 0.04), Vector3(0, -0.14, -0.29), Vector3.ZERO, GOLD],
 				]
 		"coat":
 			parts += [

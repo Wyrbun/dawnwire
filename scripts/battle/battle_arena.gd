@@ -601,6 +601,8 @@ var _exec_hit_perfect := false
 ## Skill Paths: Perfects so far in this combo (Momentum); every timed hit of
 ## this block Perfect so far (Unbroken Line).
 var _combo_perfects := 0
+var _combo_prism_bonus := 0.0
+var _combo_elements: Dictionary = {}
 var _slot_flawless := true
 ## Counts down after the last move before the turn ends.
 var _exec_outro := -1.0
@@ -1380,6 +1382,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("menu"):
 		get_viewport().set_input_as_handled()
+		if field_director != null and field_director.in_cutscene():
+			return
 		if _game_over and field_director != null:
 			return  # the Victory / defeat panel takes Confirm
 		if _game_over:
@@ -1606,10 +1610,13 @@ func _party_turn_gains(fighter: Combatant) -> void:
 	# Every turn starts with enough AP for a few attacks.
 	var before := ap
 	ap = minf(ap + turn_start_ap, current_max_ap)
+	fighter.remove_meta("counter_ward_used")
 	if fighter.has_meta("rallied"):
+		var rally_gain := float(fighter.get_meta("rallied_ap", RALLY_AP))
 		fighter.remove_meta("rallied")
-		ap = minf(ap + RALLY_AP, current_max_ap)  # (Rally)
-		_popup(fighter, "RALLY +%d AP" % int(RALLY_AP), Color(0.45, 0.85, 0.45))
+		fighter.remove_meta("rallied_ap")
+		ap = minf(ap + rally_gain, current_max_ap)  # (Rally / Pensé Bridge)
+		_popup(fighter, "RALLY +%d AP" % int(rally_gain), Color(0.45, 0.85, 0.45))
 	if ap_meter:
 		ap_meter.gain(ap - before)
 
@@ -1675,6 +1682,10 @@ func _end_turn() -> void:
 	# (Skill Paths: once per turn; Blade Oath lasts this turn only.)
 	active.remove_meta("unbroken_used")
 	active.remove_meta("blade_oath")
+	active.remove_meta("prism_channel")
+	active.remove_meta("quick_cast_used")
+	active.remove_meta("spellweave_used")
+	active.remove_meta("chorus_focus_used")
 	_send_to_start(active)
 	if _turn_head_start > 0.0:
 		active.timeline_pos += _turn_head_start  # Shield Bash: next turn comes sooner
@@ -1726,8 +1737,8 @@ func _steer_locked() -> bool:
 func _party_ai_on() -> bool:
 	if tutorial_mode:
 		return false
-	if field_director != null:
-		return true  # the soldiers fight on their own (Tab takes over once unlocked)
+	if field_director != null and field_director.steering_locked():
+		return true  # the Prologue soldiers fight on their own until party control unlocks
 	return (party_ai_override == 1) if party_ai_override >= 0 else Settings.party_ai()
 
 
@@ -2207,9 +2218,21 @@ func _free_roam(delta: float, world_delta: float) -> void:
 	# get_vector turns four keys into one direction. Forward is -Z in
 	# Godot, so "move_forward" maps to the negative Y of this vector.
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	if controlled != null and not controlled.is_down and input != Vector2.ZERO:
-		controlled.step(_camera_relative(input), delta)
-		_walk_inside(controlled)
+	if controlled != null and _can_lock_pose(controlled):
+		var lock_target := _locked_attack_target(controlled)
+		if input != Vector2.ZERO:
+			var move_dir := _camera_relative(input)
+			controlled.step(move_dir, delta, lock_target == null)
+			_walk_inside(controlled)
+			# Re-check reach after stepping: stay locked on target if still in reach,
+			# or turn smoothly into the run direction the moment we leave attack range.
+			lock_target = _locked_attack_target(controlled)
+			if lock_target != null:
+				controlled.face_toward(lock_target.global_position - controlled.global_position, delta, 720.0)
+			else:
+				controlled.face_toward(move_dir, delta)
+		elif lock_target != null:
+			controlled.face_toward(lock_target.global_position - controlled.global_position, delta, 540.0)
 	if field_director:
 		field_director.tick_escape(input, delta)
 	_tick_blasts(world_delta)
@@ -2359,7 +2382,8 @@ func _melee_chase(enemy: Combatant, target: Combatant, delta: float) -> void:
 	to.y = 0.0
 	if to.length() - target.body_radius <= enemy.loaded_def.radius * melee_chase_share:
 		return
-	var walk := enemy.move_speed * (0.5 if enemy.statuses.has("chilled") else 1.0)
+	var chill_mult := 0.30 if enemy.get_meta("permafrost", false) else 0.5
+	var walk := enemy.move_speed * (chill_mult if enemy.statuses.has("chilled") else 1.0)
 	enemy.global_position += arena.steer(enemy.global_position, to, enemy.body_radius).normalized() * walk * delta
 	_keep_in_arena(enemy)
 
@@ -2445,7 +2469,8 @@ func _enemy_step(enemy: Combatant, delta: float) -> void:
 	if enemy.statuses.has("pinned"):
 		return  # Arrow Rain: it can turn, but not walk
 	if wants_closer and facing_target:
-		var walk := enemy.move_speed * (0.5 if enemy.statuses.has("chilled") else 1.0)  # Frost
+		var chill_mult := 0.30 if enemy.get_meta("permafrost", false) else 0.5
+		var walk := enemy.move_speed * (chill_mult if enemy.statuses.has("chilled") else 1.0)  # Frost
 		if enemy.closes_in and not _reaches_anyone(enemy):
 			walk *= enemy.close_in_speed  # the Dragon: nothing reaches, so it hurries in
 		enemy.global_position += enemy.flat_forward() * walk * delta
@@ -2455,8 +2480,23 @@ func _enemy_step(enemy: Combatant, delta: float) -> void:
 ## Slow casts (Shadowflare, Breath) and fast bosses (cast_zone_speed) move
 ## through the casting zone at a share of the enemy's speed.
 ## Cleric's Haste: a hasted fighter moves along the timeline faster.
+func _has_enchant(fighter: Combatant) -> bool:
+	if fighter == null:
+		return false
+	for e in ENCHANTS:
+		if fighter.statuses.has("enchant_" + e):
+			return true
+	return false
+
+
 func _haste(fighter: Combatant) -> float:
-	return 1.0 + haste_timeline_bonus if fighter.statuses.has("haste") else 1.0
+	var mult := 1.0 + haste_timeline_bonus if fighter.statuses.has("haste") else 1.0
+	if fighter != null and fighter.team == Combatant.Team.PARTY and _has_enchant(fighter):
+		for guard in _standing(party):
+			if SkillPaths.has(guard, "old_mind_harmony"):
+				mult *= 1.10
+				break
+	return mult
 
 
 func _cast_speed(fighter: Combatant) -> float:
@@ -3823,11 +3863,11 @@ func _place_party_areas(enemy: Combatant, hidden: bool) -> void:
 		if member == null or not is_instance_valid(member):
 			continue
 		if def.special == EnemySkill.Special.ON_EACH_TARGET or def.special == EnemySkill.Special.ON_MARKED:
-			area.global_position = Vector3(member.global_position.x, 0.03, member.global_position.z)
+			area.global_position = Vector3(member.global_position.x, 0.062, member.global_position.z)
 			area.show_skill(def, hidden)
 		else:
-			var from := Vector3(enemy.global_position.x, 0.03, enemy.global_position.z)
-			var to := Vector3(member.global_position.x, 0.03, member.global_position.z)
+			var from := Vector3(enemy.global_position.x, 0.062, enemy.global_position.z)
+			var to := Vector3(member.global_position.x, 0.062, member.global_position.z)
 			if area.has_meta("twist"):
 				to = from + (to - from).rotated(Vector3.UP, deg_to_rad(float(area.get_meta("twist"))))
 			area.global_position = from
@@ -4138,7 +4178,7 @@ func _spawn_spikes(enemy: Combatant) -> void:
 	for i in def.spikes:
 		var a := turn + TAU * i / def.spikes
 		var spot := center + Vector3(sin(a), 0.0, cos(a)) * def.radius * 0.55
-		spot.y = 0.04
+		spot.y = 0.064
 		var area := AttackRange.new()
 		add_child(area)
 		area.global_position = spot
@@ -4389,7 +4429,7 @@ func _place_ceiling_circles(enemy: Combatant) -> void:
 	for spot in spots:
 		var area := AttackRange.new()
 		add_child(area)
-		area.global_position = Vector3(spot.x, 0.035, spot.z)
+		area.global_position = Vector3(spot.x, 0.064, spot.z)
 		area.show_skill(circle, true)
 		area.set_meta("circle_def", circle)
 		grey.append(area)
@@ -4450,7 +4490,7 @@ func _tick_falls(world_delta: float) -> void:
 		if left <= warning and fall["ring"] == null:
 			var ring := _make_ring(area.radius, 0.12, Color(1.0, 0.45, 0.2, 0.95))
 			add_child(ring)
-			ring.global_position = Vector3(area.global_position.x, 0.06, area.global_position.z)
+			ring.global_position = Vector3(area.global_position.x, 0.084, area.global_position.z)
 			fall["ring"] = ring
 		if fall["ring"] != null:
 			var grow := 1.0 + 2.0 * clampf(left / maxf(warning, 0.01), 0.0, 1.0)
@@ -4552,7 +4592,7 @@ func _mark_rock_blast(enemy: Combatant, rock: Node3D) -> void:
 	var circle := EnemySkill.make(def.skill_name + ": rock blast", def.kind, EnemySkill.Shape.CIRCLE, def.rock_blast_radius, 360.0, def.rock_blast_damage, 0.0, 0)
 	var area := AttackRange.new()
 	add_child(area)
-	area.global_position = Vector3(at.x, 0.035, at.z)
+	area.global_position = Vector3(at.x, 0.064, at.z)
 	area.show_hazard(circle, ROCK_BLAST_COLOR)
 	blasts.append({"rock": rock, "area": area})
 	enemy.set_meta("rock_blasts", blasts)
@@ -4793,7 +4833,7 @@ func _add_skulls(enemy: Combatant) -> void:
 				skull.outline_size = 0
 				skull.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 				add_child(skull)
-				skull.global_position = Vector3(spot.x, 0.06, spot.z)
+				skull.global_position = Vector3(spot.x, 0.084, spot.z)
 				nodes.append(skull)
 			z += step
 		x += step * 0.87
@@ -4837,12 +4877,12 @@ func _add_telegraphs(enemy: Combatant) -> void:
 		var area := enemy.attack_range
 		var count := 7
 		var half := deg_to_rad(area.angle_degrees) / 2.0
-		var center := Vector3(0, 0.06, -area.radius * 0.45) if area.angle_degrees < 360.0 else Vector3(0, 0.06, 0)
+		var center := Vector3(0, 0.084, -area.radius * 0.45) if area.angle_degrees < 360.0 else Vector3(0, 0.084, 0)
 		for i in count:
 			var t := (i + 0.5) / count
 			var a := -half + 2.0 * half * t if area.angle_degrees < 360.0 else TAU * t
 			var edge := Vector3(sin(a), 0.0, -cos(a)) * area.radius * 0.95
-			edge.y = 0.06
+			edge.y = 0.084
 			var inward := (center - edge)
 			inward.y = 0.0
 			inward = inward.normalized()
@@ -4881,7 +4921,7 @@ func _add_telegraphs(enemy: Combatant) -> void:
 				if enemy.anchored:
 					near = maxf(near, enemy.body_radius)  # clear of its body
 				base = Vector3(across, 0.0, -near - 2.5)
-			base.y = 0.07
+			base.y = 0.092
 			var dir := -radial if def.pull > 0.0 else radial
 			var arrow := _make_arrow()
 			# Pushes: dark red arrows; pulls: dark teal ones.
@@ -4940,7 +4980,7 @@ func _shelter_marks(enemy: Combatant, def: EnemySkill) -> Array:
 		quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(quad)
 		var mid := start + fwd * depth_left / 2.0
-		quad.global_position = Vector3(mid.x, 0.045, mid.z)
+		quad.global_position = Vector3(mid.x, 0.070, mid.z)
 		quad.look_at(quad.global_position + fwd, Vector3.UP)
 		marks.append(quad)
 	return marks
@@ -5807,7 +5847,8 @@ static func luck_perfect_bonus(attacker: Combatant) -> float:
 	if attacker == null:
 		return 0.0
 	# (Skill Paths, Keen Edge: Perfects do 10% more on top.)
-	return attacker.luck * LUCK_PERFECT + (KEEN_EDGE_BONUS if SkillPaths.has(attacker, "keen_edge") else 0.0)
+	var extra := KEEN_EDGE_BONUS if (SkillPaths.has(attacker, "keen_edge") or SkillPaths.has(attacker, "arc_mastery")) else 0.0
+	return attacker.luck * LUCK_PERFECT + extra
 
 
 ## Skill Paths' numbers for the nodes the Prologue can reach (Thiago, 5 Dec).
@@ -5897,12 +5938,37 @@ func _hurt(member: Combatant, amount: int, recoverable: bool, source: String,
 	var was_down := member.is_down
 	if enemy != null and enemy.boss and boss_damage_mult != 1.0:
 		amount = ceili(amount * boss_damage_mult)
+	if enemy != null and enemy.statuses.has("chilled") and enemy.get_meta("permafrost", false) and amount > 0:
+		amount = maxi(ceili(amount * 0.85), 1)
 	# Defence / Resistance (the Prologue party; 0 elsewhere).
 	var skill: EnemySkill = enemy.loaded_def if enemy != null else null
 	amount = member.mitigate_share(amount, skill.share() if skill != null else 0.0)
 	amount = _path_guard(member, amount)
 	amount = _path_last_stands(member, amount)
+	var had_barrier := member.statuses.has("arcane_barrier")
 	var taken := member.take_damage(amount, recoverable)
+	if member.has_meta("failsafe_barrier_pending"):
+		member.remove_meta("failsafe_barrier_pending")
+		if not member.is_down:
+			member.add_status("arcane_barrier", 0, member)
+			member.set_meta("arcane_barrier_hits", 2 if SkillPaths.has(member, "reinforced_barrier") else 1)
+			_popup(member, "BARRIER", Color(0.55, 0.8, 1.0))
+	if had_barrier and taken == 0 and amount > 0:
+		if SkillPaths.has(member, "pense_grounding"):
+			var so_far := float(member.get_meta("pense_grounding_gain", 0.0))
+			var step := minf(6.0, 24.0 - so_far)
+			if step > 0.0:
+				member.set_meta("pense_grounding_gain", so_far + step)
+				_grow_max_ap(step, member)
+			var ap_before_g := ap
+			ap = minf(ap + 10.0, current_max_ap)
+			if ap - ap_before_g >= 0.5:
+				_popup(member, "+%d AP" % roundi(ap - ap_before_g), Color(0.45, 0.85, 1.0))
+		if not member.statuses.has("arcane_barrier") and SkillPaths.has(member, "runic_plating"):
+			var sh_g := member.add_shield(ceili(member.max_hp * 0.10), member)
+			if sh_g > 0:
+				SpellFx.shield(self, member)
+				_popup(member, "+%d SHIELD" % sh_g, Color(0.55, 0.8, 1.0))
 	if taken > 0 and enemy != null and member.statuses.has("guarding") and SkillPaths.has(member, "martyrs_call"):
 		_martyrs_call(member)
 	if taken > 0 and member.team == Combatant.Team.PARTY:
@@ -5936,7 +6002,12 @@ func _path_guard(member: Combatant, amount: int) -> int:
 	if member.team != Combatant.Team.PARTY or amount <= 0:
 		return amount
 	var share := 1.0
+	if SkillPaths.has(member, "rooted_focus") and member.focus >= 3:
+		share *= 0.85
+	var has_harmony := false
 	for guard in _standing(party):
+		if SkillPaths.has(guard, "old_mind_harmony"):
+			has_harmony = true
 		if guard == member:
 			continue
 		var gap := Vector2(member.global_position.x - guard.global_position.x, member.global_position.z - guard.global_position.z)
@@ -5946,6 +6017,8 @@ func _path_guard(member: Combatant, amount: int) -> int:
 			share *= RAMPART_SHARE
 		if SkillPaths.has(guard, "sworn_shield") and gap.length() <= SWORN_SHIELD_RADIUS:
 			share *= SWORN_SHIELD_SHARE  # (Sworn Shield: always)
+	if has_harmony and _has_enchant(member):
+		share *= SWORN_SHIELD_SHARE  # (Old Mind Harmony: global while Enchanted)
 	return maxi(ceili(amount * share), 1) if share < 1.0 else amount
 
 
@@ -5960,18 +6033,33 @@ func _path_last_stands(member: Combatant, amount: int) -> int:
 	var effective := ceili(amount * 0.5) if braced else amount
 	if effective < member.hp + member.shield:
 		return amount
-	if SkillPaths.has(member, "unyielding") and not member.get_meta("unyielding_used", false) \
+	if (SkillPaths.has(member, "unyielding") or SkillPaths.has(member, "pense_failsafe")) and not member.get_meta("unyielding_used", false) \
 			and member.hp > member.max_hp * UNYIELDING_ABOVE:
 		member.set_meta("unyielding_used", true)
-		_popup(member, "UNYIELDING", Color(0.75, 0.85, 1.0))
-		_flash("%s won't go down! (Unyielding)" % member.display_name)
+		var is_fs := SkillPaths.has(member, "pense_failsafe")
+		if is_fs:
+			member.set_meta("failsafe_barrier_pending", true)
+		var tag := "FAILSAFE" if is_fs else "UNYIELDING"
+		_popup(member, tag, Color(0.75, 0.85, 1.0))
+		_flash("%s won't go down! (%s)" % [member.display_name, tag.capitalize()])
 		_count("unyielding")
 		var need := maxi(member.hp + member.shield - 1, 0)
 		return need * 2 if braced else need
 	for guard in _standing(party):
-		if guard == member or not SkillPaths.has(guard, "last_bastion") or guard.get_meta("last_bastion_used", false):
+		if guard == member or not (SkillPaths.has(guard, "last_bastion") or SkillPaths.has(guard, "archivist_bulwark")) or guard.get_meta("last_bastion_used", false):
 			continue
 		guard.set_meta("last_bastion_used", true)
+		if SkillPaths.has(guard, "archivist_bulwark"):
+			# Remote Ward: project an instant ward from any range—negates the hit and shields the ally.
+			SpellFx.streak(self, guard.global_position + Vector3(0, 1.1, 0), member.global_position + Vector3(0, 1.1, 0), Color(0.55, 0.85, 1.0))
+			SpellFx.shield(self, member)
+			var sh_ab := member.add_shield(ceili(member.max_hp * 0.20), guard)
+			_popup(member, "ARCHIVIST BULWARK", Color(0.6, 0.85, 1.0))
+			if sh_ab > 0:
+				_popup(member, "+%d SHIELD" % sh_ab, Color(0.55, 0.8, 1.0))
+			_flash("%s projects an Archivist Bulwark onto %s!" % [guard.display_name, member.display_name])
+			_count("last_bastion")
+			return 0
 		var spot := _spot_next_to(member, guard)
 		SpellFx.streak(self, guard.global_position, spot, Color(0.6, 0.8, 1.0))
 		guard.global_position = spot
@@ -6001,6 +6089,15 @@ func _path_parry(member: Combatant) -> void:
 	if SkillPaths.has(member, "battle_rhythm") and not member.has_meta("rhythm_ready"):
 		member.set_meta("rhythm_ready", true)
 		_popup(member, "IN RHYTHM", Color(1.0, 0.85, 0.3))
+	if SkillPaths.has(member, "counter_ward") and not member.get_meta("counter_ward_used", false):
+		member.set_meta("counter_ward_used", true)
+		if member.focus_max > 0 and member.focus < member.focus_max:
+			member.set_focus(member.focus + 1)
+			_popup(member, "+1 FOCUS", Color(0.75, 0.55, 1.0))
+		var cw_sh := member.add_shield(ceili(member.max_hp * 0.10), member)
+		if cw_sh > 0:
+			SpellFx.shield(self, member)
+			_popup(member, "+%d SHIELD" % cw_sh, Color(0.55, 0.8, 1.0))
 
 
 ## Vigil: Light Heal lifts downed allies within 3 m back up at 10% HP,
@@ -6086,6 +6183,10 @@ func _knock_down(member: Combatant, enemy: Combatant) -> void:
 			rig.launch(Vector3.UP * 2.0, Vector3.ZERO)  # floored again as it got up
 		return
 	member.set_meta("knocked", knockdown_seconds)
+	member.remove_meta("attack_locked_in_range")
+	if member.anim:
+		member.anim.attack_ready = false
+		member.anim._ready_stance_w = 0.0
 	_popup(member, "KNOCKED DOWN", Color(1.0, 0.6, 0.3))
 	_count("knockdowns")
 	_start_ragdoll(member, enemy, true)
@@ -6316,6 +6417,9 @@ func _knock_away(fighter: Combatant, from: Vector3, meters: float) -> void:
 	if fighter.team == Combatant.Team.PARTY and fighter.statuses.has("brace") and SkillPaths.has(fighter, "bedrock"):
 		_popup(fighter, "BEDROCK", Color(0.75, 0.7, 0.6))
 		return  # (Skill Paths: Braced, Wyr can't be knocked back)
+	if fighter.team == Combatant.Team.PARTY and (fighter.statuses.has("arcane_barrier") or fighter.shield > 0) and SkillPaths.has(fighter, "static_ground"):
+		_popup(fighter, "GROUNDED", Color(0.65, 0.75, 1.0))
+		return
 	if fighter.anchored:
 		return
 	meters *= fighter.knockback_taken  # Gust Sprites are light
@@ -7020,8 +7124,58 @@ func _windup_in_reach(fighter: Combatant) -> bool:
 	return _windup_reaches(fighter, target)
 
 
+func _can_lock_pose(member: Combatant) -> bool:
+	return member != null and not member.is_down and not member.has_meta("knocked") \
+			and member.get_node_or_null("Limp") == null
+
+
+func _windup_lock_in_range(fighter: Combatant, target: Combatant, margin := 0.0) -> bool:
+	for move in Moves.attacks(fighter.class_id):
+		if move.get("marked_any_range", false) and target.marks > 0:
+			return true
+		var move_reach := _move_reach(fighter, move)
+		if fighter.gap_to(target) <= move_reach + margin:
+			if move_reach == INF or _can_see(fighter, target):
+				return true
+	return false
+
+
+## Returns the enemy this party member is currently locked onto in attack-ready
+## stance, or null if out of reach, not committed, fleeing danger, or ragdolled.
+func _locked_attack_target(member: Combatant) -> Combatant:
+	if not _can_lock_pose(member):
+		if member != null and member.has_meta("attack_locked_in_range"):
+			member.remove_meta("attack_locked_in_range")
+		return null
+	var was_locked := bool(member.get_meta("attack_locked_in_range", false))
+	var margin := 0.30 if was_locked else 0.0
+	if member == controlled and _party_turn() and not _game_over:
+		if _choosing_attack_target and _menu_mode == BattleMenu.Mode.TARGET \
+				and _target_index >= 0 and _target_index < _target_choices.size():
+			var pick_t: Combatant = _target_choices[_target_index]
+			if is_instance_valid(pick_t) and not pick_t.is_down and _windup_lock_in_range(member, pick_t, margin):
+				member.set_meta("attack_locked_in_range", true)
+				return pick_t
+		if _menu_mode == BattleMenu.Mode.COMBO or (_menu_mode == BattleMenu.Mode.EXECUTING and _exec_attacker == member):
+			if _combo_target != null and is_instance_valid(_combo_target) and not _combo_target.is_down:
+				member.set_meta("attack_locked_in_range", true)
+				return _combo_target
+	if member.has_meta("windup_target"):
+		var wt: Combatant = member.get_meta("windup_target")
+		if is_instance_valid(wt) and not wt.is_down:
+			if _ai_runs(member) and (member.has_meta("windup_dodging") or member.has_meta("windup_sheltering")):
+				member.remove_meta("attack_locked_in_range")
+				return null
+			if _windup_lock_in_range(member, wt, margin):
+				member.set_meta("attack_locked_in_range", true)
+				return wt
+	if member.has_meta("attack_locked_in_range"):
+		member.remove_meta("attack_locked_in_range")
+	return null
+
+
 func _clear_windup(fighter: Combatant) -> void:
-	for key in ["windup_target", "windup_grace", "windup_sheltering", "windup_dodging"]:
+	for key in ["windup_target", "windup_grace", "windup_sheltering", "windup_dodging", "attack_locked_in_range"]:
 		if fighter.has_meta(key):
 			fighter.remove_meta(key)
 
@@ -7173,13 +7327,13 @@ func _open_combo_bar(target: Combatant = null) -> void:
 		notes.append("" if reaches else "%s is out of its reach" % _combo_target.display_name)
 	_menu_mode = BattleMenu.Mode.COMBO
 	_plan.clear()
+	battle_menu.combo.clear()
+	_combo_locks.clear()
 	battle_menu.moves = _moves
 	_refresh_next_costs()
 	battle_menu.move_usable = usable
 	battle_menu.move_notes = notes
 	battle_menu.plan = _plan
-	battle_menu.combo.clear()
-	_combo_locks.clear()
 	battle_menu.arts_focus = false
 	_update_arts_list()
 	battle_menu.move_index = 0
@@ -7438,16 +7592,17 @@ func _apply_flurry() -> void:
 ## What adding this move would cost now.
 func _next_cost(index: int) -> float:
 	var cost := float(_moves[index]["cost"])
-	if _follow_through_on() and _moves[index]["name"] == "Thrust" and not battle_menu.combo.is_empty() \
-			and _moves[battle_menu.combo[-1]]["name"] == "Slash":
-		cost -= FOLLOW_THROUGH_OFF
+	if _follow_through_on() and _moves[index]["name"] == "Thrust" and not battle_menu.combo.is_empty():
+		var last_k: int = battle_menu.combo[-1]
+		if last_k >= 0 and last_k < _moves.size() and _moves[last_k]["name"] == "Slash":
+			cost -= FOLLOW_THROUGH_OFF
 	if controlled != null and controlled.has_meta("retaliate_ready") and _moves[index]["name"] == "Slash" \
-			and not battle_menu.combo.any(func(k): return _moves[k]["name"] == "Slash"):
+			and not battle_menu.combo.any(func(k: int): return k >= 0 and k < _moves.size() and _moves[k]["name"] == "Slash"):
 		cost = 0.0  # (Retaliate: the first Slash is free)
 	if controlled != null and controlled.class_id == "mage" and _moves[index]["name"] == "Fire":
 		var ices := 0
 		for k in battle_menu.combo:
-			if _moves[k]["name"] == "Ice":
+			if k >= 0 and k < _moves.size() and _moves[k]["name"] == "Ice":
 				ices += 1
 		cost -= roundf(cost * _ice_discount_share(ices))
 	return cost
@@ -7648,6 +7803,7 @@ func _apply_path_discounts(groups: Array) -> void:
 		return
 	var free_slash := controlled.has_meta("retaliate_ready")
 	var oath := controlled.has_meta("blade_oath")
+	var prism := controlled.has_meta("prism_channel")
 	for group in groups:
 		var move: Dictionary = group["move"]
 		if free_slash and String(move["name"]) == "Slash" and not move.has("recipe"):
@@ -7662,6 +7818,12 @@ func _apply_path_discounts(groups: Array) -> void:
 			move["_blade_oath"] = true
 			group["move"] = move
 			oath = false
+		elif prism and move.has("recipe"):
+			move = move.duplicate(true)
+			move["_blade_oath"] = true
+			move["_prism_channel"] = true
+			group["move"] = move
+			prism = false
 
 
 func _follow_through_on() -> bool:
@@ -7700,10 +7862,13 @@ func _recipe_matches(moves: Array, recipe: Array, any_order: bool) -> bool:
 ## cost ice_discount_per less, up to ice_discount_max; an Ice last turn
 ## takes ice_discount_carry off on top (ice_discount_cap in all).
 func _ice_discount_share(ice_count: int) -> float:
-	var share := minf(ice_count * ice_discount_per, ice_discount_max)
+	var fc := controlled != null and SkillPaths.has(controlled, "frost_conduit")
+	var per := 0.30 if fc else ice_discount_per
+	var max_s := 0.60 if fc else ice_discount_max
+	var share := minf(ice_count * per, max_s)
 	if controlled != null and controlled.get_meta("ice_carry", false):
-		share += ice_discount_carry
-	return minf(share, ice_discount_cap)
+		share += 0.30 if fc else ice_discount_carry
+	return minf(share, 0.60 if fc else ice_discount_cap)
 
 
 func _apply_ice_discount(groups: Array, names: Array) -> void:
@@ -8198,15 +8363,22 @@ func _plan_slot(move: Dictionary) -> Dictionary:
 		# During a Hold or Tap the key is busy: Agility's extra arrow flies
 		# by itself instead of asking for a press in the middle of it.
 		untimed[agility_hit] = true
+	var entry_move := move
+	var tap_cap := int(move.get("taps", 0))
+	if controlled != null and SkillPaths.has(controlled, "kinetic_tap") and tap_cap > 0 and float(move.get("surge", 0.0)) > 0.0:
+		entry_move = move.duplicate(true)
+		tap_cap += 4
+		entry_move["taps"] = tap_cap
+		entry_move["surge"] = float(move["surge"]) + 0.02
 	return {
 		"untimed": untimed,
-		"move": move, "name": move["name"], "color": move["color"], "cost": cost,
+		"move": entry_move, "name": entry_move["name"], "color": entry_move["color"], "cost": cost,
 		"hits": hits, "times": times, "duration": duration,
-		"window": float(move["window"]) / duration,
-		"timing": int(move.get("timing", Moves.TimingType.PRESS)),
-		"hold_start": float(move.get("hold_start", 0.35)),
-		"taps": int(move.get("taps", 0)), "tap_start": float(move.get("tap_start", 0.12)),
-		"code": (move.get("code", []) as Array).duplicate(), "code_start": float(move.get("code_start", code_start)),
+		"window": float(entry_move["window"]) / duration,
+		"timing": int(entry_move.get("timing", Moves.TimingType.PRESS)),
+		"hold_start": float(entry_move.get("hold_start", 0.35)),
+		"taps": tap_cap, "tap_start": float(entry_move.get("tap_start", 0.12)),
+		"code": (entry_move.get("code", []) as Array).duplicate(), "code_start": float(entry_move.get("code_start", code_start)),
 	}
 
 
@@ -8220,6 +8392,11 @@ func _execute_combo() -> void:
 	_pay(controlled, battle_menu.combo_cost())  # a Headbutt's fresh bar included
 	_note_ice_carry(controlled)
 	_exec_limit = controlled.combo_limit
+	_combo_prism_bonus = 0.0
+	if controlled.has_meta("prism_channel"):
+		_combo_prism_bonus = minf(float(controlled.focus) * 0.08, 0.40)
+		controlled.remove_meta("prism_channel")
+	_combo_elements.clear()
 	_spend_focus(controlled)  # the bar keeps its size while it plays (_exec_limit)
 	_exec_resume_slot = -1
 	if combo_counter:
@@ -8501,6 +8678,10 @@ func _update_combo(delta: float) -> void:
 		if SkillPaths.has(_exec_attacker, "momentum"):
 			# Momentum: each Perfect so far in this combo adds 5%, up to 40%.
 			multiplier *= 1.0 + minf(_combo_perfects * MOMENTUM_STEP, MOMENTUM_MAX)
+		if _combo_prism_bonus > 0.0:
+			multiplier *= 1.0 + _combo_prism_bonus
+		if SkillPaths.has(_exec_attacker, "grand_convergence") and not _combo_elements.is_empty():
+			multiplier *= 1.0 + minf(float(_combo_elements.size()) * 0.12, 0.36)
 		# Monk: the tokens the Art uses up, and Tortoise Special's cash-out.
 		multiplier *= 1.0 + float(_exec_tokens.get("bonus", 0.0))
 		_exec_attacker.play_lunge(entry["move"], _exec_hits_done, _combo_target)
@@ -8526,14 +8707,25 @@ func _update_combo(delta: float) -> void:
 			_combo_perfects += 1
 		elif not untimed:
 			_slot_flawless = false
-		if _exec_hits_done == hits.size() and String(entry["move"]["name"]) == "Crusader's Edge" and _slot_flawless \
-				and SkillPaths.has(_exec_attacker, "unbroken_line") and not _exec_attacker.get_meta("unbroken_used", false):
-			# Unbroken Line: every hit of Crusader's Edge Perfect: 20 AP back.
-			_exec_attacker.set_meta("unbroken_used", true)
-			var back_before := ap
-			ap = minf(ap + UNBROKEN_LINE_AP, current_max_ap)
-			_popup(_exec_attacker, "+%d AP" % roundi(ap - back_before), Color(0.45, 0.85, 1.0))
-			_count("unbroken_line")
+		if _exec_hits_done == hits.size():
+			for el_tag in _move_elements(entry["move"]):
+				_combo_elements[el_tag] = true
+			if SkillPaths.has(_exec_attacker, "spellweave") and not _exec_attacker.get_meta("spellweave_used", false) and entry["move"].has("recipe"):
+				var dist_n := _move_elements(entry["move"]).size()
+				if dist_n >= 2:
+					_exec_attacker.set_meta("spellweave_used", true)
+					var sw_ap := 15.0 if dist_n >= 3 else 10.0
+					var sw_before := ap
+					ap = minf(ap + sw_ap, current_max_ap)
+					_popup(_exec_attacker, "+%d AP" % roundi(ap - sw_before), Color(0.75, 0.55, 1.0))
+			if String(entry["move"]["name"]) == "Crusader's Edge" and _slot_flawless \
+					and SkillPaths.has(_exec_attacker, "unbroken_line") and not _exec_attacker.get_meta("unbroken_used", false):
+				# Unbroken Line: every hit of Crusader's Edge Perfect: 20 AP back.
+				_exec_attacker.set_meta("unbroken_used", true)
+				var back_before := ap
+				ap = minf(ap + UNBROKEN_LINE_AP, current_max_ap)
+				_popup(_exec_attacker, "+%d AP" % roundi(ap - back_before), Color(0.45, 0.85, 1.0))
+				_count("unbroken_line")
 		if perfect:
 			_popup(_exec_attacker, "PERFECT!", Color(1.0, 0.85, 0.2))
 			_count("perfects")
@@ -8542,7 +8734,23 @@ func _update_combo(delta: float) -> void:
 					entry["timing"] if _special_hit(entry, _exec_hits_done - 1) else -1, "")
 			if kind_name != "":
 				_count(kind_name)
-			_flash(_grow_max_ap(perfect_max_ap_gain + _banner_extra(), _exec_attacker))
+			if int(entry["timing"]) == Moves.TimingType.CODE and SkillPaths.has(_exec_attacker, "quick_cast") \
+					and not _exec_attacker.get_meta("quick_cast_used", false) and (entry["move"].get("recipe", []) as Array).size() >= 3:
+				_exec_attacker.set_meta("quick_cast_used", true)
+				var qc_before := ap
+				ap = minf(ap + 10.0, current_max_ap)
+				_popup(_exec_attacker, "+%d AP" % roundi(ap - qc_before), Color(0.55, 0.85, 1.0))
+			var chorus_extra := 0.0
+			if _has_enchant(_exec_attacker):
+				for ally_ch in _standing(party):
+					if SkillPaths.has(ally_ch, "harmonic_chorus"):
+						chorus_extra = 3.0
+						if not _exec_attacker.get_meta("chorus_focus_used", false) and ally_ch.focus_max > 0 and ally_ch.focus < ally_ch.focus_max:
+							_exec_attacker.set_meta("chorus_focus_used", true)
+							ally_ch.set_focus(ally_ch.focus + 1)
+							_popup(ally_ch, "+1 FOCUS", Color(0.75, 0.55, 1.0))
+						break
+			_flash(_grow_max_ap(perfect_max_ap_gain + _banner_extra() + chorus_extra, _exec_attacker))
 		if not keep_going or _game_over:
 			_stop_combo()
 			return
@@ -8573,10 +8781,18 @@ func _update_combo(delta: float) -> void:
 			_exec_outro = 0.4
 			if _flawless_combo():
 				Sfx.play("combo_perfect")
+				if SkillPaths.has(_exec_attacker, "lingering_charge") and _exec_attacker.focus_max > 0 and not _exec_attacker.is_down:
+					if _exec_attacker.focus < 2:
+						_exec_attacker.set_focus(2)
+						_popup(_exec_attacker, "FOCUS KEPT x2", Color(0.75, 0.55, 1.0))
 				if SkillPaths.has(_exec_attacker, "relentless") and not _exec_attacker.is_down:
 					# Relentless: every hit Perfect, the next turn comes sooner.
 					_turn_head_start += RELENTLESS_HEAD_START
 					_popup(_exec_attacker, "RELENTLESS", Color(1.0, 0.85, 0.3))
+					_count("relentless")
+				if SkillPaths.has(_exec_attacker, "grand_convergence") and _combo_elements.size() >= 3 and not _exec_attacker.is_down:
+					_turn_head_start += RELENTLESS_HEAD_START
+					_popup(_exec_attacker, "CONVERGENCE", Color(0.85, 0.7, 1.0))
 					_count("relentless")
 			if combo_counter:
 				combo_counter.finish()
@@ -8892,8 +9108,26 @@ func _mark_timing(hit: int, result: int) -> void:
 
 
 ## Party AP refill: faster while a Mage stands still (Focus).
+func _move_elements(move: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var el := String(move.get("element", ""))
+	if el != "" and not out.has(el):
+		out.append(el)
+	for part in move.get("recipe", []):
+		var mapped: String = {"Fire": "fire", "Ice": "ice", "Lightning": "lightning", "Energy Blast": "energy"}.get(String(part), "")
+		if mapped != "" and not out.has(mapped):
+			out.append(mapped)
+	return out
+
+
 func _focus_ap_mult() -> float:
-	return 1.0 + focus_ap_bonus if _focus_boost else 1.0
+	if not _focus_boost:
+		return 1.0
+	var bonus := focus_ap_bonus
+	for member in _standing(party):
+		if member.focus_max > 0 and SkillPaths.has(member, "shared_focus"):
+			bonus = maxf(bonus, 0.80)
+	return 1.0 + bonus
 
 
 ## Mage Focus, every free-roam frame: standing still builds a charge every
@@ -8914,8 +9148,9 @@ func _tick_focus(world_delta: float) -> void:
 		if moved > 0.002 and moved < 0.5:
 			member.focus_clock = 0.0
 			member.focus_walked += moved
-			while member.focus_walked >= focus_walk_meters:
-				member.focus_walked -= focus_walk_meters
+			var walk_lim := 3.5 if SkillPaths.has(member, "rooted_focus") else focus_walk_meters
+			while member.focus_walked >= walk_lim:
+				member.focus_walked -= walk_lim
 				if member.focus > 0:
 					member.set_focus(member.focus - 1)
 					_count("focus_walked_off")
@@ -8925,8 +9160,11 @@ func _tick_focus(world_delta: float) -> void:
 			continue  # a jump: not walking, not standing still either
 		still_any = true
 		member.focus_clock += world_delta
-		if member.focus_clock >= focus_seconds:
-			member.focus_clock -= focus_seconds
+		var f_secs := 1.4 if SkillPaths.has(member, "deep_focus") else focus_seconds
+		if SkillPaths.has(member, "static_ground") and (member.statuses.has("arcane_barrier") or member.shield > 0):
+			f_secs *= 0.75
+		if member.focus_clock >= f_secs:
+			member.focus_clock -= f_secs
 			if member.focus < member.focus_max:
 				member.set_focus(member.focus + 1)
 				if member.focus == 1:
@@ -8941,9 +9179,11 @@ func _tick_focus(world_delta: float) -> void:
 func _spend_focus(fighter: Combatant) -> void:
 	if fighter == null or fighter.focus_max <= 0:
 		return
-	if fighter.focus > 0:
-		_count_amount("focus_spent", fighter.focus)
-	fighter.set_focus(0)
+	var had := fighter.focus
+	if had > 0:
+		_count_amount("focus_spent", had)
+	var keep := 1 if (had > 0 and SkillPaths.has(fighter, "lingering_charge")) else 0
+	fighter.set_focus(keep)
 	fighter.focus_clock = 0.0
 	fighter.focus_walked = 0.0
 
@@ -8955,7 +9195,7 @@ func _enchant(user: Combatant, element: String, turns: int) -> void:
 		for e in ENCHANTS:
 			member.statuses.erase("enchant_" + e)
 	for ally in _standing(party):
-		if ally != user:
+		if ally != user or SkillPaths.has(user, "shared_enchant"):
 			ally.add_status("enchant_" + element, turns, user)
 			_popup(ally, element.to_upper(), Color(0.75, 0.55, 1.0))
 	_count("enchants")
@@ -9051,20 +9291,22 @@ func _enchanted(attacker: Combatant, move: Dictionary) -> Dictionary:
 		var out := move.duplicate()
 		# 30% of a physical hit turns magic, from the enchanter's Magic.
 		var caster = attacker.statuses["enchant_" + e].get("caster", null)
+		var infused := false
 		if caster is Combatant and is_instance_valid(caster):
 			out["_enchanter"] = caster
-			out["_enchant_share"] = ENCHANT_SHARE
+			infused = SkillPaths.has(caster, "elemental_infusion")
+			out["_enchant_share"] = 0.45 if infused else ENCHANT_SHARE
 		match e:
 			"fire":
 				if float(out.get("burn", 0.0)) <= 0.0:
-					out["burn"] = enchant_burn
+					out["burn"] = 0.30 if infused else enchant_burn
 					out["burn_turns"] = 1
 			"ice":
 				out["chill"] = true
 			"lightning":
 				out["stagger_mult"] = float(out.get("stagger_mult", 1.0)) * enchant_stagger_mult
 			"energy":
-				out["knockback"] = maxf(float(out.get("knockback", 0.0)), enchant_push)
+				out["knockback"] = maxf(float(out.get("knockback", 0.0)), 2.0 if infused else enchant_push)
 		_count("enchanted_hits")
 		return out
 	return move
@@ -9386,7 +9628,7 @@ func _land_hit(attacker: Combatant, move: Dictionary, multiplier: float, first_h
 
 ## Ice Spear: a regular enemy freezes (no moving, its timeline stopped) and
 ## its turn is pushed back; a boss only loses turn time, halved each time.
-func _deep_freeze(target: Combatant, move: Dictionary) -> void:
+func _deep_freeze(target: Combatant, move: Dictionary, extra_sec := 0.0) -> void:
 	var push := float(move.get("turn_push", 0.0))
 	if target.boss:
 		var times := int(target.get_meta("freeze_resist", 0))
@@ -9396,7 +9638,7 @@ func _deep_freeze(target: Combatant, move: Dictionary) -> void:
 		_popup(target, "CHILLED TO THE BONE  -%d" % roundi(push), Color(0.6, 0.85, 1.0))
 		_count("boss_freezes")
 		return
-	target.freeze_left = maxf(target.freeze_left, float(move["deep_freeze"]))
+	target.freeze_left = maxf(target.freeze_left, float(move["deep_freeze"]) + extra_sec)
 	target.add_status("frozen", 1, target)
 	_knock_back_enemy(target, push)
 	_popup(target, "FROZEN", Color(0.6, 0.9, 1.0))
@@ -9424,6 +9666,8 @@ func _detonate_burns(attacker: Combatant) -> void:
 		if enemy.burn_turns <= 0:
 			continue
 		var total := enemy.burn_damage * maxi(enemy.burn_stacks, 1) * enemy.burn_turns
+		if SkillPaths.has(attacker, "pyroclasm"):
+			total = ceili(total * 1.25)
 		enemy.burn_turns = 0
 		enemy.burn_stacks = 1
 		var dealt := enemy.take_damage(total, false)
@@ -9440,7 +9684,7 @@ func _add_blast(attacker: Combatant, move: Dictionary, at: Vector3) -> void:
 	var info: Dictionary = move["delayed_blast"]
 	var ring := _make_ring(float(info["radius"]), 0.18, Color(1.0, 0.35, 0.1, 0.9))
 	add_child(ring)
-	ring.global_position = Vector3(at.x, 0.06, at.z)
+	ring.global_position = Vector3(at.x, 0.086, at.z)
 	_blasts.append({"pos": at, "radius": float(info["radius"]), "left": float(info["seconds"]),
 			"attacker": attacker, "move": move, "ring": ring, "hit": float(info["hit"])})
 	_flash("%s's %s: the circle explodes in %s s" % [attacker.display_name, move["name"], MoveInfo._num(float(info["seconds"]))])
@@ -9539,7 +9783,8 @@ func _hit_victims(attacker: Combatant, move: Dictionary) -> Array:
 				and e.global_position.distance_to(_combo_target.global_position) <= float(move.get("chain_range", 5.0)))
 		others.sort_custom(func(x, y): return x.global_position.distance_to(_combo_target.global_position) \
 				< y.global_position.distance_to(_combo_target.global_position))
-		for e in others.slice(0, int(move["chain"])):
+		var chain_lim := int(move["chain"]) + (1 if SkillPaths.has(attacker, "voltaic_surge") else 0)
+		for e in others.slice(0, chain_lim):
 			result.append([e, float(move.get("chain_share", 0.75))])
 	return result
 
@@ -9585,16 +9830,16 @@ func _update_move_preview() -> void:
 	if shape_def != null:
 		_preview_area = AttackRange.new()
 		add_child(_preview_area)
-		_preview_area.global_position = Vector3(place.x, 0.05, place.z)
+		_preview_area.global_position = Vector3(place.x, 0.076, place.z)
 		if aim != Vector3.ZERO and Vector2(aim.x - place.x, aim.z - place.z).length() > 0.05:
-			_preview_area.look_at(Vector3(aim.x, 0.05, aim.z), Vector3.UP)
+			_preview_area.look_at(Vector3(aim.x, 0.076, aim.z), Vector3.UP)
 		_preview_area.show_hazard(shape_def, color if usable else Color(0.6, 0.6, 0.65))
 		_preview_area.set_alert(usable)  # brighter, so it reads through the menu
 	if float(move["barrier_radius"]) > 0.0 and float(move["barrier_radius"]) < Moves.UNLIMITED:
 		var barrier_def := EnemySkill.make("", Skills.Kind.ATTACK, EnemySkill.Shape.CIRCLE, float(move["barrier_radius"]), 360.0, 0, 0.0, 0)
 		_preview_barrier = AttackRange.new()
 		add_child(_preview_barrier)
-		_preview_barrier.global_position = Vector3(controlled.global_position.x, 0.04, controlled.global_position.z)
+		_preview_barrier.global_position = Vector3(controlled.global_position.x, 0.068, controlled.global_position.z)
 		_preview_barrier.show_hazard(barrier_def, Color(0.55, 0.8, 1.0))
 		for ally in _standing(party):
 			if ally.global_position.distance_to(controlled.global_position) <= float(move["barrier_radius"]):
@@ -9603,7 +9848,7 @@ func _update_move_preview() -> void:
 			# A faint outer ring: how far a Perfect barrier reaches.
 			var reach := _make_ring(float(move["perfect_barrier_radius"]), 0.08, Color(0.55, 0.8, 1.0, 0.45))
 			add_child(reach)
-			reach.global_position = Vector3(controlled.global_position.x, 0.05, controlled.global_position.z)
+			reach.global_position = Vector3(controlled.global_position.x, 0.076, controlled.global_position.z)
 			_preview_marks.append(reach)
 	if not usable:
 		return
@@ -9618,7 +9863,7 @@ func _update_move_preview() -> void:
 func _add_preview_mark(fighter: Combatant, color: Color) -> void:
 	var mark := _make_ring(fighter.body_radius + 0.45, 0.12, color)
 	fighter.add_child(mark)
-	mark.position.y = 0.08
+	mark.position.y = 0.096
 	_preview_marks.append(mark)
 	_preview_hits.append(fighter)
 
@@ -9902,20 +10147,24 @@ func _resolve_combo_hit(attacker: Combatant, target: Combatant, move: Dictionary
 		else:
 			_popup(target, "%d / %d" % [hits, needed], Color(1.0, 0.75, 0.4))
 
+	var was_frozen_pre := target.statuses.has("frozen")
 	if move.has("shatter") and target.team == Combatant.Team.ENEMY:
-		# Shatter: Frozen 2.5x (ends the Freeze), Chilled 1.6x, else 0.6x.
+		# Shatter: Frozen 2.5x (3.0x Shatterpoint), Chilled 1.6x (2.0x Shatterpoint), else 0.6x.
 		var shares: Array = move["shatter"]
-		if target.statuses.has("frozen"):
-			multiplier *= float(shares[0])
+		var sp_on := SkillPaths.has(attacker, "shatterpoint")
+		if was_frozen_pre:
+			multiplier *= 3.0 if sp_on else float(shares[0])
 			target.statuses.erase("frozen")
 			target.freeze_left = 0.0
 			note = "Shattered!"
 			_count("shatters")
 		elif target.statuses.has("chilled"):
-			multiplier *= float(shares[1])
+			multiplier *= 2.0 if sp_on else float(shares[1])
 			_popup(target, "CRACKED", Color(0.6, 0.85, 1.0))
 		else:
 			multiplier *= float(shares[2])
+	elif was_frozen_pre and target.team == Combatant.Team.ENEMY and SkillPaths.has(attacker, "shatterpoint"):
+		multiplier *= 1.15
 	if target.statuses.has("exposed"):
 		multiplier *= 1.0 + exposed_bonus  # Archer's Exposing Shot
 	if target.statuses.has("staggered"):
@@ -9925,6 +10174,17 @@ func _resolve_combo_hit(attacker: Combatant, target: Combatant, move: Dictionary
 	if SkillPaths.has(attacker, "executioner") and target.team == Combatant.Team.ENEMY \
 			and target.hp < target.max_hp * EXECUTIONER_BELOW:
 		multiplier *= 1.0 + EXECUTIONER_BONUS  # (Executioner)
+	if target.team == Combatant.Team.ENEMY and SkillPaths.has(attacker, "elemental_catalyst") \
+			and (target.burn_turns > 0 or target.statuses.has("chilled") or was_frozen_pre or target.statuses.has("staggered")):
+		multiplier *= 1.15
+	if target.team == Combatant.Team.ENEMY and target.get_meta("primed_by_enchant", false) and attacker.class_id == "mage":
+		target.remove_meta("primed_by_enchant")
+		multiplier *= 1.10
+		_popup(target, "PRIMED!", Color(0.85, 0.7, 1.0))
+	if target.team == Combatant.Team.ENEMY and move.has("_enchanter"):
+		var enc = move["_enchanter"]
+		if enc is Combatant and is_instance_valid(enc) and attacker != enc and SkillPaths.has(enc, "resonance_tuning"):
+			target.set_meta("primed_by_enchant", true)
 	var damage := hit_damage(attacker, target, move, multiplier)
 	var dealt := target.take_damage(damage, false)
 	_add_threat(target, attacker, dealt)
@@ -10002,13 +10262,15 @@ func _resolve_combo_hit(attacker: Combatant, target: Combatant, move: Dictionary
 		# Fire: burns each time it acts, for burn_turns of its actions (refreshed, not stacked).
 		if target.burn_turns <= 0:
 			_popup(target, "BURNING", Color(1.0, 0.5, 0.2))
-		target.burn_damage = maxi(target.burn_damage if target.burn_turns > 0 else 0, ceili(attacker.power(true) * float(move["burn"])))
+		var burn_mult := 1.30 if SkillPaths.has(attacker, "pyroclasm") else 1.0
+		target.burn_damage = maxi(target.burn_damage if target.burn_turns > 0 else 0, ceili(attacker.power(true) * float(move["burn"]) * burn_mult))
 		# Fireball / Inferno: Burn x2 / x3 (each tick that many times over).
 		var stacks := int(move.get("burn_stacks", 1))
 		target.burn_stacks = maxi(target.burn_stacks if target.burn_turns > 0 else 1, stacks)
 		if stacks > 1:
 			_popup(target, "BURN x%d" % target.burn_stacks, Color(1.0, 0.5, 0.2))
-		target.burn_turns = int(move.get("burn_turns", 2))
+		var echo_burn := 1 if (SkillPaths.has(attacker, "elemental_echo") and _move_elements(move).size() >= 2) else 0
+		target.burn_turns = int(move.get("burn_turns", 2)) + echo_burn
 		_count("burns")
 	if float(move.get("expose", 0.0)) > 0.0 and not target.is_down and target.team == Combatant.Team.ENEMY:
 		# Exposing Shot: everyone hits it harder until its own next turn starts.
@@ -10021,11 +10283,14 @@ func _resolve_combo_hit(attacker: Combatant, target: Combatant, move: Dictionary
 		if not target.statuses.has("chilled"):
 			_popup(target, "CHILLED", Color(0.6, 0.85, 1.0))
 		target.add_status("chilled", 1, target)
+		if SkillPaths.has(attacker, "permafrost_chill"):
+			target.set_meta("permafrost", true)
 		_count("chills")
+	var echo_frz := 1.0 if SkillPaths.has(attacker, "elemental_echo") else 0.0
 	if float(move.get("deep_freeze", 0.0)) > 0.0 and not target.is_down and target.team == Combatant.Team.ENEMY:
-		_deep_freeze(target, move)
+		_deep_freeze(target, move, echo_frz)
 	if move.has("freeze_if_chilled") and was_chilled and not target.is_down and target.team == Combatant.Team.ENEMY:
-		_deep_freeze(target, move["freeze_if_chilled"])
+		_deep_freeze(target, move["freeze_if_chilled"], echo_frz)
 	if float(move.get("stasis", 0.0)) > 0.0 and not target.is_down and target.team == Combatant.Team.ENEMY:
 		_stasis(target, move)
 	if float(move.get("freeze", 0.0)) > 0.0 and not target.is_down and target.team == Combatant.Team.ENEMY \
@@ -10094,7 +10359,8 @@ func _fill_stagger(attacker: Combatant, target: Combatant, dealt: int, move: Dic
 		if target.skill_revealed:
 			_popup(target, "NOT HEAD-ON", Color(0.7, 0.7, 0.75))
 		return false
-	target.stagger_fill += dealt * (stagger_heavy_mult if heavy_move(move) else 1.0) * float(move.get("stagger_mult", 1.0))
+	var voltaic := 1.25 if (SkillPaths.has(attacker, "voltaic_surge") and _move_elements(move).has("lightning")) else 1.0
+	target.stagger_fill += dealt * (stagger_heavy_mult if heavy_move(move) else 1.0) * float(move.get("stagger_mult", 1.0)) * voltaic
 	if target.stagger_fill < target.stagger_need(def):
 		return false
 	_stagger(target)
@@ -10346,7 +10612,7 @@ func _use_item(item: Dictionary, user: Combatant, target: Combatant) -> String:
 			Sfx.play_later("hp_number", 0.4)
 			_count_amount("hp_healed", healed)
 			_popup(who, "+%d" % healed, Color(0.45, 0.95, 0.5))
-			if who != user and SkillPaths.has(user, "second_oath") and not user.is_down:
+			if who != user and (SkillPaths.has(user, "second_oath") or SkillPaths.has(user, "ether_conduit")) and not user.is_down:
 				# Second Oath: a Potion given to an ally heals the giver by half.
 				var own := user.heal(ceili(healed * SECOND_OATH_SHARE))
 				if own > 0:
@@ -10356,12 +10622,16 @@ func _use_item(item: Dictionary, user: Combatant, target: Combatant) -> String:
 			return "%s uses a Potion: %s recovers %d HP" % [user.display_name, who.display_name, healed]
 		Items.ETHER:
 			var before := ap
-			ap = minf(ap + current_max_ap * float(item["ap_share"]), current_max_ap)
+			var extra_eth := 25.0 if SkillPaths.has(user, "ether_conduit") else 0.0
+			ap = minf(ap + current_max_ap * float(item["ap_share"]) + extra_eth, current_max_ap)
 			var gained := roundi(ap - before)
 			SpellFx.burst(self, user.global_position + Vector3(0, 1.0, 0), item["color"], 0.7)
 			Sfx.play("item_use")
 			Sfx.play_later("hp_number", 0.4)
 			_popup(user, "+%d AP" % gained, item["color"])
+			if SkillPaths.has(user, "ether_conduit") and user.focus_max > 0 and user.focus < user.focus_max:
+				user.set_focus(user.focus + 2)
+				_popup(user, "+2 FOCUS", Color(0.75, 0.55, 1.0))
 			return "%s uses an Ether: +%d AP" % [user.display_name, gained]
 		Items.REVIVE:
 			Sfx.play("item_use")
@@ -10390,7 +10660,7 @@ func _revive(member: Combatant, share: float) -> void:
 	if not casting.is_empty():
 		member.set_meta("revive_safe", casting)
 	SpellFx.heal(self, member)
-	SpellFx.ring(self, Vector3(member.global_position.x, 0.05, member.global_position.z), Items.GOLD, 1.6)
+	SpellFx.ring(self, Vector3(member.global_position.x, 0.082, member.global_position.z), Items.GOLD, 1.6)
 	Sfx.play("revive")
 	_popup(member, "REVIVED", Items.GOLD)
 	_count("revives")
@@ -10500,13 +10770,13 @@ func _update_target_marker(delta: float) -> void:
 			_snap_ally = null
 			battle_menu.target_prompt = Keybinds.fill("%s: move the marker with {move}  ({swap}: next to an ally)" % _pending_skill["name"])
 		if _snap_ally != null:
-			_target_marker.global_position = _snap_ally.global_position + Vector3(0, 0.05, 0)
+			_target_marker.global_position = _snap_ally.global_position + Vector3(0, 0.088, 0)
 			return
 		_target_marker.global_position += _camera_relative(input) * 7.0 * delta
 		_keep_marker_in_range()
 	elif not _target_choices.is_empty():
 		var chosen := _target_choices[_target_index]
-		_target_marker.global_position = chosen.global_position + Vector3(0, 0.05, 0)
+		_target_marker.global_position = chosen.global_position + Vector3(0, 0.088, 0)
 		var label := "%s: %s" % [_pending_skill["name"], chosen.display_name]
 		battle_menu.target_prompt = label + Keybinds.fill("   ({up} / {down} to change)")
 
@@ -10549,7 +10819,7 @@ func _keep_marker_in_range() -> void:
 		offset = offset.normalized() * limit
 	_target_marker.global_position = from + offset
 	arena.keep_inside(_target_marker, controlled.body_radius)
-	_target_marker.global_position.y = 0.05
+	_target_marker.global_position.y = 0.088
 
 
 func _confirm_target() -> void:
@@ -10717,7 +10987,7 @@ func _use_skill(skill: Dictionary, target: Combatant, point: Vector3) -> void:
 					ally.set_meta("rallied", true)
 					rallied.append(ally)
 					_popup(ally, "RALLIED", skill["color"])
-			SpellFx.ring(self, Vector3(user.global_position.x, 0.05, user.global_position.z), skill["color"], float(skill["radius"]))
+			SpellFx.ring(self, Vector3(user.global_position.x, 0.082, user.global_position.z), skill["color"], float(skill["radius"]))
 			message += ": " + (_names(rallied) + " get %d more AP next turn" % int(RALLY_AP) if not rallied.is_empty() else "nobody close enough")
 		"Rampart":
 			# Skill Paths: the shield planted the way they face; allies behind
@@ -10783,19 +11053,82 @@ func _use_skill(skill: Dictionary, target: Combatant, point: Vector3) -> void:
 			message += ": everyone's reach +25%, enemy attacks show early"
 		"Arcane Barrier":
 			user.add_status("arcane_barrier", 0, user)
+			user.set_meta("arcane_barrier_hits", 2 if SkillPaths.has(user, "reinforced_barrier") else 1)
 			_popup(user, "BARRIER", skill["color"])
+			if SkillPaths.has(user, "quick_barrier") and user.focus_max > 0 and user.focus < user.focus_max:
+				user.set_focus(user.focus + 1)
+				_popup(user, "+1 FOCUS", Color(0.75, 0.55, 1.0))
+		"Prism Channel":
+			user.set_meta("prism_channel", true)
+			_popup(user, "PRISM CHANNEL", skill["color"])
+			SpellFx.rings_up(self, user, skill["color"])
+			message += ": next Art can't be Countered; next combo gains +8% damage per Focus charge"
+		"Aegis Shell":
+			var r_shell := float(skill.get("radius", 5.0))
+			var sh_share := float(skill.get("shield", 0.15))
+			SpellFx.dome(self, user.global_position, SpellFx.HOLY_BLUE, minf(r_shell * 0.6, 4.0))
+			var shielded_any: Array[Combatant] = []
+			for ally in _standing(party):
+				if ally == user or ally.global_position.distance_to(user.global_position) <= r_shell:
+					var gained := ally.add_shield(ceili(ally.max_hp * sh_share), user)
+					if gained > 0 and SkillPaths.has(user, "aegis_shell_plus") and not ally.shield_stacks.is_empty():
+						ally.shield_stacks[-1]["turns"] = LASTING_WALL_TURNS
+					SpellFx.shield(self, ally)
+					_popup(ally, "+%d SHIELD" % gained, Color(0.55, 0.8, 1.0))
+					shielded_any.append(ally)
+			message += ": " + (_names(shielded_any) + " shielded" if not shielded_any.is_empty() else "nobody in range")
+		"Pensé Bridge":
+			var r_bridge := 10.0 if SkillPaths.has(user, "wide_relay") else float(skill.get("radius", 6.0))
+			var bridged: Array[Combatant] = []
+			for ally in _standing(party):
+				if ally != user and ally.global_position.distance_to(user.global_position) <= r_bridge:
+					ally.set_meta("rallied", true)
+					ally.set_meta("rallied_ap", 15.0)
+					bridged.append(ally)
+					_popup(ally, "BRIDGE +15 AP", skill["color"])
+					for e in ENCHANTS:
+						if ally.statuses.has("enchant_" + e):
+							ally.statuses["enchant_" + e]["turns"] = int(ally.statuses["enchant_" + e].get("turns", 1)) + 1
+					if SkillPaths.has(user, "siphon_relay"):
+						var h_sr := ally.heal(ceili(ally.max_hp * 0.12))
+						if h_sr > 0:
+							SpellFx.heal(self, ally)
+							_popup(ally, "+%d" % h_sr, Color(0.45, 0.95, 0.5))
+						var cleared := _clear_one_ailment(ally)
+						if cleared != "":
+							_popup(ally, "CLEARED " + cleared.to_upper(), Color(0.6, 1.0, 0.7))
+			SpellFx.ring(self, Vector3(user.global_position.x, 0.082, user.global_position.z), skill["color"], r_bridge)
+			message += ": " + (_names(bridged) + " get +15 AP next turn" if not bridged.is_empty() else "nobody close enough")
 		"Enchant":
 			var element := String(skill.get("element", "fire"))
 			_enchant(user, element, int(skill["turns"]))
 			message = "%s uses Enchant: %s on every ally" % [user.display_name, element.capitalize()]
 		"Teleport":
+			var was_near_enemy := false
+			if SkillPaths.has(user, "phase_step"):
+				for en in _standing(enemies):
+					if en.global_position.distance_to(user.global_position) <= 3.0:
+						was_near_enemy = true
+						break
 			Sfx.play("teleport")
 			if target != null and target != user:
 				user.global_position = _spot_next_to(target, user)
 				message += " next to %s" % target.display_name
+				if SkillPaths.has(user, "blink_ward"):
+					for who: Combatant in [user, target]:
+						var g: int = who.add_shield(ceili(who.max_hp * 0.12), user)
+						SpellFx.shield(self, who)
+						_popup(who, "+%d SHIELD" % g, Color(0.55, 0.8, 1.0))
+					var cl_bw := _clear_one_ailment(target)
+					if cl_bw != "":
+						_popup(target, "CLEARED " + cl_bw.to_upper(), Color(0.6, 1.0, 0.7))
 			else:
 				user.global_position = Vector3(point.x, user.global_position.y, point.z)
 				_keep_in_arena(user)
+			if was_near_enemy and SkillPaths.has(user, "phase_step"):
+				user.add_status("arcane_barrier", 0, user)
+				user.set_meta("arcane_barrier_hits", 2 if SkillPaths.has(user, "reinforced_barrier") else 1)
+				_popup(user, "PHASE BARRIER", Color(0.55, 0.8, 1.0))
 		"Shielding":
 			SpellFx.dome(self, user.global_position, SpellFx.HOLY_BLUE, 3.0)
 			for ally in _standing(party):
@@ -10936,7 +11269,7 @@ func _make_ring(radius: float, width: float, color: Color) -> MeshInstance3D:
 	node.mesh = ring_mesh
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.position.y = 0.06
+	node.position.y = 0.084
 	return node
 
 
@@ -11102,6 +11435,12 @@ func _update_ui(delta: float) -> void:
 		member.update_reach_ring(member == controlled, in_reach)
 	battle_menu.mode = _menu_mode if _party_turn() and not _game_over else BattleMenu.Mode.HIDDEN
 	for member in party:
+		var lock_t := _locked_attack_target(member) if not _game_over else null
+		var executing_now := _menu_mode == BattleMenu.Mode.EXECUTING and _exec_attacker == member and _exec_lead_in <= 0.0
+		if member.anim:
+			member.anim.attack_ready = lock_t != null and not executing_now
+		if lock_t != null and not executing_now:
+			member.face_toward(lock_t.global_position - member.global_position, delta, 540.0)
 		if member.climbs():
 			member.show_climb(_party_turn() and active == member and not _game_over)
 	if controlled != null:

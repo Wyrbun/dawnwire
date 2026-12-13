@@ -5,7 +5,7 @@ extends RefCounted
 ## screen starts it again from the beginning.
 ##
 ## Stored in the game's user data folder (user://save.cfg; on Windows
-## %APPDATA%\Godot\app_userdata\Prototype JRPG\save.cfg).
+## %APPDATA%\Godot\app_userdata\Dawnwire\save.cfg).
 
 const PATH := "user://save.cfg"
 

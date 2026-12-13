@@ -63,6 +63,8 @@ const OPEN_SHIFT_PASSES := 6
 
 func _ready() -> void:
 	var enemies_node := get_node_or_null("Enemies")
+	var decor_node := get_node_or_null("Decor")
+	var fitted_stone := decor_node is Mine2Decor or decor_node is CastleDecor
 	for node in find_children("*", "GeometryInstance3D", true, false):
 		if enemies_node and enemies_node.is_ancestor_of(node):
 			continue  # the enemies' figures have their own materials
@@ -77,7 +79,14 @@ func _ready() -> void:
 		elif node is MeshInstance3D and (node as MeshInstance3D).mesh and (node as MeshInstance3D).mesh.get_surface_count() > 0:
 			mat = (node as MeshInstance3D).get_surface_override_material(0)
 		if mat is StandardMaterial3D:
-			var ps1 := Figure.material((mat as StandardMaterial3D).albedo_color)
+			var col := (mat as StandardMaterial3D).albedo_color
+			var is_wall := node.is_in_group("wall")
+			var surf := WorldTex.surface_for_room(ground, room_name, sub_name, is_wall, col, fitted_stone)
+			var floor_y := 0.0
+			if is_wall and node is CSGBox3D:
+				var cb := node as CSGBox3D
+				floor_y = cb.global_position.y - cb.size.y * 0.5
+			var ps1 := WorldTex.material(col, surf, is_wall, floor_y)
 			if node is CSGShape3D:
 				node.set("material", ps1)
 			else:

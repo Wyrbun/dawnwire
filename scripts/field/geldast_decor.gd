@@ -30,7 +30,7 @@ const PLAZA := Vector3.ZERO
 ## Where each shop's keeper stands, facing the street (yaw 90: towards -X).
 const HEDDA_AT := [Vector3(5.4, 0, -10.0), 90.0]
 const TOBIN_AT := [Vector3(-5.9, 0, -10.0), -90.0]
-const MIRELLE_AT := [Vector3(7.05, 0, 6.2), 90.0]
+const MIRELLE_AT := [Vector3(5.45, 0, 6.2), 90.0]
 const PELL_AT := [Vector3(-6.0, 0, 9.4), -90.0]
 const OSK_AT := [Vector3(-24.6, 0, 0.0), -90.0]
 
@@ -49,9 +49,12 @@ var nav: FieldNav
 var people := {}
 var bus: Node3D
 var busy := false
+var _transport_stop: Dictionary = {}
 
 
 func _ready() -> void:
+	if get_parent() is FieldRoom:
+		(get_parent() as FieldRoom).music = "geldast_town"
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9120
 	_ground(rng)
@@ -66,6 +69,29 @@ func _ready() -> void:
 	_castle_beyond()
 	_gate_bars()
 	_people()
+	if FieldState.flag(TransportService.FLAG) and FieldState.flag("geldast_arrival"):
+		_transport_stop = TransportService.spawn_stop(self, {
+			"town_id": "geldast",
+			"bus_pos": STOP,
+			"bus_yaw_deg": 0.0,
+			"driver_pos": STOP + Vector3(-2.2, 0.0, -0.4),
+			"driver_yaw_deg": 90.0,
+			"disembark_spot": Vector3(1.6, 0.0, 20.0),
+			"disembark_yaw_deg": 0.0,
+			"arrive_from": Vector3(0.0, 0.0, GATE_S.z + 10.0),
+			"arrive_mid": Vector3(0.0, 0.0, GATE_S.z - 2.4),
+			"arrive_yaw_deg": 0.0,
+			"depart_mid": Vector3(0.0, 0.0, 23.2),
+			"depart_mid_yaw": 150.0,
+			"depart_end": Vector3(0.0, 0.0, GATE_S.z + 11.0),
+			"depart_yaw_deg": 180.0,
+			"cam_board_pos": Vector3(-1.8, 2.7, 16.4),
+			"cam_board_look": Vector3(4.0, 1.2, 20.0),
+			"cam_exit_pos": Vector3(-4.2, 4.0, 16.5),
+			"cam_exit_look": Vector3(1.2, 1.2, 26.5),
+			"cam_arrive_pos": Vector3(-4.5, 4.2, 14.5),
+			"cam_arrive_look": Vector3(2.2, 1.2, 22.8),
+		})
 	_build_nav.call_deferred()
 
 
@@ -83,9 +109,19 @@ func _solid(size: Vector3, at: Vector3, yaw := 0.0) -> CSGBox3D:
 # --- The ground, the streets, the wall ------------------------------------------
 
 func _ground(rng: RandomNumberGenerator) -> void:
-	# Packed earth, the two streets paved with old road slabs, the plaza with
-	# cracked concrete.
-	Props.box(self, Vector3(HALF * 2.0 + 30, 0.4, HALF * 2.0 + 30), Vector3(0, -0.21, 0), EARTH)
+	# Wide green grass horizon skirt outside Geldast's walls so the town sits in
+	# the Southern Geldast Fields instead of floating over a dirt void.
+	var skirt := Props.tbox(self, Vector3(260.0, 0.2, 260.0), Vector3(0, -0.18, 0), Color(0.30, 0.38, 0.24), "grass")
+	skirt.name = "HorizonSkirt"
+	# Packed earth inside the town walls (matching the 60x60 perimeter).
+	Props.box(self, Vector3(HALF * 2.0 + 0.6, 0.4, HALF * 2.0 + 0.6), Vector3(0, -0.21, 0), EARTH)
+	# Cracked asphalt highway & verge cues continuing south out of the South Gate
+	# into Southern Geldast Fields (matches fields_causeway's north approach).
+	Props.road(self, Vector3(0, 0.0, 80.0), 50.0, 6.2, rng, 0.15, true)
+	Props.grass(self, Vector3(-12.0, 0, 42.0), Vector2(14.0, 20.0), 28, rng)
+	Props.grass(self, Vector3(12.0, 0, 42.0), Vector2(14.0, 20.0), 28, rng)
+	for vz: float in [36.5, 44.0]:
+		Props.tbox(self, Vector3(0.65, 0.85, 5.2), Vector3(-4.2, 0.425, vz), Props.CONCRETE, "concrete", Vector3.ZERO, true)
 	# The streets: one worn surface each, a few cracks and patches on it.
 	var paving := Props.ASPHALT.lerp(EARTH, 0.25)
 	Props.box(self, Vector3(6.0, 0.06, HALF * 2.0), Vector3(0, 0.02, 0), paving)
@@ -124,10 +160,12 @@ func _town_wall(rng: RandomNumberGenerator) -> void:
 			if absf(mid) > 3.4:
 				var h := rng.randf_range(3.0, 4.2)
 				var col := SHEET.lerp(Props.RUST, rng.randf() * 0.6).darkened(rng.randf() * 0.15)
-				Props.box(w, Vector3(piece, h, 0.3), Vector3(mid, h / 2.0, -HALF), col, Vector3(rng.randf_range(-3, 3), 0, rng.randf_range(-2, 2)))
+				Props.tbox(w, Vector3(piece, h, 0.3), Vector3(mid, h / 2.0, -HALF), col, "corrugated", Vector3(rng.randf_range(-3, 3), 0, rng.randf_range(-2, 2)), true)
 				if rng.randf() < 0.3:
 					# A car on end, bonnet up, as part of the wall.
-					Props.box(w, Vector3(1.7, 3.6, 0.6), Vector3(mid, 1.8, -HALF + 0.5), Props.RUST.lerp(Props.OLIVE, rng.randf()))
+					var c_col := Props.RUST.lerp(Props.OLIVE, rng.randf())
+					Props.tbox(w, Vector3(1.7, 3.6, 0.6), Vector3(mid, 1.8, -HALF + 0.5), c_col, "rust", Vector3.ZERO, true)
+					Props.box(w, Vector3(1.3, 0.65, 0.12), Vector3(mid, 2.35, -HALF + 0.82), Props.WINDOW)
 			x += piece
 		# Posts every so often.
 		for k in 9:
@@ -219,8 +257,10 @@ func _weapon_bus() -> void:
 	var at := Vector3(8.4, 0, -10.0)
 	var b := Props.node(self, at, 0)
 	b.name = "WeaponShop"
-	Props.box(b, Vector3(2.6, 2.4, 9.6), Vector3(0.2, 1.6, 0), BUS_YELLOW.darkened(0.08))
-	Props.box(b, Vector3(2.65, 0.4, 9.7), Vector3(0.2, 0.5, 0), Color(0.22, 0.22, 0.22))
+	Props.tbox(b, Vector3(2.6, 2.4, 9.6), Vector3(0.2, 1.6, 0), BUS_YELLOW.darkened(0.08), "hull", Vector3.ZERO, false, true)
+	Props.tbox(b, Vector3(2.74, 0.18, 9.75), Vector3(0.2, 2.86, 0), BUS_YELLOW.darkened(0.25), "corrugated", Vector3.ZERO, false, true)
+	Props.tbox(b, Vector3(2.65, 0.4, 9.7), Vector3(0.2, 0.5, 0), Color(0.22, 0.22, 0.22), "rust", Vector3.ZERO, false, true)
+	Props.tbox(b, Vector3(0.08, 0.72, 1.8), Vector3(-1.12, 0.9, 2.2), Props.RUST, "corrugated", Vector3.ZERO, false, true)
 	# The cut-open side: a dark opening with a counter.
 	Props.box(b, Vector3(0.1, 1.3, 6.6), Vector3(-1.12, 1.9, 0), Color(0.12, 0.1, 0.09))
 	Props.box(b, Vector3(0.6, 0.12, 6.6), Vector3(-1.35, 1.2, 0), WOOD)
@@ -255,9 +295,11 @@ func _armour_containers() -> void:
 	var at := Vector3(-8.6, 0, -10.0)
 	var c := Props.node(self, at, 0)
 	c.name = "ArmourShop"
-	Props.box(c, Vector3(2.5, 2.6, 6.2), Vector3(0, 1.3, 0), CONTAINER_BLUE)
+	Props.tbox(c, Vector3(2.5, 2.6, 6.2), Vector3(0, 1.3, 0), CONTAINER_BLUE, "corrugated", Vector3.ZERO, true, true)
+	Props.box(c, Vector3(2.62, 0.14, 6.32), Vector3(0, 2.62, 0), CONTAINER_BLUE.darkened(0.28))
 	var top_c := Props.node(c, Vector3(0.1, 3.9, 0.2), 3.0)
-	Props.box(top_c, Vector3(2.5, 2.6, 6.2), Vector3.ZERO, CONTAINER_RED)
+	Props.tbox(top_c, Vector3(2.5, 2.6, 6.2), Vector3.ZERO, CONTAINER_RED, "corrugated", Vector3.ZERO, false, true)
+	Props.box(top_c, Vector3(2.62, 0.14, 6.32), Vector3(0, 1.32, 0), CONTAINER_RED.darkened(0.28))
 	# Ribs on their sides.
 	for k in 9:
 		Props.box(c, Vector3(2.56, 2.5, 0.06), Vector3(0, 1.3, -2.8 + k * 0.7), CONTAINER_BLUE.darkened(0.15))
@@ -285,7 +327,7 @@ func _armour_containers() -> void:
 ## trays of trinkets inside and on a table, strings of them hung from a
 ## pole, a cloth awning.
 func _charm_car(rng: RandomNumberGenerator) -> void:
-	var at := Vector3(8.6, 0, 6.6)
+	var at := Vector3(8.85, 0, 6.6)
 	var car := Props.car(self, at, -90, Color(0.42, 0.36, 0.3), rng, false)
 	car.name = "CharmShop"
 	# The boot lid up, the trays.
@@ -294,7 +336,7 @@ func _charm_car(rng: RandomNumberGenerator) -> void:
 		Props.box(car, Vector3(0.5, 0.08, 0.4), Vector3(-0.55 + k * 0.55, 0.92, -1.9), WOOD)
 		for j in 4:
 			Props.ball(car, 0.04, Vector3(-0.7 + k * 0.55 + j * 0.1, 0.99, -1.9), [Color(0.7, 0.6, 0.35), Color(0.45, 0.6, 0.6), Color(0.6, 0.4, 0.4), Props.STEEL][(k + j) % 4], 4)
-	var table := at + Vector3(-2.4, 0, 0)
+	var table := at + Vector3(-2.35, 0, 0)
 	Props.box(self, Vector3(0.9, 0.08, 2.0), table + Vector3(0, 0.85, 0), WOOD)
 	for z in [-0.85, 0.85]:
 		Props.box(self, Vector3(0.7, 0.85, 0.08), table + Vector3(0, 0.42, z), WOOD.darkened(0.2))
@@ -321,11 +363,14 @@ func _inn() -> void:
 	for k in 3:
 		var z := -6.2 + k * 6.2
 		var col := TRAIN.lerp(Props.RUST, 0.15 * k)
-		Props.box(inn, Vector3(2.8, 2.6, 5.6), Vector3(0, 1.8, z), col)
-		Props.box(inn, Vector3(3.0, 0.25, 5.8), Vector3(0, 3.2, z), col.darkened(0.25))
-		Props.box(inn, Vector3(2.9, 0.4, 5.7), Vector3(0, 0.35, z), Color(0.18, 0.18, 0.19))
+		Props.tbox(inn, Vector3(2.8, 2.6, 5.6), Vector3(0, 1.8, z), col, "hull", Vector3.ZERO, true, true)
+		Props.tbox(inn, Vector3(3.02, 0.26, 5.82), Vector3(0, 3.2, z), col.darkened(0.25), "corrugated", Vector3.ZERO, false, true)
+		Props.tbox(inn, Vector3(1.4, 0.24, 4.4), Vector3(0, 3.44, z), col.darkened(0.32), "metal", Vector3.ZERO, false, true)
+		Props.tbox(inn, Vector3(2.9, 0.4, 5.7), Vector3(0, 0.35, z), Color(0.18, 0.18, 0.19), "metal", Vector3.ZERO, false, true)
 		for w in 3:
-			Props.glow(inn, Vector3(0.06, 0.7, 0.9), Vector3(1.42, 2.1, z - 1.8 + w * 1.8), Props.LAMP.darkened(0.25))
+			var wz := z - 1.8 + float(w) * 1.8
+			Props.box(inn, Vector3(0.08, 0.84, 1.04), Vector3(1.40, 2.1, wz), Props.STEEL_DARK)
+			Props.glow(inn, Vector3(0.06, 0.68, 0.88), Vector3(1.43, 2.1, wz), Props.LAMP.darkened(0.25))
 		# A door and steps (the middle carriage's is the way in).
 		Props.box(inn, Vector3(0.08, 1.9, 0.9), Vector3(1.43, 1.5, z + 2.3), WOOD.darkened(0.2))
 		Props.box(inn, Vector3(0.6, 0.25, 1.0), Vector3(1.75, 0.12, z + 2.3), WOOD)
@@ -351,18 +396,21 @@ func _houses(rng: RandomNumberGenerator) -> void:
 	# The plane halves, north-west and south-east.
 	for h in [[Vector3(-19.0, 0, -18.0), 20.0], [Vector3(19.0, 0, 18.0), 200.0]]:
 		var p := Props.node(self, h[0], h[1])
-		Props.cyl(p, 1.8, 1.8, 9.0, Vector3(0, 1.9, 0), Color(0.6, 0.6, 0.58), Vector3(90, 0, 0), 10)
+		Props.tcyl(p, 1.8, 1.8, 9.0, Vector3(0, 1.9, 0), Color(0.6, 0.6, 0.58), "hull", Vector3(90, 0, 0), 10, true)
+		for r_k in 4:
+			Props.cyl(p, 1.84, 1.84, 0.12, Vector3(0, 1.9, -3.2 + float(r_k) * 2.1), Color(0.42, 0.43, 0.42), Vector3(90, 0, 0), 10)
 		for k in 5:
-			Props.glow(p, Vector3(0.1, 0.4, 0.45), Vector3(1.78, 2.3, -3.2 + k * 1.5), Props.LAMP.darkened(0.25))
-		Props.box(p, Vector3(0.12, 1.6, 0.9), Vector3(1.8, 1.4, 1.5), WOOD.darkened(0.2))
-		Props.box(p, Vector3(4.2, 0.12, 2.0), Vector3(2.6, 3.0, 0), Props.CLOTH, Vector3(0, 0, -18))
+			Props.box(p, Vector3(0.08, 0.48, 0.54), Vector3(1.75, 2.3, -3.2 + k * 1.5), Props.STEEL_DARK)
+			Props.glow(p, Vector3(0.1, 0.38, 0.42), Vector3(1.79, 2.3, -3.2 + k * 1.5), Props.LAMP.darkened(0.25))
+		Props.tbox(p, Vector3(0.12, 1.6, 0.9), Vector3(1.8, 1.4, 1.5), WOOD.darkened(0.2), "wood", Vector3.ZERO, false, true)
+		Props.tbox(p, Vector3(4.2, 0.12, 2.0), Vector3(2.6, 3.0, 0), Props.CLOTH, "cloth", Vector3(0, 0, -18), false, true)
 		_solid(Vector3(3.8, 3.8, 9.2), (h[0] as Vector3) + Vector3(0, 1.9, 0), h[1])
 	# Container stacks: north-east and south-west corners, west side.
 	for c in [[Vector3(19.0, 0, -18.0), 0.0, 2], [Vector3(-19.5, 0, 18.5), 90.0, 3], [Vector3(-19.0, 0, -6.5), 90.0, 2], [Vector3(19.5, 0, 6.0), 0.0, 1]]:
 		var n := Props.node(self, c[0], c[1])
 		for k in int(c[2]):
 			var col: Color = [CONTAINER_RED, CONTAINER_BLUE, CONTAINER_GREEN][(k + int(c[1])) % 3]
-			Props.box(n, Vector3(2.5, 2.6, 6.2), Vector3(0.15 * (k % 2), 1.3 + k * 2.6, 0.2 * k), col, Vector3(0, k * 4.0, 0))
+			Props.tbox(n, Vector3(2.5, 2.6, 6.2), Vector3(0.15 * (k % 2), 1.3 + k * 2.6, 0.2 * k), col, "corrugated", Vector3(0, k * 4.0, 0), k == 0, true)
 			for w in 2:
 				Props.glow(n, Vector3(0.06, 0.6, 0.8), Vector3(1.26 + 0.15 * (k % 2), 1.5 + k * 2.6, -1.4 + w * 2.8), Props.LAMP.darkened(0.3))
 		Props.box(n, Vector3(0.1, 2.0, 0.9), Vector3(1.26, 1.0, 2.2), WOOD.darkened(0.2))
@@ -398,9 +446,9 @@ func _castle_beyond() -> void:
 	t.name = "CastleTower"
 	# Sunk in the earth to its middle floors: a mound round its foot, the
 	# top broken off unevenly, patched with scrap sheet and timber scaffolds.
-	Props.box(t, Vector3(26, 40, 18), Vector3(0, 20, 0), TOWER)
-	Props.box(t, Vector3(14, 8, 18), Vector3(-6, 44, 0), TOWER.lightened(0.04))
-	Props.box(t, Vector3(8, 4, 18), Vector3(5, 42, 0), TOWER.lightened(0.02))
+	Props.tbox(t, Vector3(26, 40, 18), Vector3(0, 20, 0), TOWER, "concrete", Vector3.ZERO, true)
+	Props.tbox(t, Vector3(14, 8, 18), Vector3(-6, 44, 0), TOWER.lightened(0.04), "concrete")
+	Props.tbox(t, Vector3(8, 4, 18), Vector3(5, 42, 0), TOWER.lightened(0.02), "concrete")
 	# Stepped concrete chunks along the broken roofline so the break reads jagged.
 	Props.box(t, Vector3(4.5, 2.4, 16.5), Vector3(-10.5, 48.6, 0.2), TOWER.darkened(0.06), Vector3(0, 0, 5))
 	Props.box(t, Vector3(3.8, 2.6, 17.0), Vector3(1.6, 45.0, 0.1), TOWER.darkened(0.08), Vector3(0, 0, -8))
@@ -483,8 +531,8 @@ func _people() -> void:
 	people["pell"] = _person(PELL_AT, {"species": "bear", "outfit": "apron", "build": "stout", "height": 1.12, "hat": "none",
 			"cloth": Color(0.45, 0.38, 0.34), "cloth2": Color(0.6, 0.56, 0.5), "tool": "none", "child": false,
 			"fur": Color(0.45, 0.33, 0.24)})
-	people["osk"] = _person(OSK_AT, {"species": "otter", "outfit": "armor", "build": "average", "height": 1.0, "hat": "none",
-			"cloth": Npc.KINGDOM_BLUE, "cloth2": Npc.STEEL.darkened(0.3), "tool": "spear", "child": false})
+	people["osk"] = _person(OSK_AT, {"species": "otter", "outfit": "armor", "rank": "warden", "build": "average", "height": 1.05, "hat": "none",
+			"cloth": Npc.KINGDOM_RED, "cloth2": Npc.KINGDOM_RED.darkened(0.28), "tool": "spear", "child": false})
 	# A guard with him at the barricade, and two at the north gate.
 	people["harbor_guard"] = _person([GATE_W + Vector3(4.2, 0, 2.6), -90.0], Npc.soldier_look(91, {"tool": "spear"}))
 	people["gate_n_w"] = _person([GATE_N + Vector3(-2.2, 0, 1.4), 180.0], Npc.soldier_look(92, {"tool": "spear"}))
@@ -538,6 +586,8 @@ func field_enter(f: FieldScene) -> void:
 		_arrival.call_deferred()
 	elif before:
 		_party_at_the_gate()
+	else:
+		TransportService.play_arrival_if_pending.call_deferred(f, _transport_stop)
 
 
 ## Their lines (Thiago approved, 9 Dec). The shops themselves come next;
@@ -664,7 +714,7 @@ func stay_the_night(f: FieldScene) -> void:
 	FieldState.respawn_room = (get_parent() as Node).scene_file_path
 	FieldState.respawn_entry = INN_ENTRY
 	stayed = true
-	await get_tree().create_timer(0.8).timeout
+	await InnRestScene.play_note_writing(f, self)
 	await f._fade_to(0.0)
 	f.show_message("HP restored. Your Potions, Ethers and Revives are topped up.")
 

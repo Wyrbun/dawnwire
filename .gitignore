@@ -12,3 +12,16 @@ backups/
 
 # Gemini Folder
 Gemini Stuff/
+
+# Godot 4 cache & local editor state
+.godot/
+*.translation
+export_presets.cfg
+
+# Patch zips & temporary diff exports
+*.zip
+review.diff
+
+# OS clutter
+Thumbs.db
+.DS_Store

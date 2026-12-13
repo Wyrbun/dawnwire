@@ -67,7 +67,7 @@ const RUN_SHARE := 0.6
 ## facing and the direction to the enemy).
 const SWING_SECONDS := 0.38
 const SWING_LANDS := 0.13
-const SWING_REACH := 1.0
+const SWING_REACH := 1.4
 const SWING_ARC_DOT := 0.3
 ## How a fight starts.
 const AMBUSH := "ambush"
@@ -98,6 +98,12 @@ var pause_menu: PauseMenu = null
 var field_menu: FieldMenu = null
 ## True between rooms (no steering, doors ignored).
 var changing := false
+var _leaving_to_battle := false
+## When valid, enemy spotting or touch invokes this callback instead of starting a fight
+## (used for Estar's stealth PoV section inside the Bandit Camp).
+var stealth_caught_cb: Callable = Callable()
+var _saved_leader: FieldWalker = null
+var _solo_walker: FieldWalker = null
 ## Rooms entered so far this visit (tests and, later, the play-test log).
 var rooms_entered := 0
 ## The room's enemies (FieldEnemy).
@@ -112,6 +118,8 @@ var _swing_pending := -1.0
 var _env: Environment
 var _sun: DirectionalLight3D
 var _fade: ColorRect
+var _cam_fade: ColorRect = null
+var _cam_fade_tween: Tween = null
 var _screen: ColorRect
 var _banner: Label
 var _banner_left := 0.0
@@ -215,7 +223,8 @@ func _ready() -> void:
 			place_party(PrologueSave.place["at"], PrologueSave.place["face"])
 			PrologueSave.place = {}
 	_fade.color.a = 1.0
-	_fade_to(0.0)
+	if not _decor_holds_fade():
+		_fade_to(0.0)
 	if start_hook != "":
 		var hook := start_hook
 		start_hook = ""
@@ -287,11 +296,19 @@ func _build_ui() -> void:
 	var fade_layer := CanvasLayer.new()
 	fade_layer.layer = 8
 	add_child(fade_layer)
+	_cam_fade = ColorRect.new()
+	_cam_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_cam_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cam_fade.color = Color(0, 0, 0, 0)
+	fade_layer.add_child(_cam_fade)
 	_fade = ColorRect.new()
 	_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fade.color = Color(0, 0, 0, 0)
 	fade_layer.add_child(_fade)
+	camera.is_screen_black = func() -> bool:
+		return (_fade != null and _fade.color.a >= 0.90) or (_cam_fade != null and _cam_fade.color.a >= 0.90)
+	camera.cut_fade = _camera_cut_fade
 	var talk_layer := CanvasLayer.new()
 	talk_layer.layer = 6
 	add_child(talk_layer)
@@ -356,7 +373,7 @@ func _physics_process(delta: float) -> void:
 			else:
 				walker.place(leader.global_position + Vector3(0, 0.05, 0), leader.facing)
 	var input := Vector2.ZERO
-	if not changing and not get_tree().paused:
+	if not changing and not in_scene and not get_tree().paused:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		if InputMap.has_action("sneak") and Input.is_action_pressed("sneak"):
 			input *= SNEAK_SHARE
@@ -388,6 +405,8 @@ func _process(delta: float) -> void:
 	PrologueSave.play_time += delta  # (not while paused: the field stops)
 	_update_talk_marker(delta)
 	_ambient_chatter()
+	if chatter_ui and talk_ui:
+		chatter_ui.visible = (talk_ui.text == "")
 	_wrong_way(delta)
 	# The sword goes away a few seconds after Wyr's last swing.
 	if _drawn_left > 0.0 and not in_scene and not changing:
@@ -405,10 +424,13 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("menu") and not changing and not get_tree().paused:
+	if event.is_action_pressed("menu") and not changing and not in_scene and not get_tree().paused and _solo_walker == null:
 		field_menu.open()
 		get_viewport().set_input_as_handled()
-	elif (event.is_action_pressed("use_tool") or event.is_action_pressed("switch_tool")) and not changing and not in_scene and not get_tree().paused:
+	elif event.is_action_pressed("use_tool") and not changing and not in_scene and not get_tree().paused and stealth_caught_cb.is_valid() and _room_confirm_verb() != "":
+		room.get_node("Decor").call("on_confirm", self)
+		get_viewport().set_input_as_handled()
+	elif (event.is_action_pressed("use_tool") or event.is_action_pressed("switch_tool")) and not changing and not in_scene and not get_tree().paused and not stealth_caught_cb.is_valid():
 		# Tools have their own buttons (Confirm stays for talking and the sword).
 		if event.is_action_pressed("use_tool"):
 			tools.press_use()  # the bag aims while it's held
@@ -430,7 +452,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Seconds the sword stays out after Wyr's last swing, then it's put away.
 const KEEP_DRAWN := 3.0
 ## How long drawing takes before a swing.
-const DRAW_SECONDS := 0.32
+const DRAW_SECONDS := 0.18
 var _drawn_left := 0.0
 
 
@@ -438,8 +460,8 @@ var _drawn_left := 0.0
 ## sword away, Wyr draws it first (quickly), and puts it away again a few
 ## seconds after the last swing.
 func swing() -> void:
-	if leader.swing_left > 0.0 or changing or not room.dungeon:
-		return  # no swinging a sheathed sword at the camp
+	if leader.swing_left > 0.0 or changing or not room.dungeon or stealth_caught_cb.is_valid():
+		return  # no swinging a sheathed sword at the camp or during solo stealth
 	if Actor.is_sheathed(leader.figure):
 		leader.swing_left = SWING_SECONDS + DRAW_SECONDS
 		await Actor.draw_weapon(leader.figure, true, DRAW_SECONDS)
@@ -485,6 +507,9 @@ func _swing_lands() -> void:
 func engage(enemy: FieldEnemy, how: String) -> void:
 	if enemy.gone or changing or enemy.alarm_only:
 		return
+	if stealth_caught_cb.is_valid():
+		stealth_caught_cb.call(enemy)
+		return
 	last_engagement = [enemy, how]
 	engaged.emit(enemy, how)
 	if fights_on:
@@ -517,16 +542,26 @@ func show_message(text: String, seconds := 2.5) -> void:
 	_message.modulate.a = 1.0
 
 
-## Walks through a door: fade out, swap rooms, fade in.
-func go_to(path: String, entry_name: String) -> void:
-	if changing:
+## Walks through a door (or transitions from a scene/interaction when `from_scene` is true):
+## fade out, swap rooms, fade in.
+func go_to(path: String, entry_name: String, from_scene := false) -> void:
+	if changing and not from_scene:
 		return
 	changing = true
 	_set_frozen(true)
+	if from_scene:
+		talk_ui.clear()
+		talk_ui.anchor = null
+		talk_ui.bars = 0.0
+		in_scene = false
 	await _fade_to(1.0)
+	if from_scene:
+		camera.release_shot(true)
 	_load_room(path, entry_name)
-	await _fade_to(0.0)
-	_set_frozen(false)
+	if not _decor_holds_fade():
+		await _fade_to(0.0)
+		if not in_scene:
+			_set_frozen(false)
 
 
 func _load_room(path: String, entry_name: String) -> void:
@@ -545,6 +580,20 @@ func _load_room(path: String, entry_name: String) -> void:
 	_env.ambient_light_color = room.ambient
 	_env.ambient_light_energy = room.ambient_energy
 	_sun.light_energy = room.sun_energy
+	# Classic PS1 distance fog for outdoor rooms so extended terrain & vistas
+	# dissolve smoothly into the sky instead of cutting off into a void.
+	var outdoor := room.background.v > 0.25 and room.sun_energy > 0.2
+	_env.fog_enabled = outdoor
+	if outdoor:
+		_env.fog_mode = Environment.FOG_MODE_DEPTH
+		_env.fog_light_color = room.background
+		_env.fog_light_energy = 1.0
+		_env.fog_sun_scatter = 0.0
+		_env.fog_aerial_perspective = 0.0
+		_env.fog_density = 1.0
+		_env.fog_depth_curve = 1.15
+		_env.fog_depth_begin = 28.0
+		_env.fog_depth_end = 92.0
 	for door in room.doors():
 		door.entered_by_leader.connect(_on_door)
 	enemies = []
@@ -556,12 +605,21 @@ func _load_room(path: String, entry_name: String) -> void:
 	for enemy in enemies:
 		enemy.leader = leader
 		enemy.touched.connect(func(e: FieldEnemy): engage(e, CAUGHT))
-		enemy.spotted.connect(func(_e: FieldEnemy): Sfx.play("counter_ready"))
-	# A fight here was won: its automatons and sentries are switched off.
+		enemy.spotted.connect(func(e: FieldEnemy):
+			if stealth_caught_cb.is_valid():
+				stealth_caught_cb.call(e)
+			else:
+				Sfx.play("counter_ready"))
+	# A fight here was won: clear the room's constructs instead of leaving
+	# static, uninteractable models standing in the field.
 	if FieldState.flag(CONSTRUCTS_OFF + path):
+		var kept: Array[FieldEnemy] = []
 		for enemy in enemies:
 			if enemy.is_construct():
-				enemy.switch_off()
+				enemy.remove()
+			else:
+				kept.append(enemy)
+		enemies = kept
 	_last_entry = entry_name
 	_ambient_next = {}
 	if chatter_ui:
@@ -569,7 +627,17 @@ func _load_room(path: String, entry_name: String) -> void:
 	var spot := room.entry(entry_name)
 	var at := spot.global_position if spot else Vector3.ZERO
 	var face := spot.global_rotation.y if spot else 0.0
-	place_party(at, face)
+	if _solo_walker != null and is_instance_valid(_solo_walker):
+		_solo_walker.place(at, face)
+		leader = _solo_walker
+		camera.target = _solo_walker
+		for w in party:
+			w.visible = false
+			w.frozen = true
+			w.collision_layer = 0
+			w.collision_mask = 0
+	else:
+		place_party(at, face)
 	# The room's own goings-on (the camp's scenes and people).
 	var decor := room.get_node_or_null("Decor")
 	if decor and decor.has_method("field_enter"):
@@ -625,6 +693,97 @@ func place_party(at: Vector3, face: float) -> void:
 
 ## Everyone where they were (after a fight): the leader on the first spot,
 ## the followers on theirs, the trail running through them.
+## Temporarily swaps control to a solo character (e.g. Estar's stealth PoV in the Bandit Camp)
+## while hiding and freezing the regular party. Any enemy detection triggers `on_caught`.
+func begin_solo_pov(scene_path: String, at: Vector3, face: float, on_caught: Callable, solo_name := "") -> FieldWalker:
+	if _solo_walker != null:
+		end_solo_pov()
+	_saved_leader = leader
+	for w in party:
+		w.frozen = true
+		w.visible = false
+		w.collision_layer = 0
+		w.collision_mask = 0
+	_solo_walker = FieldWalker.make(load(scene_path), true)
+	add_child(_solo_walker)
+	Face.attach(_solo_walker.figure, false, false)
+	_solo_walker.idle_ok = func(): return not in_scene and not changing
+	_solo_walker.place(at, face)
+	_solo_walker.frozen = in_scene or changing
+	if _solo_walker.figure:
+		if solo_name != "":
+			_solo_walker.figure.display_name = solo_name
+		Actor.sheathe(_solo_walker.figure, true)
+	leader = _solo_walker
+	camera.target = _solo_walker
+	if not camera.shot_on:
+		camera.snap_to_target()
+	stealth_caught_cb = on_caught
+	for e in enemies:
+		if is_instance_valid(e):
+			e.leader = _solo_walker
+			e.suspicion_seconds = 0.62
+	return _solo_walker
+
+
+## Restores control to the regular party after a solo PoV section.
+func end_solo_pov() -> void:
+	stealth_caught_cb = Callable()
+	if _solo_walker != null and is_instance_valid(_solo_walker):
+		_solo_walker.queue_free()
+	_solo_walker = null
+	if _saved_leader != null and is_instance_valid(_saved_leader):
+		leader = _saved_leader
+	_saved_leader = null
+	for w in party:
+		if is_instance_valid(w):
+			w.visible = true
+			w.collision_layer = 2
+			w.collision_mask = 1
+			w.frozen = in_scene or changing
+	camera.target = leader
+	if not camera.shot_on:
+		camera.snap_to_target()
+	for e in enemies:
+		if is_instance_valid(e):
+			e.leader = leader
+			e.suspicion_seconds = 0.0
+
+
+## Permanently adds a new party member to FieldState (if not already present) and spawns
+## their live follower FieldWalker behind the leader.
+func add_party_member(scene_path: String, member_name: String, look := {}) -> FieldWalker:
+	if FieldState.names.has(member_name):
+		var idx := FieldState.names.find(member_name)
+		return party[idx] if idx < party.size() else null
+	FieldState.party.append(scene_path)
+	FieldState.looks.append(look)
+	FieldState.names.append(member_name)
+	FieldState.hp.append(-1)
+	FieldState.ap.append(-1)
+	var i := party.size()
+	var walker := FieldWalker.make(load(scene_path), false)
+	add_child(walker)
+	if walker.figure:
+		walker.figure.display_name = member_name
+	if not look.is_empty():
+		Npc.restyle(walker.figure, look)
+	Face.attach(walker.figure, walker.figure.class_id == "knight", false)
+	walker.idle_ok = func(): return not in_scene and not changing
+	walker.leader = leader
+	walker.follow_distance = SPACING * i
+	walker.slot = i - 1
+	walker.frozen = in_scene or changing
+	if walker.figure:
+		Actor.sheathe(walker.figure, true)
+	party.append(walker)
+	leader.followers = party.size() - 1
+	var behind := leader.global_position - leader.flat_forward() * (SPACING * i)
+	walker.place(behind + Vector3(0, 0.05, 0), leader.facing)
+	walker.hold_till_leader_moves = true
+	return walker
+
+
 func place_party_at(spots: Array, face: float) -> void:
 	leader.place(spots[0], face)
 	var back: Array = []
@@ -787,23 +946,45 @@ func chatter(lines: Array, chatting: Array = []) -> void:
 		if is_instance_valid(c):
 			(c as Node).set_meta("chatting", true)
 	for l in lines:
+		while id == _chatter_id and talk_ui and talk_ui.text != "":
+			await get_tree().process_frame
 		if id != _chatter_id:
 			break
-		var who := l[0] as Combatant
-		if not is_instance_valid(who):
+		var who: Combatant = null
+		var line_text := ""
+		var voice := "default"
+		var speaker := ""
+		var expr := ""
+		var allow_unanchored := false
+		if l is Dictionary:
+			who = l.get("who", null) as Combatant
+			line_text = String(l.get("line", ""))
+			voice = String(l.get("voice", "default"))
+			speaker = String(l.get("speaker", ""))
+			expr = String(l.get("expression", ""))
+			allow_unanchored = true
+		else:
+			who = l[0] as Combatant
+			line_text = String(l[1])
+			if l.size() > 2:
+				expr = String(l[2])
+		if not allow_unanchored and not is_instance_valid(who):
 			continue
-		var body := who.get_node_or_null("Body") as Node3D
-		var head := body.find_child("Head", true, false) as Node3D if body else null
 		chatter_ui.camera = camera
-		chatter_ui.anchor = head if head else who
-		chatter_ui.anchor_lift = 0.62 * (body.scale.y if body else 1.0) if head else 2.2
-		chatter_ui.say(String(l[1]), "default", "")
-		if Face.of(who) and l.size() > 2:
-			Face.of(who).show_expression(String(l[2]))
-		await get_tree().create_timer(String(l[1]).length() / CutsceneUI.TYPE_SPEED + 1.8).timeout
+		if is_instance_valid(who):
+			var body := who.get_node_or_null("Body") as Node3D
+			var head := body.find_child("Head", true, false) as Node3D if body else null
+			chatter_ui.anchor = head if head else who
+			chatter_ui.anchor_lift = 0.62 * (body.scale.y if body else 1.0) if head else 2.2
+			if Face.of(who) and expr != "":
+				Face.of(who).show_expression(expr)
+		else:
+			chatter_ui.anchor = null
+		chatter_ui.say(line_text, voice, speaker)
+		await get_tree().create_timer(line_text.length() / CutsceneUI.TYPE_SPEED + 1.8, false).timeout
 		if id == _chatter_id:
 			chatter_ui.clear()
-			await get_tree().create_timer(0.35).timeout
+			await get_tree().create_timer(0.35, false).timeout
 	for c in chatting:
 		if is_instance_valid(c):
 			(c as Node).remove_meta("chatting")
@@ -875,11 +1056,13 @@ var _stilled: Array = []
 func scene_begin(letterbox := true, gather_party := true) -> void:
 	in_scene = true
 	scene_is_chat = not letterbox
-	stop_chatter()
+	if letterbox:
+		stop_chatter()
 	talk_ui.remark = false
 	_remark_left = 0.0
+	var already_black := _fade != null and _fade.color.a >= 0.95
 	var gather := 0.0
-	if letterbox and gather_party:
+	if letterbox and gather_party and not already_black:
 		gather = _gather_party()
 	_set_frozen(true)
 	for walker in party:
@@ -887,11 +1070,15 @@ func scene_begin(letterbox := true, gather_party := true) -> void:
 	talk_ui.clear()
 	talk_ui.camera = camera
 	if letterbox:
-		var tween := create_tween()
-		tween.tween_property(talk_ui, "bars", 1.0, 0.35)
-		await tween.finished
-		if gather > 0.35:
-			await get_tree().create_timer(gather - 0.35 + 0.15).timeout
+		if already_black:
+			# Screen is already black (post-battle / transition cutscene): snap bars ready.
+			talk_ui.bars = 1.0
+		else:
+			var tween := create_tween()
+			tween.tween_property(talk_ui, "bars", 1.0, 0.35)
+			await tween.finished
+			if gather > 0.35:
+				await get_tree().create_timer(gather - 0.35 + 0.15).timeout
 
 
 ## For a story scene the others step up beside Wyr (Albert on the left,
@@ -935,12 +1122,41 @@ func _gather_party() -> float:
 	return longest
 
 
+## Distance / detour thresholds past which walk_party_to() briefly fades to
+## black and places the party cleanly instead of slow-walking or snagging.
+const WALK_FADE_DIST := 7.0
+const WALK_FADE_FOLLOWER_DIST := 9.5
+const WALK_FADE_DETOUR := 1.85
+
+
+func _decor_holds_fade() -> bool:
+	if room == null:
+		return false
+	var decor := room.get_node_or_null("Decor")
+	return decor != null and decor.has_method("holds_fade_on_enter") and bool(decor.call("holds_fade_on_enter"))
+
+
 ## In a scene: the party walks over to `spot` (the leader along the room's
 ## walking grid if it has one, round things; the others falling in either
-## side) and turns to face `look_at`. Returns when they're there.
-func walk_party_to(spot: Vector3, look_at: Vector3, speed := 2.6, stagger := 0.25) -> void:
+## side) and turns to face `look_at`. If the party is too far away, obstructed
+## by a long detour, or the screen is already faded to black, briefly fades and
+## places everyone cleanly in formation instead of slow-walking or getting stuck.
+func walk_party_to(spot: Vector3, look_at: Vector3, speed := 2.6, stagger := 0.25, allow_fade := true) -> void:
 	var decor := room.get_node_or_null("Decor")
 	var nav: FieldNav = decor.get("nav") if decor and "nav" in decor else null
+	# Make sure the target spot itself isn't inside crates, walls, or a fuselage.
+	if nav and nav.inside_obstacle(spot, 0.35):
+		var off := spot - look_at
+		off.y = 0.0
+		var dist_ref := maxf(off.length(), 1.6)
+		var base_dir := off.normalized() if off.length() > 0.05 else Vector3(0.0, 0.0, 1.0)
+		for k in range(1, 13):
+			var ang := deg_to_rad(25.0 * float((k + 1) / 2) * (1.0 if k % 2 == 1 else -1.0))
+			var cand := look_at + base_dir.rotated(Vector3.UP, ang) * dist_ref
+			cand.y = spot.y
+			if not nav.inside_obstacle(cand, 0.35):
+				spot = cand
+				break
 	var path: Array = [spot]
 	if nav:
 		path = nav.route(leader.global_position, spot)
@@ -948,31 +1164,74 @@ func walk_party_to(spot: Vector3, look_at: Vector3, speed := 2.6, stagger := 0.2
 	fwd.y = 0.0
 	fwd = fwd.normalized() if fwd.length() > 0.01 else leader.flat_forward()
 	var right := Vector3(-fwd.z, 0, fwd.x)
-	var walkers: Array = []
-	for walker in party:
-		walker.velocity = Vector3.ZERO
-		if walker.figure and walker.figure.anim:
-			walker.figure.anim.speed_override = 2.0
-		walkers.append(walker)
-	# The leader, corner by corner; the others to their places beside the
-	# leader's spot, a moment after. Nobody walks through anybody
-	# (ScenePaths: round them, or wait, or someone standing steps aside).
-	var total := 0.0
-	var at := leader.global_position
+	var direct_dist := Vector2(spot.x - leader.global_position.x, spot.z - leader.global_position.z).length()
+	var path_len := 0.0
+	var prev := leader.global_position
 	for p in path:
-		total += Vector2(p.x - at.x, p.z - at.z).length() / speed
-		at = Vector3(p.x, at.y, p.z)
-	var movers: Array = [{"from": leader.global_position, "points": path.map(func(p): return Vector3(p.x, leader.global_position.y, p.z)), "speed": speed, "delay": 0.0}]
+		path_len += Vector2(Vector3(p).x - prev.x, Vector3(p).z - prev.z).length()
+		prev = Vector3(p)
+	var follower_spots: Array[Vector3] = []
+	var max_follower_d := 0.0
 	for i in range(1, party.size()):
 		var side := -1.0 if i == 1 else 1.0
 		var place := spot + right * side * 0.95 - fwd * 0.4
 		if nav and nav.inside_obstacle(place, 0.3):
 			place = spot + right * side * 0.45 - fwd * 1.1  # (no room beside: just behind)
+		if nav and nav.inside_obstacle(place, 0.3):
+			place = spot - fwd * (0.75 * float(i))
 		place.y = party[i].global_position.y
-		var d := Vector2(place.x - party[i].global_position.x, place.z - party[i].global_position.z).length()
+		follower_spots.append(place)
+		max_follower_d = maxf(max_follower_d, Vector2(place.x - party[i].global_position.x, place.z - party[i].global_position.z).length())
+
+	var already_black := _fade != null and _fade.color.a >= 0.95
+	var too_far := path_len > WALK_FADE_DIST or max_follower_d > WALK_FADE_FOLLOWER_DIST \
+			or (direct_dist > 2.2 and path_len > direct_dist * WALK_FADE_DETOUR)
+	if already_black or (allow_fade and too_far):
+		if not already_black:
+			await _fade_to(1.0, 0.22)
+		var face := atan2(-fwd.x, -fwd.z)
+		leader.place(Vector3(spot.x, leader.global_position.y, spot.z), face)
+		leader.lay_trail_behind(SPACING * party.size() + 1.0)
+		if leader.figure and leader.figure.anim:
+			leader.figure.anim.speed_override = -1.0
+		for i in range(1, party.size()):
+			var w := party[i]
+			w.place(follower_spots[i - 1], face)
+			w.hold_till_leader_moves = true
+			if w.figure and w.figure.anim:
+				w.figure.anim.speed_override = -1.0
+		if not camera.shot_on:
+			camera.snap_to_target()
+		await get_tree().process_frame
+		if not already_black:
+			await _fade_to(0.0, 0.22)
+		return
+
+	var walkers: Array = []
+	for walker in party:
+		walker.velocity = Vector3.ZERO
+		if walker.figure and walker.figure.anim:
+			walker.figure.anim.speed_override = speed
+		walkers.append(walker)
+	# The leader, corner by corner; the others to their places beside the
+	# leader's spot, a moment after. Nobody walks through anybody
+	# (ScenePaths: round them, or wait, or someone standing steps aside).
+	var total := path_len / maxf(speed, 0.1)
+	var min_follower_spd := maxf(speed * 0.85, 2.2)
+	var movers: Array = [{"from": leader.global_position, "points": path.map(func(p): return Vector3(p.x, leader.global_position.y, p.z)), "speed": speed, "delay": 0.0}]
+	for i in range(1, party.size()):
+		var place: Vector3 = follower_spots[i - 1]
 		var route: Array = nav.route(party[i].global_position, place) if nav else [place]
 		route = route.map(func(p): return Vector3(p.x, place.y, p.z))
-		movers.append({"from": party[i].global_position, "points": route, "speed": maxf(d / maxf(total, 0.4), 1.4), "delay": stagger * i})
+		var f_len := 0.0
+		var f_prev := party[i].global_position
+		for rp in route:
+			f_len += Vector2(Vector3(rp).x - f_prev.x, Vector3(rp).z - f_prev.z).length()
+			f_prev = Vector3(rp)
+		var f_spd := clampf(f_len / maxf(total, 0.35), min_follower_spd, 4.8)
+		if party[i].figure and party[i].figure.anim:
+			party[i].figure.anim.speed_override = f_spd
+		movers.append({"from": party[i].global_position, "points": route, "speed": f_spd, "delay": stagger * i})
 	await walk_clear(party.map(func(w): return w as Node3D), movers)
 	var turning := 0.0
 	for walker in walkers:
@@ -981,6 +1240,12 @@ func walk_party_to(spot: Vector3, look_at: Vector3, speed := 2.6, stagger := 0.2
 		turning = maxf(turning, face_toward(walker.figure, look_at))
 	if turning > 0.0:
 		await get_tree().create_timer(turning).timeout
+	# Keep followers settled in their new formation until the player moves again
+	# (prevents sliding back onto a stale pre-scene trail when scene_end() runs).
+	leader._heading = leader.flat_forward()
+	leader.lay_trail_behind(SPACING * party.size() + 1.0)
+	for i in range(1, party.size()):
+		party[i].hold_till_leader_moves = true
 
 
 ## In a scene with a group (Thiago, 6 Dec): the party walks over to stand
@@ -1122,6 +1387,8 @@ func party_points() -> Array:
 
 ## The scene's over: the bars go, the camera follows the party again.
 func scene_end() -> void:
+	if not is_inside_tree() or _leaving_to_battle:
+		return
 	gaze_hold = null
 	for c in _stilled:
 		if is_instance_valid(c):
@@ -1129,11 +1396,24 @@ func scene_end() -> void:
 	_stilled.clear()
 	talk_ui.clear()
 	talk_ui.anchor = null
-	if talk_ui.bars > 0.0:
-		var tween := create_tween()
-		tween.tween_property(talk_ui, "bars", 0.0, 0.35)
-		await tween.finished
-	camera.release_shot()
+	var already_black := _fade != null and _fade.color.a >= 0.90
+	if camera.shot_on and not already_black and camera.needs_fade_on_release():
+		# Far cutscene camera exit: fade cleanly to black while lowering the bars,
+		# snap back to Wyr behind the curtain, then fade back in.
+		var out_tw := create_tween().set_parallel(true)
+		out_tw.tween_property(_fade, "color:a", 1.0, 0.18).set_trans(Tween.TRANS_SINE)
+		if talk_ui.bars > 0.0:
+			out_tw.tween_property(talk_ui, "bars", 0.0, 0.18)
+		await out_tw.finished
+		camera.release_shot(true)
+		await get_tree().process_frame
+		await _fade_to(0.0, 0.22)
+	else:
+		if talk_ui.bars > 0.0:
+			var tween := create_tween()
+			tween.tween_property(talk_ui, "bars", 0.0, 0.35)
+			await tween.finished
+		camera.release_shot(already_black)
 	_set_frozen(false)
 	in_scene = false
 	_look_ahead_all()
@@ -1143,8 +1423,10 @@ func scene_end() -> void:
 ## A scene over and no fight straight after: weapons a scene drew go away
 ## (Thiago, 6 Dec: Albert and Merlowe kept theirs out after the chase).
 func _put_away_after_scene() -> void:
+	if not is_inside_tree() or _leaving_to_battle:
+		return
 	await get_tree().create_timer(0.8).timeout
-	if not is_instance_valid(self) or in_scene or changing or keep_drawn or leader == null or leader.frozen:
+	if not is_instance_valid(self) or not is_inside_tree() or _leaving_to_battle or in_scene or changing or keep_drawn or leader == null or leader.frozen:
 		return
 	for i in party.size():
 		var fig: Combatant = party[i].figure
@@ -1158,12 +1440,14 @@ func _put_away_after_scene() -> void:
 ## Everyone stops looking at whoever was talking: heads straight again,
 ## faces back to neutral (the party and the people around).
 func _look_ahead_all() -> void:
+	if not is_inside_tree() or get_tree() == null:
+		return
 	var people: Array = []
 	for walker in party:
 		people.append(walker.figure)
 	people += get_tree().get_nodes_in_group("talkable")
 	for c in people:
-		if is_instance_valid(c) and Face.of(c):
+		if is_instance_valid(c) and (c as Node).is_inside_tree() and Face.of(c):
 			Face.of(c).look_ahead()
 			Face.of(c).show_expression("neutral")
 
@@ -1281,17 +1565,24 @@ static func turn_seconds(turn: float) -> float:
 ## (a sign, a cart: "examine" meta, in dungeons too): their "on_talk" plays
 ## (a Callable that awaits its lines), framed like a scene.
 func _talk_to(who: Node3D) -> void:
-	stop_chatter()
+	if not who.has_meta("examine"):
+		stop_chatter()
 	var talk: Callable = who.get_meta("on_talk")
 	await scene_begin(false)  # a chat: no letterbox
 	var was_facing := who.rotation.y
 	# (Things don't turn round; nor does someone lying down or hurt, who
 	# only turns their head: "no_turn".)
 	var thing := who.has_meta("examine") or who.has_meta("no_turn")
-	face_toward(leader, who.global_position)
+	# Traversal helpers (FieldLadder / FieldLedge) control the leader's exact facing;
+	# don't launch a competing face_toward tween that spins Wyr away from the rungs.
+	if not who.has_meta("traverse"):
+		face_toward(leader, who.global_position)
 	if not thing:
 		face_toward(who, leader.global_position)
+	var prev_room := room
 	await talk.call(self)
+	if not is_inside_tree() or _leaving_to_battle or room != prev_room:
+		return
 	await scene_end()
 	# Back to what they were doing, facing the way they were (unless the
 	# talk sent them somewhere: then they face where they went).
@@ -1315,6 +1606,8 @@ func _find_talk_target() -> Node3D:
 		if room.dungeon and not c.has_meta("examine"):
 			continue
 		var d := c.global_position - leader.global_position
+		if absf(d.y) > 1.25:
+			continue
 		d.y = 0.0
 		if d.length() < best_d and (d.length() < 0.8 or ahead.dot(d.normalized()) > 0.35):
 			best = c
@@ -1325,13 +1618,38 @@ func _find_talk_target() -> Node3D:
 func _set_frozen(on: bool) -> void:
 	changing = on
 	camera.locked = on
-	for walker in party:
-		walker.frozen = on
+	if _solo_walker != null and is_instance_valid(_solo_walker):
+		_solo_walker.frozen = on
+		for walker in party:
+			walker.frozen = true
+	else:
+		for walker in party:
+			walker.frozen = on
 
 
-func _fade_to(alpha: float) -> void:
+## Brief non-blocking black blink for jarring cutscene camera cuts/whips.
+## Uses its own `_cam_fade` overlay so it never fights room or scene `_fade_to()`.
+func _camera_cut_fade(on_black: Callable, fade_out := 0.16, fade_in := 0.22) -> void:
+	if _cam_fade == null or not is_inside_tree():
+		if on_black.is_valid():
+			on_black.call()
+		return
+	if _cam_fade_tween != null and _cam_fade_tween.is_valid():
+		_cam_fade_tween.kill()
+	_cam_fade_tween = create_tween()
+	_cam_fade_tween.tween_property(_cam_fade, "color:a", 1.0, maxf(fade_out, 0.01)).set_trans(Tween.TRANS_SINE)
+	_cam_fade_tween.tween_callback(func() -> void:
+		if on_black.is_valid():
+			on_black.call())
+	_cam_fade_tween.tween_interval(0.03)
+	_cam_fade_tween.tween_property(_cam_fade, "color:a", 0.0, maxf(fade_in, 0.01)).set_trans(Tween.TRANS_SINE)
+
+
+func _fade_to(alpha: float, seconds := FADE) -> void:
+	if is_equal_approx(_fade.color.a, alpha):
+		return
 	var tween := create_tween()
-	tween.tween_property(_fade, "color:a", alpha, FADE)
+	tween.tween_property(_fade, "color:a", alpha, maxf(seconds, 0.01))
 	await tween.finished
 
 
@@ -1413,6 +1731,7 @@ func _new_fight(how: String, enemy_anchor := Vector3.INF) -> FieldFight:
 
 
 func _to_battle(f: FieldFight) -> void:
+	_leaving_to_battle = true
 	Sfx.stop_music()
 	Sfx.play("draw_blade")
 	# Weapons out as the fight starts (Thiago, 5 Dec).
