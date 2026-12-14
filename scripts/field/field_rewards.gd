@@ -26,6 +26,11 @@ const TABLE := {
 	# Bandit Camp Boss (Wyr + Estar).
 	"Bandit Chief Varnak": [90, [["Potion", 1.0], ["Ether", 0.75]]],
 	"Varnak's Lieutenant": [30, [["Ether", 0.5]]],
+	# Eremerth Stone Forest (Lv 8 -> Lv 10).
+	"Vine Stalker": [48, [["Potion", 0.35]]],
+	"Concrete Brute": [68, [["Potion", 0.5]]],
+	"Relay Sentinel": [56, [["Ether", 0.45]]],
+	"Tahba": [160, [["Potion", 1.0], ["Ether", 1.0], ["Revive", 0.5]]],
 }
 const DEFAULT := [10, [["Potion", 0.2]]]
 

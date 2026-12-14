@@ -3,18 +3,33 @@
 [ext_resource type="PackedScene" path="res://scenes/characters/enemy.tscn" id="1_base"]
 [ext_resource type="Script" path="res://scripts/battle/enemy_skill.gd" id="2_skill"]
 
+[sub_resource type="Resource" id="Skill_1_fu"]
+script = ExtResource("2_skill")
+skill_name = "Static Afterburst"
+tip = "A second static circle drops under your new footing: keep moving!"
+kind = 0
+weight = 0
+shape = 1
+radius = 1.9
+damage = 19
+magic_share = 1.0
+windup = 1.05
+special = 1
+
 [sub_resource type="Resource" id="Skill_1"]
 script = ExtResource("2_skill")
 skill_name = "Arc Pulse"
-tip = "A static circle locks under your feet: step clear before it sparks."
+tip = "Drops two chained static circles under your feet: dodge out, then dodge again."
 kind = 0
 weight = 3
 shape = 1
 radius = 1.8
-damage = 20
+damage = 21
 magic_share = 1.0
 windup = 1.35
 special = 1
+follow_up = SubResource("Skill_1_fu")
+follow_up_delay = 1.15
 
 [sub_resource type="Resource" id="Skill_2"]
 script = ExtResource("2_skill")
@@ -25,18 +40,32 @@ weight = 2
 shape = 1
 radius = 1.9
 
+[sub_resource type="Resource" id="Skill_3_fu"]
+script = ExtResource("2_skill")
+skill_name = "Core Overload"
+tip = "The pod vents straight under itself after Discharge: dash out of the eye!"
+kind = 0
+weight = 0
+shape = 1
+radius = 2.2
+damage = 22
+magic_share = 1.0
+windup = 1.05
+
 [sub_resource type="Resource" id="Skill_3"]
 script = ExtResource("2_skill")
 skill_name = "Discharge"
-tip = "A ring of sparks around the pod: stay close inside the eye."
+tip = "Sparks an outer ring, then overloads its core: step inside, then dash out."
 kind = 0
 weight = 2
 shape = 3
 radius = 4.0
 inner_radius = 1.5
-damage = 22
+damage = 23
 magic_share = 1.0
 windup = 1.4
+follow_up = SubResource("Skill_3_fu")
+follow_up_delay = 1.15
 
 [sub_resource type="SphereMesh" id="Mesh_body"]
 radius = 0.45
@@ -47,10 +76,10 @@ albedo_color = Color(0.45, 0.50, 0.52, 1)
 
 [node name="StrayRelayDrone" instance=ExtResource("1_base")]
 display_name = "Stray Relay Drone"
-max_hp = 80
-speed = 8.8
-defence = 12
-resistance = 12
+max_hp = 145
+speed = 10.2
+defence = 14
+resistance = 16
 move_speed = 2.4
 no_positionals = true
 turn_speed_degrees = 180.0

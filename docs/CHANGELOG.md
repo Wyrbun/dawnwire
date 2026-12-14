@@ -5,6 +5,60 @@ Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
 
+## Dialogue & script humanizer polish pass (14 Dec)
+
+- **Script & dialogue polish (`fields_decor.gd`, `bandit_bunker_decor.gd`, `hallingbough_decor.gd`, `inn_rest_scene.gd`, `forest_decor.gd`, `journal.gd`, `skill_paths.gd`):** trimmed 74 flagged AI-isms across Act 1 and Eremerth Stone Forest—cutting stacked em-dash pivots, repetitive `"Wait—"` / `"Hold—"` openers, negative parallelisms (`"not just X"`), rule-of-three padding, and walkthrough-style hints while keeping Wyr, Estar, Aurora, Rowan, and Tahba's distinct voices intact.
+
+
+## Eremerth Stone Forest Phase 4 — High Overlook Plaza, Tahba Ring-Out Duel & Crawler Stop (14 Dec)
+
+- **High Overlook Plaza & Aurora Beat 3 (`forest_overlook.tscn`, `forest_skyway.tscn`, `forest_decor.gd`):** connected `forest_skyway.tscn` north (`Door_overlook`) onto the elevated rooftop plaza overlooking the northern border valley; staged Aurora's third apartment-memory beat (city lights at night) interrupted by Tahba's arrival, plus his post-duel yield and departure.
+- **Tahba Solo Ring-Out Duel & Estar Under-Arena Rescue (`field_fight_director.gd`, `battle_arena.gd`, `field_scene.gd`, `architect_circuit.gd`):**
+  - Added `solo_leader` support in `FieldScene.start_set_fight()` so Wyr duels Tahba one-on-one while preserving Estar's HP.
+  - Tuned Tahba as heavy (`knockback_taken = 0.35`) so light hits barely budge him while Smash, Guard Strike, Shield Bash, and timed Parries shove him toward the glowing rooftop ring-out rim; pushing Tahba over the brink triggers an instant win (with Estar catching him on an Architect lift platform so he yields honorably).
+  - If Tahba knocks Wyr off the brink, Wyr catches the rim with the **Winch-Hook** cable, battle freezes while Tahba waits, and control switches to **Estar** in the under-arena service bay with unlimited Architect Lift Consoles running Dawnwire's timed **Architect Signal-Pulse Circuit Puzzle** (`ArchitectCircuit`; restarts cleanly on wall hit or timeout, deploys an auto-tracking lift platform straight under Wyr's hanging spot on completion).
+- **Frontier Crawler North Stop, Journal, Chapters & Tests (`transport_service.gd`, `journal.gd`, `prologue_chapters.gd`, `tests/_forest_phase4.gd`):** unlocked `"eremerth"` (`Eremerth Overlook`) in `TransportService` after `won_forest_tahba`, added Wyr's Eremerth Stone Forest report and post-Tahba goal in `Journal`, added 2 Phase 4 debug chapters, and added `tests/_forest_phase4.gd`.
+
+
+## Eremerth Stone Forest Phase 3 — Second Half, Winch-Hook Weight Rule & Aurora Beats (14 Dec)
+
+- **Winch-Hook "lighter thing moves" rule & safe zip landings (`field_tools.gd`):** heavy enemies (`Concrete Brute`, `Ironback Ram`, `Ogre Warrior`, etc.) now pull Wyr in for an instant ambush first strike, while lighter foes (`Vine Stalker`, `Relay Sentinel`) yank toward Wyr and stagger/ground; zipping onto narrow balconies now places Estar via `FieldLedge.safe_follower_spot()` + `lay_trail_through()`.
+- **Courtyard 3-Relay Highway Gate & Aurora Beat 1 (`forest_courtyard.tscn`, `forest_decor.gd`):** the Courtyard's north cargo bulkhead now physically lifts once all 3 highway control relays (`forest_relay_1..3`) are restored, opening the straight northern stretch; added Aurora's first apartment-recognition beat in the Courtyard.
+- **Side Rooms & North Stretch (`forest_shaft.tscn`, `forest_cistern.tscn`, `forest_balconies.tscn`, `forest_skyway.tscn`, `forest_lift_room.tscn`, `forest_junction.tscn`):**
+  - **Counterweight Shaft (`forest_shaft`):** exits north out of Lift Maintenance Room; features a weight-shift puzzle (load loose concrete rubble down a chute to turn the light cart heavy so the Winch-Hook zips Wyr across onto the Courtyard's East Balcony shortcut).
+  - **Sub-Cellar Cistern (`forest_cistern`):** exits north out of Flooded Junction; pull a debris plug out of a barred pipe mouth, roll a marble onto the switch to open a fast Courtyard shortcut, and claim the NW cache (`320 Marks + 1 Ether + 1 Revive`).
+  - **Overgrown Balconies (`forest_balconies`):** rooftop-to-rooftop chained Winch-Hook zips, `Vine Stalker` ambushes, east treasure balcony (`260 Marks + 1 Potion`), and **Aurora Beat 2** at a ruined apartment kitchen/child's room alcove.
+  - **Skyway Girder Crossing (`forest_skyway`):** Winch-Hook + Marble-on-Cable combo (swing a rusted I-beam rail straight across the chasm, roll a marble down the beam to drop the highway drawbridge) and **Save Terminal #2 (`EREMERTH 02`)** right outside Tahba's High Overlook Plaza archway.
+- **Debug chapters & test (`prologue_chapters.gd`, `tests/_forest_phase3.gd`):** added 3 Phase 3 debug chapters and verification test.
+
+
+## Eremerth Stone Forest Phase 2 — First Half (Rooms 1–5 & Winch-Hook Acquisition) (14 Dec)
+
+- **Hallingbough Field North Trailhead & ForestDecor inheritance fix (`fields_threshold.tscn`, `fields_decor.gd`, `forest_trailhead.tscn`, `forest_decor.gd`):** removed the duplicate `kind` and `field` declarations in `ForestDecor` (inherited from `MineDecor`), wired `fields_threshold.tscn`'s existing North Highway exit (`Door_forest` at `X = 0, Z = -28.4`) into `forest_trailhead.tscn` (hiding the placeholder Look prompt once `hallingbough_north_objective` is set), and routed `forest_trailhead`'s south exit back to `fields_threshold.tscn` (`from_forest`).
+- **Hallingbough North Trailhead (`hallingbough_village.tscn`, `hallingbough_decor.gd`):** opened a north forest trailhead gap at `X = 1.5` with dirt track, timber gateposts, signpost, lantern, `Door_forest` → `forest_trailhead.tscn`, and `from_forest` return entry (gated until morning with Elder Rowan).
+- **Safe follower ledge/ladder landings (`field_ledge.gd`, `field_ladder.gd`, `forest_decor.gd`):** added floor-raycasted `FieldLedge.safe_follower_spot()` and replaced `lay_trail_behind()` with on-platform `lay_trail_through()` after ledge hops and ladder climbs so followers (Estar) never spawn past a platform lip or walk backward off narrow ledges; pulled Forest platform ledge endpoints further inward.
+- **First-pass platforming & 3 Overlook Relays (`forest_decor.gd`, `tests/_forest_phase2.gd`):** added first-pass vertical platforming puzzles in **Outer Concrete Jungle** (East fire-escape ladder → Center Overpass crank lifting the north roadblock) and **Collapsed Courtyard** (West-North ladder → NW Overlook Slab drain valve lifting the west storm-drain grate), plus **3 far-away Winch-Hook Overlook Relays** (`forest_relay_1..3` on Trailhead West Balcony, Courtyard East Balcony, and Junction NE Chasm Platform) mirrored on a live 3-lamp status panel above the Courtyard's north bulkhead.
+- **Eremerth Stone Forest Rooms 1–5 (`forest_decor.gd`, `forest_trailhead.tscn`, `forest_courtyard.tscn`, `forest_pipes.tscn`, `forest_junction.tscn`, `forest_lift_room.tscn`):** built the first half of the dungeon scored by `dark_forest.mp3` under full Surveyor's Slate fog-of-war:
+  - **Outer Concrete Jungle (`forest_trailhead`):** collapsed apartment shells, rebar, vines, rare gnarled pines, `FieldLedge` rubble hop, and a teased west balcony Winch-Hook chest.
+  - **Collapsed Courtyard (`forest_courtyard`):** central hub with dry fountain pine, **Save Terminal #1** (downloading the `northern_forest` layout), locked north bulkhead & teased east shortcut balcony, and west storm-drain tunnel entrance.
+  - **Sunken Mainline (`forest_pipes`):** underground concrete storm pipes with overhead ribs, standing runoff water, `Relay Sentinel` patrols, and a Marble Bag barred-grate switch puzzle opening the north floodgate.
+  - **Flooded Junction (`forest_junction`):** multi-level cistern with daylight roof shaft, `FieldLadder` catwalk climb, `FieldLedge` hops, and a teased chasm Winch-Hook treasure platform.
+  - **Lift Maintenance Room (`forest_lift_room`):** collapsed elevator machine room where Wyr salvages the **Winch-Hook**, with immediate pull-shutter and zip-gantry micro-tests right in the room.
+- **Debug chapters & test (`prologue_chapters.gd`, `tests/_forest_phase2.gd`):** added 3 Forest Phase 2 debug chapters and a scene/mechanic verification test.
+
+
+## Eremerth Stone Forest Phase 1 — Winch-Hook, Forest Enemies & Tahba (13 Dec)
+
+- **Winch-Hook tool (`field_tools.gd`):** added `"winch_hook"` (`Winch-Hook`) alongside `"marble_bag"` with hold-to-aim sightlines, golden lock-on highlights, animated 3D steel cable & grappling claw, `"zip"` gap-crossing traversal (bringing followers cleanly across), `"pull"` interactive anchor yanks (ladders, counterweights, rubble plugs, girders), and enemy stagger yanks.
+- **Eremerth Stone Forest enemies & Tahba boss (`scenes/characters/vine_stalker.tscn`, `concrete_brute.tscn`, `relay_sentinel.tscn`, `tahba_monk.tscn`, `enemy_figure.gd`, `field_rewards.gd`, `tests/_forest_phase1.gd`):** built procedural models and Lv 8–10 multi-zone kits for **Vine Stalker**, **Concrete Brute**, **Relay Sentinel**, and **Tahba** (delegating to the Boss Rush Monk tortoise figure, with `Palm Flurry`, `Chi Wave → Ground Breaker`, `Spinning Kick → Cyclone Kick`, and `Counter Stance`).
+
+
+## Enemy multi-zone attacks & level-scaled stat rebalance (13 Dec)
+
+- **Multi-zone chained enemy patterns (`scenes/characters/*.tscn`):** added readable `follow_up` zone chains (1.05–1.20 s delay with simultaneous ground previews) across Prologue, Southern Fields, and Bandit Camp/Bunker enemies so weaving and dodging stay central in every fight: Defective Sentry (`Lurch Charge → Aftershock Swing`), Haywire Automaton (`Claw Sweep → Backhand`, `Hammer Slam → Quake Ring`, `Steam Burst → Vent Cross`), Brush Stalker (`Lunge → Tail Whip`, `Pounce → Snap Back`), Stray Relay Drone (`Arc Pulse → Static Afterburst`, `Discharge → Core Overload`), Ironback Ram (`Horn Sweep → Hoof Stomp`, `Battering Charge → Tremor Ring`), Ratkin/Bandit Cutthroat (`Smash → Whirl Slash`), Bandit Arcanist (`Ranged Attack → Arcane Ring`, `Wind Slash → Cross Gale`, `Fireball → Ember Scatter`), and Ogre Warrior / Varnak (`Shield Bash → Crushing Cleave`).
+- **Level-scaled stat pass (`scenes/characters/*.tscn`, `fields_decor.gd`, `tests/_fields_enemies.gd`):** scaled enemy HP, Speed, Defence, and Resistance across campaign tiers against `PartyLevels`, Equipment, and Skill Paths—Haywire Automaton (`260 HP`, `10.0 SPD`, `10/8 DEF/RES`), Brush Stalker (`165 HP`, `11.4 SPD`, `10/8`), Stray Relay Drone (`145 HP`, `10.2 SPD`, `14/16`), Ironback Ram (`260 HP`, `8.8 SPD`, `20/10`), Ratkin Fighter (`225 HP`, `11.8 SPD`, `14/10`), Bandit Arcanist (`240 HP`, `11.2 SPD`, `12/20`), Ogre Warrior (`450 HP`, `9.2 SPD`, `18/12`), and Bandit Chief Varnak's trio (`hp_mult` `1.75` / `1.35` / `1.25` -> `788` / `324` / `281 HP`).
+
+
 ## Mini-Map key item (Surveyor's Slate) & options (13 Dec)
 
 - **Surveyor's Slate (`field_minimap.gd`, `hallingbough_decor.gd`, `prologue_chapters.gd`):** Scholar Lin now steps over after the Frontier Crawler arrives in Hallingbough and hands Wyr the **Surveyor's Slate** (`FieldState.flag("mini_map")`), with a fallback grant if you talk to her on an existing save.

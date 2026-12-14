@@ -25,6 +25,13 @@ const TOWNS := [
 		"entry": "from_transport",
 		"flag": "transport_unlocked",
 	},
+	{
+		"id": "eremerth",
+		"name": "Eremerth Overlook",
+		"room": "res://scenes/field/rooms/forest_overlook.tscn",
+		"entry": "from_transport",
+		"flag": "won_forest_tahba",
+	},
 ]
 
 const DRIVER_LOOK := {

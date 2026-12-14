@@ -200,25 +200,28 @@ func _build_causeway() -> void:
 	# the north exit and continuing out toward Geldast's distant south gate.
 	Props.road(self, Vector3(0, 0.0, 3.0), 51.0, 6.2, rng, 0.15, true)
 	# Eastbound highway spur (yaw -90 so local -Z points +X east) out toward fields_relay.
+	# Starts at z=-3.2 (world X=+3.2) and slightly higher Y so slabs never Z-fight the N-S highway.
 	var east_road := Props.node(self, Vector3(0, 0, 0), -90.0)
-	Props.road(east_road, Vector3(0, 0.005, -2.5), 48.0, 5.4, rng, 0.15, true)
+	Props.road(east_road, Vector3(0, 0.006, -3.2), 48.0, 5.4, rng, 0.15, true)
 	# Westbound sandy coastal track running from the crossroads out through the west rim into the beach sand.
+	# Starts at x=-4.2 (clear of the N-S highway edge at X=-3.1) and sits cleanly below asphalt top Y.
 	for i in 22:
-		var x := -3.5 - float(i) * 1.9
+		var x := -4.2 - float(i) * 1.9
 		var t := clampf(float(i) / 12.0, 0.0, 1.0)
 		var col := Color(0.45, 0.40, 0.31).lerp(Color(0.70, 0.64, 0.50), t)
 		Props.tbox(self, Vector3(2.15, 0.018, 5.2 + rng.randf_range(-0.2, 0.2)),
-				Vector3(x, 0.008 + float(i % 2) * 0.003, rng.randf_range(-0.15, 0.15)), col, "dirt")
-	Props.tbox(self, Vector3(16.0, 0.018, 9.2), Vector3(-34.0, 0.006, 0.0), C_SAND, "dirt")
+				Vector3(x, 0.003 + float(i % 2) * 0.002, rng.randf_range(-0.15, 0.15)), col, "dirt")
+	Props.tbox(self, Vector3(16.0, 0.018, 9.2), Vector3(-34.0, 0.002, 0.0), C_SAND, "dirt")
 	# South-east dirt mining track continuing past the south rim toward the Coal Mines.
+	# Sits at top Y = 0.011..0.013 (cleanly under N-S asphalt top Y = 0.016) so it never flickers.
 	for i in 16:
 		var k := float(i) / 9.0
-		var tx := lerpf(1.5, 11.5, k)
-		var tz := lerpf(3.2, 20.8, k)
-		Props.tbox(self, Vector3(4.0, 0.018, 2.4), Vector3(tx, 0.007 + float(i % 2) * 0.003, tz),
+		var tx := lerpf(1.9, 11.5, k)
+		var tz := lerpf(3.8, 20.8, k)
+		Props.tbox(self, Vector3(4.0, 0.016, 2.4), Vector3(tx, 0.003 + float(i % 2) * 0.002, tz),
 				Color(0.39, 0.34, 0.27), "dirt", Vector3(0, -30.0, 0))
 		# Weathered wooden rail ties half-buried along the mine track.
-		Props.tbox(self, Vector3(1.6, 0.026, 0.22), Vector3(tx, 0.016, tz), WOOD_DARK, "wood", Vector3(0, -30.0, 0))
+		Props.tbox(self, Vector3(1.6, 0.022, 0.22), Vector3(tx, 0.015, tz), WOOD_DARK, "wood", Vector3(0, -30.0, 0))
 
 	# Grass tufts scattered across the open verges (avoiding roads & gully).
 	Props.grass(self, Vector3(-16.0, 0, -11.0), Vector2(18.0, 14.0), 55, rng)
@@ -415,7 +418,7 @@ func _build_causeway() -> void:
 				FieldState.set_flag("fields_causeway_cave_found")
 				_ambient(f, [
 					["Aurora", "A cave mouth tucked right behind the collapsed drain. Good eye, Wyr.", "aurora"],
-					["Wyr", "Cold air coming out of it. Somebody dug this out—or hid something in it.", "wyr"],
+					["Wyr", "Cold air coming out of it. Somebody dug this out, or hid something inside.", "wyr"],
 				])
 	})
 
@@ -609,7 +612,7 @@ func _causeway_intro(f: FieldScene) -> void:
 	await f.say("Wyr", "Give it a minute. The road doesn't stay quiet for long.", "wyr", f.leader.figure)
 	# Glide across the concrete verge wall & north-east ruined checkpoint shelter.
 	f.camera.hold_shot(Vector3(-1.5, 4.4, -16.8), Vector3(10.0, 1.1, -10.4), 2.2)
-	await f.say("Aurora", "Look at the wall by the verge. That isn't quarry stone—that's poured concrete. From one of our roads, cut into blocks.", "aurora", null)
+	await f.say("Aurora", "Look at the wall by the verge. That isn't quarry stone. It's poured concrete, cut into blocks from one of our roads.", "aurora", null)
 	await f.say("Wyr", "If it holds up a road, Geldast uses it.", "wyr", f.leader.figure)
 	# High sweeping overview west & south-west across the crossroads, coastal pass, and flooded culvert/cave.
 	f.camera.hold_shot(Vector3(6.5, 13.0, -9.5), Vector3(-14.5, 1.0, 11.5), 2.8)
@@ -894,7 +897,7 @@ func _beach_intro(f: FieldScene) -> void:
 	await f.say("Aurora", "The sea... it's louder than I expected. And colder.", "aurora", null)
 	# Pan north along the coastline toward the Royal Guard barricade and distant Harbor crane.
 	f.camera.hold_shot(Vector3(4.5, 5.8, -6.5), Vector3(-1.0, 1.8, -24.0), 2.4)
-	await f.say("Wyr", "Geldast's harbor is just north up this strip—looks like the Guard sealed it off from the beach too.", "wyr", f.leader.figure)
+	await f.say("Wyr", "Geldast's harbor is just north up this strip. Looks like the Guard sealed it off from the beach too.", "wyr", f.leader.figure)
 	# Pan south down the tide line toward the glowing washed-up marine relay buoy & tidepool cove.
 	f.camera.hold_shot(Vector3(5.5, 4.6, 1.0), Vector3(-5.8, 0.9, 8.5), 2.2)
 	await f.say("Aurora", "Something's washing in on the tide. Let's have a look along the shore before we head back.", "aurora", null)
@@ -1100,7 +1103,7 @@ func _build_hidden_cave() -> void:
 		if not FieldState.flag("fields_cave_cage_open"):
 			if _field:
 				_ambient(_field, [
-					["Aurora", "That rusted cage is blocking the relay. Follow the overhead wire—there's a release latch on that rock spire!", "aurora"],
+					["Aurora", "That rusted cage is blocking the relay. Follow the overhead wire to the release latch on that rock spire.", "aurora"],
 				])
 			return false
 		return true)
@@ -1144,7 +1147,7 @@ func _build_hidden_cave() -> void:
 				if FieldState.flag("fields_cave_sw_%d" % idx):
 					lit += 1
 			var left := 3 - lit
-			var hint := "Three high relays feed this lock—one across the flooded sump, one inside that central shroud, and one up on the east catwalk." if lit == 0 \
+			var hint := "Three high relays feed this lock: one across the flooded sump, one inside the central shroud, and one on the east catwalk." if lit == 0 \
 					else ("Still %d relay%s left to wake up in this chamber." % [left, "" if left == 1 else "s"])
 			_ambient(f, [
 				["Wyr", "Solid Architects' alloy. Won't budge.", "wyr"],
@@ -1361,10 +1364,10 @@ func _hidden_cave_intro(f: FieldScene) -> void:
 	await f.say("Wyr", "Tight squeeze... and colder down here than I thought.", "wyr", f.leader.figure)
 	# Sweep across the west flooded stepping piers and the central shrouded relay tower.
 	f.camera.hold_shot(Vector3(6.8, 6.4, -12.5), Vector3(-6.2, 1.2, -2.5), 2.4)
-	await f.say("Aurora", "This isn't just a cave. Look at the catwalk and those piers—someone built a full relay chamber into the rock.", "aurora", null)
+	await f.say("Aurora", "This is no natural cave. Look at the catwalk and piers. Someone built a relay chamber into the rock.", "aurora", null)
 	# Pan across the elevated east catwalk, rock spire latch, and the sealed vault door at the south end.
 	f.camera.hold_shot(Vector3(-4.5, 5.2, -1.5), Vector3(5.5, 2.2, 6.2), 2.4)
-	await f.say("Aurora", "Three relays feed that vault door, all perched out of easy reach. Aim your Marble Bag into those elevated guide rails—they'll carry the marbles right to the locks.", "aurora", null)
+	await f.say("Aurora", "Three relays feed that vault door, all out of reach. Those elevated rails run straight to the locks if you roll a marble down them.", "aurora", null)
 	await f.say("Wyr", "Good thing I kept my aim sharp. Let's have a look around.", "wyr", f.leader.figure)
 
 
@@ -1650,7 +1653,7 @@ func _activate_relay_terminal(f: FieldScene) -> void:
 	var hidden := _out_of_the_shot(f, screen_view_from(), screen_middle())
 	await get_tree().create_timer(0.85).timeout
 	await f.say("Wyr", "Another one of those Architect terminals... tucked under the substation roof. Dead, though.", "wyr", f.leader.figure)
-	await f.say("Aurora", "Not completely. The conduit from that humming pylon still feeds right into this bunker—the relay breaker's just tripped.", "aurora", null)
+	await f.say("Aurora", "Not completely. The conduit from that pylon outside still feeds into this bunker. The relay breaker just tripped.", "aurora", null)
 	await f.say("Aurora", "Hold your arm near the housing, Wyr. Let me bridge a handshake through the bracer.", "aurora", null)
 	_screen_busy = true
 	_beep(440.0, 0.09, -14.0)
@@ -1755,7 +1758,7 @@ func _play_keeper_beat(f: FieldScene) -> void:
 		["Wyr", "Hm?", "wyr"],
 		["Aurora", "Back in the Castle, when the King called you my keeper... you didn't argue.", "aurora"],
 		["Wyr", "You don't argue with the King. Not with the Queen looking at you like that.", "wyr"],
-		["Aurora", "Fair. Still—I'm not a relic you have to carry. If this gets too dangerous, you can say so.", "aurora"],
+		["Aurora", "Fair. Even so, I'm not a relic you're stuck carrying. If this gets too dangerous, say so.", "aurora"],
 		["Wyr", "I agreed to see this through. Besides... you're the only one who knows what we're looking for.", "wyr"],
 		["Aurora", "...Half of what we're looking for. The rest is still blank. Thank you, Wyr.", "aurora"],
 	])
@@ -1807,7 +1810,7 @@ func _build_threshold() -> void:
 	var sign_look := Props.node(self, sign_at + Vector3(-0.9, 0, 0.6))
 	_examine(sign_look, "Read", func(f: FieldScene):
 		_ambient(f, [
-			["Wyr", "West: Geldast. East: Hallingbough Village. North: Eremerth Stone Forest. South: Alidurai Road—someone scratched 'CLOSED' right across the bottom board.", "wyr"],
+			["Wyr", "West: Geldast. East: Hallingbough Village. North: Eremerth Stone Forest. South: Alidurai Road. Someone scratched 'CLOSED' across the bottom board.", "wyr"],
 			["Aurora", "Looks like this field is the crossroads for the whole southern frontier.", "aurora"],
 		]))
 
@@ -1825,7 +1828,7 @@ func _build_threshold() -> void:
 			if going_up and not FieldState.flag("fields_threshold_overlook"):
 				FieldState.set_flag("fields_threshold_overlook")
 				_ambient(f, [
-					["Wyr", "Good view from up here—Hallingbough's roofs to the east, the Stone Forest to the north, and that rockslide choking the southern pass.", "wyr"],
+					["Wyr", "Good view from up here. Hallingbough to the east, the Stone Forest north, and that rockslide blocking the southern pass.", "wyr"],
 					["Aurora", "The relay hum was pointing straight through that southern arch. If Alidurai Road is buried, we'll need to ask around Hallingbough.", "aurora"],
 					["Wyr", "Makes sense. Let's check the field first.", "wyr"],
 				])
@@ -1885,12 +1888,17 @@ func _build_threshold() -> void:
 	]:
 		Props.rock(self, fm[1], fm[0], C_ROCK.darkened(0.08), fm[2], "rock")
 		_solid(Vector3(fm[1].x * 0.85, 2.6, fm[1].z * 0.85), Vector3(fm[0].x, 1.3, fm[0].z))
-	var forest_look := Props.node(self, Vector3(0.0, 0.0, -26.8))
-	_examine(forest_look, "Look", func(f: FieldScene):
-		_ambient(f, [
-			["Wyr", "Eremerth Stone Forest to the north. Tall pale stone pillars as far as you can see.", "wyr"],
-			["Aurora", "The air turns cold past those monoliths. Not our road yet.", "aurora"],
-		]))
+	var door_forest := get_parent().get_node_or_null("Doors/Door_forest") as Area3D
+	if not FieldState.flag("hallingbough_north_objective"):
+		if door_forest:
+			door_forest.monitoring = false
+			door_forest.set_deferred("monitoring", false)
+		var forest_look := Props.node(self, Vector3(0.0, 0.0, -26.8))
+		_examine(forest_look, "Look", func(f: FieldScene):
+			_ambient(f, [
+				["Wyr", "Eremerth Stone Forest to the north. Tall pale stone pillars as far as you can see.", "wyr"],
+				["Aurora", "The air turns cold past those monoliths. Not our road yet.", "aurora"],
+			]))
 
 	# --- East Exit Framing: Hallingbough Village Road (X = +27.5, Z = 0.0) ---
 	for vz: float in [-4.0, 4.0]:
@@ -2071,7 +2079,7 @@ func _threshold_intro(f: FieldScene) -> void:
 	await f.say("Aurora", "Hallingbough Village to the east, and those pale stone spires to the north... there's a lot of ground out here.", "aurora", null)
 	# Pan down Alidurai Road to the broken archway and the fallen stones blocking the southern pass.
 	f.camera.hold_shot(Vector3(-5.5, 5.0, 10.5), Vector3(0.0, 1.8, 24.5), 2.2)
-	await f.say("Wyr", "And Alidurai Road to the south—looks like a rockslide buried the pass right behind that old arch.", "wyr", f.leader.figure)
+	await f.say("Wyr", "And Alidurai Road south. Looks like a rockslide buried the pass behind that arch.", "wyr", f.leader.figure)
 	await f.say("Aurora", "Still, that's the direction the relay was pinging. Let's have a closer look when you're ready.", "aurora", null)
 
 
@@ -2111,7 +2119,7 @@ func _bandit_camp_turnback(f: FieldScene) -> void:
 	if not FieldState.flag("fields_bandit_warned"):
 		FieldState.set_flag("fields_bandit_warned")
 		await f.say("Wyr", "Hold on... armed lookouts and a spiked palisade just past this hollow. Marching in blind without a plan is too dangerous.", "wyr", f.leader.figure)
-		await f.say("Aurora", "Agreed. Let's head east to Hallingbough Village first—someone there might know who's holed up in this camp.", "aurora", null)
+		await f.say("Aurora", "Agreed. Let's check Hallingbough Village to the east first. Someone there will know who's holding this camp.", "aurora", null)
 	else:
 		await f.say("Wyr", "Too dangerous to walk into that bandit camp without a plan. We should check Hallingbough Village to the east first.", "wyr", f.leader.figure)
 	await f.walk_party_to(Vector3(-21.2, 0.0, -13.0), Vector3(-16.0, 0.0, -13.0), 2.4)
@@ -2287,7 +2295,7 @@ func _build_bandit_camp() -> void:
 			])
 		else:
 			_ambient(f, [
-				["Aurora", "A salvaged steel gong rigged above empty oil drums—their camp alarm! Climb the scaffolding near the east entrance, trigger the catwalk lifts with marbles to cross above the patrols, then hit this chute from the shipping container.", "aurora"],
+				["Aurora", "A steel gong rigged over empty oil drums—their camp alarm. If we can reach that shipping container above the yard, a marble down this chute would ring it loud enough to draw them out.", "aurora"],
 			]))
 	_build_marble_rail("BanditNoiseRail", [
 		Vector3(-8.5, 1.85, -8.2),
@@ -2432,7 +2440,7 @@ func _play_hatch_open_cutscene(f: FieldScene) -> void:
 	for hl in _bandit_hatch_looks:
 		if is_instance_valid(hl):
 			hl.set_meta("examine", "Enter Bunker")
-	await f.say("Aurora", "They took the bait and left the hatch wide open! Come on—let's slip inside before they circle back!", "aurora", null)
+	await f.say("Aurora", "They took the bait and left the hatch open. Move before they circle back.", "aurora", null)
 	# Automatically move Wyr straight to the open hatch and send them inside into Estar's Floor 5 PoV.
 	await f._fade_to(1.0)
 	f.place_party(Vector3(-15.0, 0.0, -7.0), deg_to_rad(90.0))
@@ -2522,17 +2530,17 @@ func _trigger_bandit_boss(f: FieldScene) -> void:
 	await f.say("Varnak", "Going somewhere, little Guard? And you brought one of the Academy's purple-coats out of my bunker!", "bandit_boss", varnak)
 	# Pull back to the wide confrontation shot for Estar & Wyr's replies.
 	f.camera.hold_shot(Vector3(14.5, 3.6, 7.2), Vector3(19.8, 1.4, 2.0), 0.85)
-	await f.say("Estar", "I'm an apprentice arcanist, not a prisoner—and you're standing between us and the road back to Hallingbough!", "estar", est_fig, "stern")
+	await f.say("Estar", "I'm an Academy arcanist, not your prisoner, and you're blocking the road back to Hallingbough!", "estar", est_fig, "stern")
 	await f.say("Wyr", "Step aside and drop your weapons, or we clear the ravine the hard way.", "wyr", f.leader.figure)
 	await f.say("Varnak", "Heh! Boys—burn 'em down!", "bandit_boss", varnak)
 	# Keep all three bandits on screen through weapon draw & battle transition.
 	await f.start_set_fight([
 		{"scene": OGRE_SCENE, "pos": varnak_mark, "facing": deg_to_rad(90.0), "name": "BanditBossVarnak",
-			"display": "Bandit Chief Varnak", "boss_flag": true, "hp_mult": 1.35, "scale": 1.12},
+			"display": "Bandit Chief Varnak", "boss_flag": true, "hp_mult": 1.75, "scale": 1.12},
 		{"scene": ARCANIST_SCENE, "pos": lt_mark, "facing": deg_to_rad(90.0), "name": "BanditLieutenant",
-			"display": "Varnak's Lieutenant"},
+			"display": "Varnak's Lieutenant", "hp_mult": 1.35},
 		{"scene": GOBLIN_SCENE, "pos": cut_mark, "facing": deg_to_rad(90.0), "name": "BanditCutthroat",
-			"display": "Bandit Cutthroat"},
+			"display": "Bandit Cutthroat", "hp_mult": 1.25},
 	], {"kind": "bandit_camp_boss", "boss": true, "can_escape": false})
 
 
@@ -2628,10 +2636,10 @@ func _bandit_rescue_ending(f: FieldScene) -> void:
 	await f.say("Scholar Lin", "Come along, Estar. Once we're back in Geldast, the Academy will want a full report.", "merlowe", lin)
 	await f.say("Estar", "Actually, Scholar Hal... Scholar Lin... I'd like to stay with Wyr for a while!", "estar", est_fig)
 	await f.say("Scholar Hal", "Stay out on the frontier? Whatever for?", "albert", hal, "surprised")
-	await f.say("Estar", "You both know I still need an original field thesis to earn my blue robes. Wyr is bonded to an active Architect Pensé—Aurora—and they're tracking Old Mind ruins across the south!", "estar", est_fig, "happy")
+	await f.say("Estar", "You both know I need an original field thesis for my blue robes. Wyr is bonded to a live Architect Pensé, Aurora, and they're tracking Old Mind ruins across the south!", "estar", est_fig, "happy")
 	await f.say("Scholar Hal", "A bonded Pensé? Estar, I know you've spent half your apprenticeship buried in Old Mind folios, but—", "albert", hal, "surprised")
 	await f.say("Aurora", "I'm not sure I love being called a thesis subject, Wyr... though having an arcanist who actually understands Architect circuitry wouldn't hurt.", "aurora", null)
-	await f.say("Wyr", "She's real, Scholar—even if she only speaks to me. And Estar held her own against those bandits. If she's sure about the road ahead, she's welcome to come.", "wyr", f.leader.figure)
+	await f.say("Wyr", "She's real, Scholar, even if only I hear her. Estar held her own out here. If she wants to come, she can.", "wyr", f.leader.figure)
 	await f.say("Scholar Hal", "Hmph... stubborn as ever. Very well, Estar—bring us back a thesis worthy of the blue robes, and keep each other alive out there.", "albert", hal, "happy")
 	await f._fade_to(1.0)
 	hal.queue_free()
@@ -2666,11 +2674,11 @@ func _bandit_camp_intro(f: FieldScene) -> void:
 		close_tw.tween_property(_bandit_gate, "rotation_degrees:x", 0.0, 0.35)
 		await close_tw.finished
 	_sound(MineDecor.tone(160.0, 0.22), -8.0)
-	await f.say("Aurora", "They just went down a bunker hatch tucked under that shattered concrete and steel—and bolted it behind them.", "aurora", null)
+	await f.say("Aurora", "They went down a hatch under that collapsed concrete and bolted it from the inside.", "aurora", null)
 	await f.say("Wyr", "That's got to be where they're holding the scholars. If we can make enough noise out here to force them to open that hatch, I can slip inside.", "wyr", f.leader.figure)
 	# Glance over at the suspended steel alarm gong & north watchtower container.
 	f.camera.hold_shot(Vector3(-3.5, 5.2, 1.5), Vector3(-9.5, 2.2, -6.5), 1.6)
-	await f.say("Aurora", "Look at that steel alarm gong rigged over the oil drums—and the elevated scaffolding starting right by this entrance. If we climb up and cross above the patrols to that shipping container, we can hit the gong with a marble!", "aurora", null)
+	await f.say("Aurora", "Look at that steel gong over the oil drums, and the scaffolding by the gate. From that shipping container up high, a marble could reach the gong.", "aurora", null)
 
 
 # --- Helpers -------------------------------------------------------------------

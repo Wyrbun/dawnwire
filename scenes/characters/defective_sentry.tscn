@@ -30,10 +30,21 @@ windup = 1.6
 final_turn_speed = 90.0
 min_gap = 3.0
 
+[sub_resource type="Resource" id="Skill_3_fu"]
+script = ExtResource("2_skill")
+skill_name = "Aftershock Swing"
+tip = "Follows its dash with a wide club swing all round: keep clear after sidestepping."
+kind = 0
+weight = 0
+shape = 1
+radius = 2.6
+damage = 11
+windup = 1.0
+
 [sub_resource type="Resource" id="Skill_3"]
 script = ExtResource("2_skill")
 skill_name = "Lurch Charge"
-tip = "A jerky dash straight ahead that knocks down whoever it hits: sidestep it."
+tip = "A jerky dash straight ahead followed by a close-range swing: sidestep, then stay clear."
 kind = 0
 weight = 2
 shape = 2
@@ -45,6 +56,8 @@ launch = 2.5
 min_gap = 1.5
 max_gap = 6.0
 dash = true
+follow_up = SubResource("Skill_3_fu")
+follow_up_delay = 1.15
 
 [sub_resource type="Resource" id="Skill_4"]
 script = ExtResource("2_skill")
@@ -67,7 +80,7 @@ albedo_color = Color(0.42, 0.44, 0.46, 1)
 [node name="DefectiveSentry" instance=ExtResource("1_base")]
 display_name = "Defective Sentry"
 max_hp = 110
-speed = 8.0
+speed = 8.5
 move_speed = 2.6
 no_positionals = true
 turn_speed_degrees = 110.0

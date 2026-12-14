@@ -1,0 +1,112 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/characters/enemy.tscn" id="1_base"]
+[ext_resource type="Script" path="res://scripts/battle/enemy_skill.gd" id="2_skill"]
+
+[sub_resource type="Resource" id="Skill_1"]
+script = ExtResource("2_skill")
+skill_name = "Palm Flurry"
+tip = "Three rapid martial-arts strikes in front: Parry the rhythm or slip to his flank."
+kind = 0
+weight = 3
+shape = 0
+radius = 3.0
+angle = 100.0
+damage = 16
+windup = 1.05
+hits = 3
+launch = 2.0
+
+[sub_resource type="Resource" id="Skill_2_fu"]
+script = ExtResource("2_skill")
+skill_name = "Ground Breaker"
+tip = "Tahba stomps a shockwave ring right after Chi Wave: close in inside the ring!"
+kind = 1
+weight = 0
+shape = 3
+radius = 6.2
+inner_radius = 2.4
+damage = 34
+windup = 1.1
+
+[sub_resource type="Resource" id="Skill_2"]
+script = ExtResource("2_skill")
+skill_name = "Chi Wave"
+tip = "Sends a focused force beam down a line, then shakes the outer ring: sidestep and rush in."
+magic_share = 0.5
+kind = 1
+weight = 2
+shape = 2
+radius = 8.5
+width = 1.3
+damage = 36
+windup = 1.35
+launch = 2.5
+follow_up = SubResource("Skill_2_fu")
+follow_up_delay = 1.15
+
+[sub_resource type="Resource" id="Skill_3_fu"]
+script = ExtResource("2_skill")
+skill_name = "Cyclone Kick"
+tip = "Spins into an outer whirlwind kick after Spinning Kick: stay close or pull well back."
+kind = 0
+weight = 0
+shape = 3
+radius = 5.4
+inner_radius = 2.0
+damage = 28
+windup = 1.05
+
+[sub_resource type="Resource" id="Skill_3"]
+script = ExtResource("2_skill")
+skill_name = "Spinning Kick"
+tip = "A tight sweeping kick all round him, chained into an outer cyclone: back out, then step in."
+kind = 0
+weight = 2
+shape = 1
+radius = 3.1
+damage = 28
+windup = 1.15
+follow_up = SubResource("Skill_3_fu")
+follow_up_delay = 1.1
+
+[sub_resource type="Resource" id="Skill_4"]
+script = ExtResource("2_skill")
+skill_name = "Counter Stance"
+tip = "Tahba enters a calm martial stance—hitting him with Attack triggers a counter! Break it with Smash or wait."
+kind = 3
+weight = 2
+shape = 1
+radius = 2.6
+
+[sub_resource type="BoxMesh" id="Mesh_body"]
+size = Vector3(1.0, 1.8, 0.9)
+
+[sub_resource type="StandardMaterial3D" id="Mat_body"]
+albedo_color = Color(0.92, 0.55, 0.18, 1)
+
+[node name="TahbaMonk" instance=ExtResource("1_base")]
+boss = true
+display_name = "Tahba"
+max_hp = 960
+speed = 12.6
+defence = 20
+resistance = 18
+move_speed = 3.8
+turn_speed_degrees = 180.0
+body_radius = 0.72
+skills = Array[ExtResource("2_skill")]([SubResource("Skill_1"), SubResource("Skill_2"), SubResource("Skill_3"), SubResource("Skill_4")])
+
+[node name="Body" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+mesh = SubResource("Mesh_body")
+surface_material_override/0 = SubResource("Mat_body")
+
+[node name="Nose" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, -0.55)
+
+[node name="NameLabel" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+
+[node name="AttackRange" parent="."]
+radius = 3.0

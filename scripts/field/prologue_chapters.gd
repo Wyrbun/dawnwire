@@ -35,6 +35,17 @@ const STORY := [
 	# Act 1: Hallingbough Inn recap & Fast Travel
 	"hallingbough_free_inn_offered", "hallingbough_inn_recap",
 	"hallingbough_north_objective", "transport_unlocked", "mini_map",
+	# Act 1: Eremerth Stone Forest (First Half)
+	"forest_entered", "forest_courtyard_seen", "forest_pipes_seen", "forest_pipes_gate_open",
+	"forest_lift_seen", "forest_winch_found",
+	# Act 1: Eremerth Stone Forest (Second Half)
+	"forest_trailhead_gate_open", "forest_courtyard_pipes_open", "forest_aurora_beat1",
+	"forest_lift_shutter_open", "forest_shaft_weighted",
+	"forest_cistern_plug_pulled", "forest_cistern_shortcut_open",
+	"forest_relay_1", "forest_relay_2", "forest_relay_3",
+	"forest_balconies_seen", "forest_aurora_beat2",
+	"forest_skyway_seen", "forest_skyway_girder_aligned", "forest_skyway_bridge_open",
+	"forest_aurora_beat3", "won_tahba_duel", "won_forest_tahba",
 ]
 
 ## [name, room, entry, last flag set ("" none), party ("prologue"/"solo"/"estar"), special hook]
@@ -86,6 +97,15 @@ const CHAPTERS := [
 	["Hallingbough: return for free Inn stay", "hallingbough_village.tscn", "from_threshold", "bandit_scholars_rescued", "estar", ""],
 	["Hallingbough: morning & Transport", "hallingbough_village.tscn", "from_inn", "hallingbough_inn_recap", "estar", ""],
 	["Hallingbough: Transport unlocked", "hallingbough_village.tscn", "from_transport", "mini_map", "estar", ""],
+	# --- Act 1: Eremerth Stone Forest (First Half) ---
+	["Eremerth Forest: Trailhead", "forest_trailhead.tscn", "from_hallingbough", "mini_map", "estar", ""],
+	["Eremerth Forest: Collapsed Courtyard", "forest_courtyard.tscn", "from_trailhead", "forest_entered", "estar", ""],
+	["Eremerth Forest: Lift Maintenance (Winch-Hook)", "forest_lift_room.tscn", "from_junction", "forest_pipes_gate_open", "estar", ""],
+	["Eremerth Forest: Counterweight Shaft", "forest_shaft.tscn", "from_lift_room", "forest_lift_shutter_open", "estar", ""],
+	["Eremerth Forest: Overgrown Balconies (3/3 Relays)", "forest_balconies.tscn", "from_courtyard", "forest_relay_3", "estar", ""],
+	["Eremerth Forest: Skyway Crossing (Terminal #2)", "forest_skyway.tscn", "from_balconies", "forest_aurora_beat2", "estar", ""],
+	["Eremerth Forest: High Overlook (Tahba Duel)", "forest_overlook.tscn", "from_skyway", "forest_skyway_bridge_open", "estar", ""],
+	["Eremerth Forest: After Tahba (Crawler Stop)", "forest_overlook.tscn", "from_transport", "won_forest_tahba", "estar", ""],
 ]
 
 
@@ -116,6 +136,8 @@ static func start(tree: SceneTree, i: int) -> void:
 			FieldState.set_flag(STORY[k])
 	if FieldState.flag("marble_bag") and FieldState.flag("mine2_puzzle_seen"):
 		FieldState.add_tool("marble_bag")
+	if FieldState.flag("forest_winch_found"):
+		FieldState.add_tool("winch_hook")
 	# Estar's solo stealth flag is active only between Wyr entering the hatch and their F2 reunion.
 	if FieldState.flag("bandit_wyr_entered_bunker") and not FieldState.flag("estar_joined"):
 		FieldState.set_flag("bandit_estar_stealth")

@@ -1698,6 +1698,8 @@ func start_set_fight(list: Array, opts := {}) -> void:
 			sum += Vector3(e.get("pos", leader.global_position))
 		enemy_anchor = sum / float(list.size())
 	var f := _new_fight(String(opts.get("how", NORMAL)), enemy_anchor)
+	if bool(opts.get("solo_leader", false)) and f.party.size() > 1:
+		f.party = [f.party[0]]
 	for e in list:
 		f.enemies.append(e)
 	f.can_escape = bool(opts.get("can_escape", false))

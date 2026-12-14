@@ -121,6 +121,16 @@ label = "east to Hallingbough Village"
 [node name="Shape" type="CollisionShape3D" parent="Doors/Door_village"]
 shape = SubResource("Shape_door")
 
+[node name="Door_forest" type="Area3D" parent="Doors"]
+position = Vector3(0.0, 1.5, -28.4)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/forest_trailhead.tscn"
+to_entry = "from_threshold"
+label = "north to Eremerth Stone Forest"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_forest"]
+shape = SubResource("Shape_door")
+
 [node name="ApproachStalker" type="CharacterBody3D" parent="Enemies"]
 position = Vector3(6.5, 0, -5.0)
 script = ExtResource("4_enemy")

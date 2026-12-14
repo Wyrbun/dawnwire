@@ -30,6 +30,10 @@ static func goals() -> Array:
 		return [
 			["Rest at the Hearth & Grain", "The scholars are safe in Hallingbough and Oona offered a free room for the night. Turn in at the Inn and bring Estar up to speed."],
 		]
+	if FieldState.flag("won_forest_tahba"):
+		return [
+			["Beyond the Northern Border", "Tahba yielded at the High Overlook Plaza and cleared the northern road. The Geldast Transport can now reach Eremerth Overlook whenever you want to resupply."],
+		]
 	if FieldState.flag("hallingbough_north_objective"):
 		return [
 			["North Through the Forest", "Alidurai Road will take weeks to clear. Head north through the forest toward the rumored Architect ruin near the border of the neighboring kingdom."],
@@ -54,6 +58,8 @@ const REPORTS := [
 			"Treasure hunters in the mine, as reported. Under the second floor, a door that should not have been there. Behind it, an Architects' compound, whole. Sentries still working. A large machine guarded the lowest hall. It is broken now. Behind it was Aurora. Her memory is broken too. She thinks the pieces are in other ruins like this one. - Wyr"],
 	["hallingbough_inn_recap", "The Hollow Stockade",
 			"Bandits ambushed an Academy convoy near Hallingbough and held the scholars in a buried concrete bunker. Apprentice Estar broke out of her cell and helped clear the camp. Bandit Chief Varnak was driven off. The scholars are safe. Estar is travelling with us for her thesis. - Wyr"],
+	["won_forest_tahba", "Eremerth Stone Forest",
+			"Collapsed residential towers, storm drains, and high walkways. Salvaged an elevator Winch-Hook and restored three old highway relays. Aurora remembered what the buildings were for. On the High Overlook Plaza, a tortoise martial artist named Tahba, leader of a northern kingdom, tested me in a rooftop duel. He yielded after going over the ring and opened the northern road. - Wyr"],
 ]
 
 ## The story so far, in Albert's notes: [flag, title, words].
@@ -79,7 +85,7 @@ const NOTES := [
 	["hallingbough_inn_recap", "A Night at the Hearth & Grain",
 			"Told Estar about Geldast and Aurora. Warned her it will get worse. She is staying anyway. Aurora remembers bright cities and helping the Architects build a better future. Estar says I leave too much out and wants to build a way to hear Aurora herself. - Wyr"],
 	["hallingbough_north_objective", "The Northern Road & Transport",
-			"Elder Rowan says the rockslide south will take weeks to clear. Our only way forward is through the forest north, where trappers spotted an old ruin near the border of another kingdom. A Geldast Transport arrived right after—we can ride back to any cleared town whenever we need. - Wyr"],
+			"Elder Rowan says the rockslide south will take weeks to clear. Our only road forward goes through the forest north, where trappers spotted an old ruin near the border. A Geldast Transport pulled in right after. We can ride back to any cleared town whenever we need. - Wyr"],
 ]
 
 

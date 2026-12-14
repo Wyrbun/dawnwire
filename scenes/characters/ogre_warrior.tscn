@@ -15,6 +15,18 @@ damage = 18
 windup = 1.0
 hits = 2
 
+[sub_resource type="Resource" id="Skill_2_fu"]
+script = ExtResource("2_skill")
+skill_name = "Crushing Cleave"
+tip = "Follows Shield Bash with a massive sweeping cleave: flank behind him!"
+kind = 1
+weight = 0
+shape = 0
+radius = 4.2
+angle = 140.0
+damage = 34
+windup = 1.1
+
 [sub_resource type="Resource" id="Skill_2"]
 script = ExtResource("2_skill")
 skill_name = "Shield Bash"
@@ -28,6 +40,8 @@ windup = 1.3
 cannot_be_parried = true
 stops_at_first_hit = true
 snaps_to_target = true
+follow_up = SubResource("Skill_2_fu")
+follow_up_delay = 1.15
 
 [sub_resource type="Resource" id="Skill_spin"]
 script = ExtResource("2_skill")
@@ -63,7 +77,9 @@ albedo_color = Color(0.55, 0.5, 0.4, 1)
 [node name="OgreWarrior" instance=ExtResource("1_base")]
 display_name = "Ogre Warrior"
 max_hp = 450
-speed = 8.0
+speed = 9.2
+defence = 18
+resistance = 12
 move_speed = 2.8
 turn_speed_degrees = 100.0
 body_radius = 0.95

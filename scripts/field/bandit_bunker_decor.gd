@@ -241,7 +241,7 @@ func field_enter(f: FieldScene) -> void:
 		if not FieldState.flag("bunker_f4_hint_seen"):
 			FieldState.set_flag("bunker_f4_hint_seen")
 			_ambient(f, [
-				["Estar", "The dormitories... there's a bandit patrolling the main hall. I can duck through the empty side rooms to slip right past him!", "estar"],
+				["Estar", "A guard's pacing the main hall. Good thing these side bunks connect.", "estar"],
 			])
 	elif floor_num == 3 and in_stealth:
 		_checkpoint = Vector3(0.0, 0.0, 8.6)
@@ -256,7 +256,7 @@ func field_enter(f: FieldScene) -> void:
 		if not FieldState.flag("bunker_f3_hint_seen"):
 			FieldState.set_flag("bunker_f3_hint_seen")
 			_ambient(f, [
-				["Estar", "The mess hall—two patrols! Good thing they flipped these heavy tables sideways; they'll hide me while I time my crossing.", "estar"],
+				["Estar", "Two patrols in the mess hall. Those overturned tables should cover me if I wait for them to turn.", "estar"],
 			])
 	elif floor_num == 2 and in_stealth:
 		_stealth_active = false
@@ -266,7 +266,7 @@ func field_enter(f: FieldScene) -> void:
 	elif floor_num == 1 and FieldState.flag("estar_joined") and not FieldState.flag("bunker_f1_term_hint"):
 		FieldState.set_flag("bunker_f1_term_hint")
 		_ambient(f, [
-			["Aurora", "That terminal on the east wall is an old Architect node. Patch in and save before we head up to Varnak—I'll keep quiet while you work.", "aurora"],
+			["Aurora", "That terminal on the east wall is an Architect node. Patch in and save before we face Varnak. I'll stay quiet while you work.", "aurora"],
 		])
 
 
@@ -290,7 +290,7 @@ func _on_estar_caught(f: FieldScene, _enemy: FieldEnemy) -> void:
 	f.in_scene = false
 	_stealth_busy = false
 	_ambient(f, [
-		["Estar", "Too close! Back to cover—let's watch their timing and slip past.", "estar"],
+		["Estar", "Too close! Back behind cover before he turns.", "estar"],
 	])
 
 
@@ -360,14 +360,14 @@ func _build_f1_terminal(at: Vector3) -> void:
 	_examine(_term_use, "Use" if unlocked else "Inspect", func(f: FieldScene):
 		if not FieldState.flag("estar_joined"):
 			_ambient(f, [
-				["Aurora", "A bunker Architect terminal, locked in standby. Don't waste time forcing it now—find the prisoners deeper down first.", "aurora"],
+				["Aurora", "An Architect terminal, locked in standby. Leave it for now and find the prisoners below.", "aurora"],
 			])
 			return
 		_set_f1_terminal_lit(true)
 		if not FieldState.flag("bunker_f1_term_seen"):
 			FieldState.set_flag("bunker_f1_term_seen")
 			var est_fig: Combatant = f.party[1].figure if f.party.size() > 1 else null
-			await f.say("Estar", "A live bunker node! The glass is cracked, but watch—your bracer's pulsing right in sync with the relay! Let me balance the draw so it doesn't trip.", "estar", est_fig, "surprised")
+			await f.say("Estar", "A live bunker node! The glass is cracked, and your bracer's pulsing right in sync with it. Hold still while I balance the draw.", "estar", est_fig, "surprised")
 			await f.say("Aurora", "She's quick on her feet for a first-year. Use it to recover and log our progress before Varnak's crew.", "aurora", null)
 		await _use_terminal(f))
 	_term_use.set_meta("save_terminal", true)
@@ -437,7 +437,7 @@ func _build_floor_2(rng: RandomNumberGenerator) -> void:
 	var sw_look := Props.node(self, Vector3(-8.0, 0.0, 4.2))
 	_examine(sw_look, "Inspect", func(f: FieldScene):
 		_ambient(f, [
-			["Wyr", "Stolen Geldast Academy field kits, concrete repair mortar, and spare timber. They've been fortifying this bunker for weeks.", "wyr"],
+			["Wyr", "Stolen Academy kits, mortar, and timber. They've been fortifying this place for weeks.", "wyr"],
 		]))
 
 	# NE Supply Room: crates, barrels & loot chest (Ether + Revive).
@@ -487,14 +487,14 @@ func _f2_wyr_meets_estar(f: FieldScene) -> void:
 		await est_tw.finished
 	if is_instance_valid(est_fig) and est_fig.anim:
 		est_fig.anim.speed_override = -1.0
-	await f.say("Estar", "Whoa—! Hold on—that blue crest! You're Geldast Royal Guard?!", "estar", est_fig, "surprised")
+	await f.say("Estar", "Whoa! Hold on—that blue crest. You're Geldast Royal Guard?!", "estar", est_fig, "surprised")
 	await f.say("Wyr", "Easy. Wyr, Royal Guard. Hallingbough Village told us bandits dragged a Geldast convoy into this hollow.", "wyr", f.leader.figure)
-	await f.say("Aurora", "Purple robes... an Academy apprentice. Careful, Wyr—she's staring straight at your bracer.", "aurora", null)
+	await f.say("Aurora", "Purple robes. An Academy apprentice. Careful, Wyr, she's staring right at your bracer.", "aurora", null)
 	await f.say("Wyr", "Not now, Aurora. We're still inside their bunker.", "wyr", f.leader.figure)
-	await f.say("Estar", "Wait—who are you talking to? And your bracer just pulsed in time with your voice... hold everything! Is that a live Pensé?! You're bonded to an Old Mind?!", "estar", est_fig, "surprised")
+	await f.say("Estar", "Who are you talking to? Your bracer just pulsed with your voice... hold everything. Is that a live Pensé?! You're bonded to an Old Mind?!", "estar", est_fig, "surprised")
 	await f.say("Wyr", "Her name's Aurora. And yeah—nobody else can hear her.", "wyr", f.leader.figure)
-	await f.say("Estar", "Nobody else?! I've spent half my life reading Academy archives on Pensés and never once seen one bonded like that! Sorry—I'm Estar, first-year apprentice! You caused that racket up top that pulled half the guards out of the cellblock, right?", "estar", est_fig, "happy")
-	await f.say("Estar", "Scholar Hal, Scholar Lin, and two other apprentices are still locked in the cells at the bottom of this bunker. Their leader, Varnak, has the ravine exit watched—if we don't drive them off first, we'll never get everyone out safely.", "estar", est_fig)
+	await f.say("Estar", "Nobody else?! I've spent years reading Academy archives on Pensés and never seen a bond like that! Sorry, I'm Estar, first-year apprentice. Was that your racket up top that cleared the cellblock?", "estar", est_fig, "happy")
+	await f.say("Estar", "Scholar Hal, Scholar Lin, and two other apprentices are still locked in the bottom cells. Their leader, Varnak, has the ravine exit watched. If we don't clear them out first, we'll never get everyone free.", "estar", est_fig)
 	await f.say("Wyr", "Makes sense. Stick close to me—and let's check the supply rooms here if we need gear.", "wyr", f.leader.figure)
 	await f.say("Aurora", "There's a cracked terminal on the top floor above us too. Handy to have an apprentice who knows Old Mind hardware along if we need to patch in and save.", "aurora", null)
 	# Swap the standalone Estar figure seamlessly into the live party follower right where she stands.
@@ -807,7 +807,7 @@ func _trigger_f2_mess_blocker(f: FieldScene) -> void:
 	_f2_mess_gate_busy = true
 	await f.scene_begin(false)
 	var est_fig: Combatant = f.party[1].figure if f.party.size() > 1 else null
-	await f.say("Estar", "Hold on—we shouldn't head back down toward the cells yet! Let's clear the way out up top first.", "estar", est_fig)
+	await f.say("Estar", "Not back down yet. We need to clear the ravine exit up top first.", "estar", est_fig)
 	await f.walk_party_to(Vector3(0.0, 0.0, 7.2), Vector3(0.0, 0.0, -9.0), 2.5, 0.0)
 	await f.scene_end()
 	_f2_mess_gate_busy = false

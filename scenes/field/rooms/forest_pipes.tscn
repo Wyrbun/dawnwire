@@ -1,0 +1,137 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/field/field_room.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/field/field_door.gd" id="2_door"]
+[ext_resource type="Script" path="res://scripts/field/forest_decor.gd" id="3_decor"]
+[ext_resource type="Script" path="res://scripts/field/field_enemy.gd" id="4_enemy"]
+[ext_resource type="PackedScene" path="res://scenes/characters/relay_sentinel.tscn" id="5_foe"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_floor"]
+albedo_color = Color(0.21, 0.23, 0.24, 1)
+
+[sub_resource type="BoxShape3D" id="Shape_door"]
+size = Vector3(6.2, 3.0, 0.9)
+
+[node name="ForestPipes" type="Node3D"]
+script = ExtResource("1_room")
+room_name = "Eremerth Stone Forest"
+sub_name = "Sunken Mainline"
+battle_area = Rect2(-15, -12, 30, 24)
+open_battle_radius = 9.0
+ambient = Color(0.36, 0.44, 0.46, 1)
+ambient_energy = 0.62
+sun_energy = 0.14
+dungeon = true
+music = "dark_forest"
+ground = "metal"
+camera_yaw = 0
+camera_pitch = 43
+camera_distance = 13.0
+background = Color(0.08, 0.11, 0.13, 1)
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="Entries" type="Node3D" parent="."]
+
+[node name="Doors" type="Node3D" parent="."]
+
+[node name="Enemies" type="Node3D" parent="."]
+
+[node name="Decor" type="Node3D" parent="."]
+script = ExtResource("3_decor")
+kind = "pipes"
+
+[node name="Floor" type="CSGBox3D" parent="Geometry"]
+position = Vector3(0, -0.25, 0)
+use_collision = true
+size = Vector3(46, 0.5, 38)
+material = SubResource("Mat_floor")
+
+[node name="BoundW" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(-23.5, 3.0, 0)
+use_collision = true
+size = Vector3(1, 6, 38)
+
+[node name="BoundE" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(23.5, 3.0, 0)
+use_collision = true
+size = Vector3(1, 6, 38)
+
+[node name="BoundN" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(0, 3.0, -19.5)
+use_collision = true
+size = Vector3(46, 6, 1)
+
+[node name="BoundS" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(0, 3.0, 19.5)
+use_collision = true
+size = Vector3(46, 6, 1)
+
+[node name="from_courtyard" type="Marker3D" parent="Entries"]
+position = Vector3(19.5, 0, 2.0)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="from_junction" type="Marker3D" parent="Entries"]
+position = Vector3(-2.0, 0, -16.2)
+rotation = Vector3(0, 3.14159, 0)
+
+[node name="Door_courtyard" type="Area3D" parent="Doors"]
+position = Vector3(22.4, 1.5, 2.0)
+rotation = Vector3(0, 1.5708, 0)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/forest_courtyard.tscn"
+to_entry = "from_pipes"
+label = "east to Collapsed Courtyard"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_courtyard"]
+shape = SubResource("Shape_door")
+
+[node name="Door_junction" type="Area3D" parent="Doors"]
+position = Vector3(-2.0, 1.5, -18.4)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/forest_junction.tscn"
+to_entry = "from_pipes"
+label = "north to Flooded Junction"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_junction"]
+shape = SubResource("Shape_door")
+
+[node name="PipeSentinelA" type="CharacterBody3D" parent="Enemies"]
+position = Vector3(8.0, 0, 2.0)
+script = ExtResource("4_enemy")
+fighter_scene = ExtResource("5_foe")
+sight_range = 6.8
+sight_angle = 72.0
+hear_radius = 2.4
+patrol_loop = false
+pause_at_points = 1.5
+
+[node name="Patrol" type="Node3D" parent="Enemies/PipeSentinelA"]
+
+[node name="P0" type="Marker3D" parent="Enemies/PipeSentinelA/Patrol"]
+position = Vector3(0, 0, 0)
+
+[node name="P1" type="Marker3D" parent="Enemies/PipeSentinelA/Patrol"]
+position = Vector3(-9.5, 0, 0)
+
+[node name="PipeSentinelB" type="CharacterBody3D" parent="Enemies"]
+position = Vector3(-2.0, 0, -8.5)
+script = ExtResource("4_enemy")
+fighter_scene = ExtResource("5_foe")
+sight_range = 6.8
+sight_angle = 72.0
+hear_radius = 2.4
+patrol_loop = false
+pause_at_points = 1.5
+
+[node name="Patrol" type="Node3D" parent="Enemies/PipeSentinelB"]
+
+[node name="P0" type="Marker3D" parent="Enemies/PipeSentinelB/Patrol"]
+position = Vector3(0, 0, 0)
+
+[node name="P1" type="Marker3D" parent="Enemies/PipeSentinelB/Patrol"]
+position = Vector3(0, 0, 7.5)

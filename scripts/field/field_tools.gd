@@ -22,7 +22,9 @@ extends Node
 ## A small panel in the corner shows the tool in hand and the two buttons,
 ## once the party has a tool.
 
-const NAMES := {"marble_bag": "Marble Bag"}
+const NAMES := {"marble_bag": "Marble Bag", "winch_hook": "Winch-Hook"}
+const WINCH_REACH := 11.5
+const WINCH_SNAP_ANGLE := 28.0
 const THROW_SPEED := 10.0
 const ROLL_SLOWING := 1.0  # m/s lost each second while rolling on a floor
 const GRAVITY := 18.0  # m/s^2 downward arc when airborne off a ledge
@@ -44,6 +46,9 @@ var _cooldown := 0.0
 ## Use Tool held: the aim line shows.
 var aiming := false
 var _dots: Array = []
+var _winch_busy := false
+var _cable: MeshInstance3D = null
+var _claw: MeshInstance3D = null
 
 
 func _ready() -> void:
@@ -69,7 +74,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
-	if aiming and (field == null or field.in_scene or field.changing or held() != "marble_bag"):
+	if aiming and (field == null or field.in_scene or field.changing or _winch_busy or not (held() in ["marble_bag", "winch_hook"])):
 		aiming = false
 	_show_aim()
 	var hidden := field == null or field.in_scene or field.changing or field._solo_walker != null or FieldState.tools.is_empty()
@@ -104,7 +109,9 @@ func switch() -> void:
 ## Use Tool pressed: the bag aims first (the line shows while it's held);
 ## other tools are used at once.
 func press_use() -> void:
-	if held() == "marble_bag":
+	if _winch_busy:
+		return
+	if held() in ["marble_bag", "winch_hook"]:
 		aiming = true
 	else:
 		use()
@@ -119,7 +126,7 @@ func release_use() -> void:
 
 ## Use Tool: the one in hand.
 func use() -> void:
-	if field == null or field.leader == null or _cooldown > 0.0:
+	if field == null or field.leader == null or _cooldown > 0.0 or _winch_busy:
 		return
 	match held():
 		"marble_bag":
@@ -129,6 +136,8 @@ func use() -> void:
 			if field and field.leader:
 				var from := throw_from()
 				throw_marble(from, aim_dir(from, field.leader.flat_forward()))
+		"winch_hook":
+			_fire_winch()
 
 
 ## Where Wyr's marble starts.
@@ -179,6 +188,8 @@ func throw_marble(from: Vector3, dir: Vector3) -> void:
 ## A new room: the old room's marbles went with it.
 func clear() -> void:
 	marbles.clear()
+	_winch_busy = false
+	_hide_cable()
 
 
 func _physics_process(delta: float) -> void:
@@ -402,8 +413,278 @@ func _plate_at(at: Vector3) -> bool:
 	return false
 
 
+## Finds the best winch target ahead of Wyr: {"kind": "anchor"/"enemy"/"none", "node": Node3D, "pos": Vector3}.
+func winch_target() -> Dictionary:
+	if field == null or field.leader == null:
+		return {"kind": "none", "node": null, "pos": Vector3.ZERO}
+	var from := field.leader.global_position + Vector3(0.0, 0.95, 0.0)
+	var facing := field.leader.flat_forward()
+	facing.y = 0.0
+	facing = facing.normalized() if facing.length_squared() > 0.0001 else Vector3(0.0, 0.0, -1.0)
+	var best_node: Node3D = null
+	var best_kind := "none"
+	var best_score := 9999.0
+	for n in get_tree().get_nodes_in_group("winch_anchor"):
+		var a := n as Node3D
+		if a == null or not a.is_inside_tree() or not a.visible:
+			continue
+		if a.has_meta("disabled") and bool(a.get_meta("disabled")):
+			continue
+		var to := a.global_position - from
+		var max_dy := float(a.get_meta("max_dy", 4.5))
+		if absf(to.y) > max_dy:
+			continue
+		var flat := Vector3(to.x, 0.0, to.z)
+		var dist := flat.length()
+		var reach := float(a.get_meta("reach", WINCH_REACH))
+		if dist < 0.8 or dist > reach:
+			continue
+		var ang := rad_to_deg(facing.angle_to(flat))
+		if ang <= WINCH_SNAP_ANGLE:
+			var score := ang + dist * 1.2
+			if score < best_score:
+				best_score = score
+				best_node = a
+				best_kind = "anchor"
+	if best_node == null:
+		for e in field.enemies:
+			if not is_instance_valid(e) or e.gone or e.off:
+				continue
+			var to := (e.global_position + Vector3(0.0, 0.85, 0.0)) - from
+			if absf(to.y) > 2.2:
+				continue
+			var flat := Vector3(to.x, 0.0, to.z)
+			var dist := flat.length()
+			if dist < 1.0 or dist > WINCH_REACH:
+				continue
+			var ang := rad_to_deg(facing.angle_to(flat))
+			if ang <= WINCH_SNAP_ANGLE:
+				var score := ang + dist * 1.2
+				if score < best_score:
+					best_score = score
+					best_node = e
+					best_kind = "enemy"
+	if best_node != null:
+		var tpos := best_node.global_position
+		if best_kind == "enemy":
+			tpos += Vector3(0.0, 0.85, 0.0)
+		return {"kind": best_kind, "node": best_node, "pos": tpos}
+	return {"kind": "none", "node": null, "pos": from + facing * 5.5}
+
+
+func winch_aim_path() -> Array:
+	if field == null or field.leader == null:
+		return []
+	var from := field.leader.global_position + Vector3(0.0, 0.95, 0.0) + field.leader.flat_forward() * 0.35
+	var tgt := winch_target()
+	var to: Vector3 = tgt["pos"]
+	var dist := from.distance_to(to)
+	var steps := clampi(int(ceil(dist / 0.42)), 2, 32)
+	var out: Array = []
+	for i in range(1, steps + 1):
+		out.append(from.lerp(to, float(i) / float(steps)))
+	return out
+
+
+func _ensure_cable() -> void:
+	if _cable == null or not is_instance_valid(_cable):
+		_cable = MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.028
+		cyl.bottom_radius = 0.028
+		cyl.height = 1.0
+		cyl.radial_segments = 6
+		_cable.mesh = cyl
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.62, 0.65, 0.68)
+		mat.metallic = 0.6
+		_cable.material_override = mat
+		_cable.top_level = true
+		_cable.visible = false
+		add_child(_cable)
+	if _claw == null or not is_instance_valid(_claw):
+		_claw = MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.18, 0.14, 0.24)
+		_claw.mesh = box
+		var cmat := StandardMaterial3D.new()
+		cmat.albedo_color = Color(0.88, 0.68, 0.26)
+		_claw.material_override = cmat
+		_claw.top_level = true
+		_claw.visible = false
+		add_child(_claw)
+
+
+func _update_cable(a: Vector3, b: Vector3) -> void:
+	_ensure_cable()
+	var span := b - a
+	var length := span.length()
+	if length < 0.05:
+		_cable.visible = false
+		_claw.visible = false
+		return
+	_cable.visible = true
+	_claw.visible = true
+	_cable.global_position = (a + b) * 0.5
+	var up := span / length
+	var ref := Vector3.RIGHT if absf(up.dot(Vector3.UP)) > 0.96 else Vector3.UP
+	var x_axis := ref.cross(up).normalized()
+	var z_axis := up.cross(x_axis).normalized()
+	_cable.global_basis = Basis(x_axis, up, z_axis).scaled(Vector3(1.0, length, 1.0))
+	_claw.global_position = b
+	_claw.global_basis = Basis(x_axis, z_axis, up)
+
+
+func _hide_cable() -> void:
+	if _cable != null and is_instance_valid(_cable):
+		_cable.visible = false
+	if _claw != null and is_instance_valid(_claw):
+		_claw.visible = false
+
+
+## Winch-Hook weight classification: heavy foes pull Wyr in; lighter foes are yanked toward Wyr.
+static func is_heavy_enemy(enemy: FieldEnemy) -> bool:
+	if enemy == null:
+		return false
+	var fpath := enemy.fighter_scene.resource_path if enemy.fighter_scene != null else ""
+	for tag: String in ["concrete_brute", "ironback_ram", "ogre_warrior", "stone_golem", "living_armor", "haywire_automaton"]:
+		if fpath.contains(tag):
+			return true
+	return enemy.body_radius >= 0.80
+
+
+func _fire_winch() -> void:
+	if field == null or field.leader == null or _winch_busy:
+		return
+	_winch_busy = true
+	_cooldown = 0.55
+	var tgt := winch_target()
+	var kind := String(tgt["kind"])
+	var node: Node3D = tgt["node"]
+	var target_pos: Vector3 = tgt["pos"]
+	var hand_pos := func() -> Vector3:
+		if field == null or field.leader == null:
+			return Vector3.ZERO
+		return field.leader.global_position + Vector3(0.0, 0.95, 0.0) + field.leader.flat_forward() * 0.35
+	if kind != "none":
+		field.face_toward(field.leader, target_pos)
+	Actor.gesture(field.leader.figure, Actor.TOSS)
+	_beep(620.0, 0.07, -14.0)
+	# Shoot claw out along the cable.
+	var shoot_tw := create_tween()
+	shoot_tw.tween_method(func(t: float) -> void:
+		var h: Vector3 = hand_pos.call()
+		_update_cable(h, h.lerp(target_pos, t)), 0.0, 1.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	await shoot_tw.finished
+	if field == null or field.leader == null or not is_inside_tree():
+		_hide_cable()
+		_winch_busy = false
+		return
+	if kind == "anchor" and node != null and is_instance_valid(node):
+		_beep(1180.0, 0.05, -12.0)
+		var a_kind := String(node.get_meta("kind", "pull"))
+		if a_kind == "zip":
+			var dest: Vector3 = node.get_meta("zip_to", node.global_position)
+			var start_p := field.leader.global_position
+			var face_yaw := atan2(-(dest.x - start_p.x), -(dest.z - start_p.z))
+			field._set_frozen(true)
+			var zip_tw := create_tween()
+			zip_tw.tween_method(func(t: float) -> void:
+				var p := start_p.lerp(dest, t)
+				p.y += sin(t * PI) * 0.55
+				field.leader.global_position = p
+				_update_cable(p + Vector3(0.0, 0.95, 0.0), target_pos), 0.0, 1.0, 0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			await zip_tw.finished
+			_hide_cable()
+			field.leader.place(dest, face_yaw)
+			if field.party.size() > 1:
+				var last_safe := dest
+				for i in range(1, field.party.size()):
+					var fw: FieldWalker = field.party[i]
+					if is_instance_valid(fw):
+						var spot := FieldLedge.safe_follower_spot(field, dest, face_yaw, i)
+						last_safe = spot
+						fw.place(spot, face_yaw)
+				field.leader.lay_trail_through([last_safe, field.leader.global_position])
+			field._set_frozen(false)
+			if node.has_meta("on_winch"):
+				var zcb: Callable = node.get_meta("on_winch")
+				if zcb.is_valid():
+					await zcb.call(field)
+			_winch_busy = false
+			return
+		else:
+			# Pull / yank anchor (shutters, ladders, rubble plugs, light counterweights, tilted girders).
+			await get_tree().create_timer(0.14).timeout
+			_beep(340.0, 0.10, -10.0)
+			if node.has_meta("on_winch"):
+				var cb: Callable = node.get_meta("on_winch")
+				if cb.is_valid():
+					await cb.call(field)
+	elif kind == "enemy" and node != null and is_instance_valid(node) and node is FieldEnemy:
+		# Winch-Hook "lighter thing moves" rule:
+		# - Heavy enemies (Concrete Brute, Ironback Ram, Ogre...) pull Wyr in for a first strike.
+		# - Light enemies (Vine Stalker, Relay Sentinel...) are yanked toward Wyr & staggered/grounded.
+		var enemy := node as FieldEnemy
+		var heavy := is_heavy_enemy(enemy)
+		var to_enemy := enemy.global_position - field.leader.global_position
+		to_enemy.y = 0.0
+		var dist := to_enemy.length()
+		var dir := to_enemy / maxf(dist, 0.001)
+		if heavy and dist > 2.0:
+			_beep(420.0, 0.08, -10.0)
+			var start_p := field.leader.global_position
+			var stop_p := enemy.global_position - dir * (enemy.body_radius + 0.95)
+			stop_p.y = start_p.y
+			var face_yaw := atan2(-dir.x, -dir.z)
+			field._set_frozen(true)
+			var rush_tw := create_tween()
+			rush_tw.tween_method(func(t: float) -> void:
+				var p := start_p.lerp(stop_p, t)
+				field.leader.global_position = p
+				_update_cable(p + Vector3(0.0, 0.95, 0.0), enemy.global_position + Vector3(0.0, 0.85, 0.0)), 0.0, 1.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			await rush_tw.finished
+			_hide_cable()
+			field.leader.place(stop_p, face_yaw)
+			field._set_frozen(false)
+			_winch_busy = false
+			if is_instance_valid(enemy) and not enemy.gone and not enemy.off:
+				Sfx.play("hit_blade")
+				field.engage(enemy, FieldScene.AMBUSH)
+			return
+		else:
+			_beep(880.0, 0.06, -12.0)
+			if dist > 2.2:
+				var yank_start := enemy.global_position
+				var yank_end := yank_start - dir * minf(2.4, dist - 1.7)
+				var yank_tw := create_tween()
+				yank_tw.tween_method(func(t: float) -> void:
+					if is_instance_valid(enemy):
+						enemy.global_position = yank_start.lerp(yank_end, t)
+						_update_cable(hand_pos.call(), enemy.global_position + Vector3(0.0, 0.85, 0.0)), 0.0, 1.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				await yank_tw.finished
+			if is_instance_valid(enemy):
+				enemy.marble_hit(-dir)
+				var fpath := enemy.fighter_scene.resource_path if enemy.fighter_scene != null else ""
+				if fpath.contains("relay_sentinel") or fpath.contains("stray_relay_drone"):
+					field.show_message("Grounded! Strike now for an ambush.", 2.2)
+	else:
+		_beep(240.0, 0.05, -20.0)
+	# Retract cable cleanly.
+	var ret_tw := create_tween()
+	ret_tw.tween_method(func(t: float) -> void:
+		var h: Vector3 = hand_pos.call()
+		_update_cable(h, target_pos.lerp(h, t)), 0.0, 1.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await ret_tw.finished
+	_hide_cable()
+	_winch_busy = false
+
+
 func _show_aim() -> void:
-	var points: Array = aim_path() if aiming else []
+	var is_winch := held() == "winch_hook"
+	var points: Array = (winch_aim_path() if is_winch else aim_path()) if aiming else []
+	var locked := is_winch and aiming and String(winch_target()["kind"]) != "none"
+	var dot_col := Color(0.98, 0.82, 0.32, 0.92) if locked else (Color(0.78, 0.80, 0.84, 0.72) if is_winch else Color(0.75, 0.9, 1.0, 0.75))
 	while _dots.size() < points.size():
 		var dot := MeshInstance3D.new()
 		var mesh := SphereMesh.new()
@@ -425,6 +706,9 @@ func _show_aim() -> void:
 		dot.visible = i < points.size()
 		if dot.visible:
 			dot.global_position = points[i]
+			var dmat := dot.material_override as StandardMaterial3D
+			if dmat != null:
+				dmat.albedo_color = dot_col
 
 
 func _onto_plate(marble: Node3D) -> bool:

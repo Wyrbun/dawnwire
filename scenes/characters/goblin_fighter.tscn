@@ -15,6 +15,17 @@ damage = 13
 windup = 0.9
 hits = 2
 
+[sub_resource type="Resource" id="Skill_2_fu"]
+script = ExtResource("2_skill")
+skill_name = "Whirl Slash"
+tip = "Spins its blade in a full circle right after Smash: keep clear of its reach."
+kind = 0
+weight = 0
+shape = 1
+radius = 3.0
+damage = 24
+windup = 1.0
+
 [sub_resource type="Resource" id="Skill_2"]
 script = ExtResource("2_skill")
 skill_name = "Smash"
@@ -26,6 +37,8 @@ angle = 110.0
 damage = 36
 windup = 1.3
 cannot_be_blocked = true
+follow_up = SubResource("Skill_2_fu")
+follow_up_delay = 1.1
 
 [sub_resource type="Resource" id="Skill_3"]
 script = ExtResource("2_skill")
@@ -45,7 +58,9 @@ albedo_color = Color(0.45, 0.6, 0.25, 1)
 [node name="RatkinFighter" instance=ExtResource("1_base")]
 display_name = "Ratkin Fighter"
 max_hp = 225
-speed = 11.0
+speed = 11.8
+defence = 14
+resistance = 10
 move_speed = 3.5
 no_positionals = true
 turn_speed_degrees = 200.0

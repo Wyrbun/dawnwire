@@ -233,7 +233,7 @@ const NODES := {
 		{"id": "pense_failsafe", "path": "defense", "name": "Pensé Failsafe", "cost": 2,
 			"desc": "Once per fight, a hit that would knock Estar down from above 25% HP leaves her at 1 HP and raises Arcane Barrier."},
 		{"id": "archivist_bulwark", "path": "defense", "name": "Archivist Bulwark", "cost": 3,
-			"desc": "Capstone. Once per fight, when an ally would be knocked down, Estar projects a remote ward from any range—negating the hit completely and giving them a 20% max-HP shield."},
+			"desc": "Capstone. Once per fight, when an ally would be knocked down, Estar projects a remote ward from any range, negating the hit and giving them a 20% max-HP shield."},
 		# --- Support: "Pensé Link" ---
 		{"id": "archive_lore", "path": "support", "name": "Archive Lore", "cost": 1,
 			"desc": "Magic +2, Resistance +1.", "stats": {"mag": 2, "res": 1}},
@@ -254,7 +254,7 @@ const NODES := {
 			{"id": "shared_focus", "name": "Shared Focus", "desc": "While Estar stands still, the party's AP refills 80% faster instead of 50%."},
 		]},
 		{"id": "shared_enchant", "path": "support", "name": "Shared Enchant", "cost": 1,
-			"desc": "Enchant also applies to Estar—adding its element's bonus effect (Burn, Chill, 1.5x Stagger, or Push) to all her spells."},
+			"desc": "Enchant also applies to Estar, adding its element's bonus effect (Burn, Chill, 1.5x Stagger, or Push) to all her spells."},
 		{"id": "mage_support_slot", "path": "support", "name": "Accessory Slot", "cost": 1, "accessory_slot": true,
 			"desc": "One more accessory slot. (Every path has one; two of them count at most.)"},
 		{"id": "relay_cadence_3", "path": "support", "name": "Relay Cadence III", "cost": 1, "desc": "AP per turn +5.", "ap": 5},

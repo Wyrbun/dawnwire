@@ -3,33 +3,61 @@
 [ext_resource type="PackedScene" path="res://scenes/characters/enemy.tscn" id="1_base"]
 [ext_resource type="Script" path="res://scripts/battle/enemy_skill.gd" id="2_skill"]
 
+[sub_resource type="Resource" id="Skill_1_fu"]
+script = ExtResource("2_skill")
+skill_name = "Hoof Stomp"
+tip = "Slams the ground all round it after Horn Sweep: clear out of the circle."
+kind = 0
+weight = 0
+shape = 1
+radius = 3.2
+damage = 24
+windup = 1.05
+launch = 2.0
+
 [sub_resource type="Resource" id="Skill_1"]
 script = ExtResource("2_skill")
 skill_name = "Horn Sweep"
-tip = "A wide swing of its horns: Parry it or back out of the arc."
+tip = "A wide horn swing followed by a heavy hoof stomp: Parry or back well clear."
 kind = 0
 weight = 3
 shape = 0
 radius = 3.0
 angle = 140.0
-damage = 24
+damage = 26
 windup = 1.25
+follow_up = SubResource("Skill_1_fu")
+follow_up_delay = 1.15
+
+[sub_resource type="Resource" id="Skill_2_fu"]
+script = ExtResource("2_skill")
+skill_name = "Tremor Ring"
+tip = "The charge's impact ripples outward in a ring: stay close after sidestepping."
+kind = 1
+weight = 0
+shape = 3
+radius = 5.0
+inner_radius = 2.0
+damage = 26
+windup = 1.1
 
 [sub_resource type="Resource" id="Skill_2"]
 script = ExtResource("2_skill")
 skill_name = "Battering Charge"
-tip = "A heavy charge straight ahead: interrupt with Attack or Parry the blow."
+tip = "Charges straight ahead, then shakes the outer ring: sidestep and close in."
 kind = 1
 weight = 2
 shape = 2
 radius = 5.0
 width = 1.4
-damage = 34
+damage = 36
 windup = 1.5
 launch = 2.5
 min_gap = 1.2
 max_gap = 6.0
 dash = true
+follow_up = SubResource("Skill_2_fu")
+follow_up_delay = 1.2
 
 [sub_resource type="Resource" id="Skill_3"]
 script = ExtResource("2_skill")
@@ -48,10 +76,10 @@ albedo_color = Color(0.46, 0.39, 0.33, 1)
 
 [node name="IronbackRam" instance=ExtResource("1_base")]
 display_name = "Ironback Ram"
-max_hp = 155
-speed = 7.4
-defence = 16
-resistance = 8
+max_hp = 260
+speed = 8.8
+defence = 20
+resistance = 10
 move_speed = 2.6
 turn_speed_degrees = 100.0
 body_radius = 0.85

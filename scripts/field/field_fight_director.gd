@@ -257,6 +257,8 @@ func after_ready() -> void:
 		FieldScene.wyr_gear.call_deferred(battle.party[0])
 	if fight.kind == "haywire":
 		_haywire_setup()
+	if fight.kind == "tahba_duel":
+		_tahba_setup()
 	if battle.playtest:
 		battle.playtest.mode = "Prologue (%s)" % fight.how
 	_build_ui()
@@ -308,6 +310,8 @@ func _process(delta: float) -> void:
 		_tick_hunters(delta)
 	if fight.kind == "haywire":
 		_tick_haywire(delta)
+	if fight.kind == "tahba_duel":
+		_tick_tahba(delta)
 	if _first_frame:
 		_first_frame = false
 		if fight.how == FieldFight.CAUGHT:
@@ -464,7 +468,7 @@ func _end_hunters(result: String) -> void:
 ## The party may not switch to the soldiers yet.
 ## Whether a mid-fight cutscene or post-fight sequence is playing (no pause menu).
 func in_cutscene() -> bool:
-	return haywire_turning or _finished or vision != null or hunters_ui != null or lost_ui != null
+	return haywire_turning or _tahba_event_busy or _finished or vision != null or hunters_ui != null or lost_ui != null
 
 
 func steering_locked() -> bool:
@@ -1396,3 +1400,280 @@ func _tick_hurt(wyr: Combatant, delta: float) -> void:
 	ex["LegR"] = Vector3(-10, 0, 6) * walking
 	ex["ArmL"] = Vector3(10, 0, 10)  # the broken arm hanging
 	ex["ArmR"] = Vector3(-14, 0, -12) * walking
+
+
+# =============================================================================
+# TAHBA RING-OUT DUEL & ESTAR UNDER-ARENA CONSOLE RESCUE
+# =============================================================================
+var _tahba_event_busy := false
+var _tahba_estar_active := false
+var _tahba_rescue_count := 0
+var _tahba_bay: Node3D = null
+var _tahba_estar: Combatant = null
+var _tahba_consoles: Array[Vector3] = []
+var _tahba_bay_cam: Camera3D = null
+var _tahba_cable: MeshInstance3D = null
+var _tahba_claw: MeshInstance3D = null
+var _tahba_prompt: Label = null
+var _tahba_circuit: ArchitectCircuit = null
+var _tahba_hang_pos := Vector3.ZERO
+var _tahba_edge_pos := Vector3.ZERO
+
+
+func _tahba_setup() -> void:
+	if battle.enemies.is_empty():
+		return
+	var tahba: Combatant = battle.enemies[0]
+	# Tahba is heavy: light hits barely budge him; Smash, Guard Strike & timed Parries shove him!
+	tahba.knockback_taken = 0.35
+	battle._intro_message = "RING-OUT DUEL! Shove Tahba off the rooftop edge with Smash, Guard Strike, or timed Parries!"
+	battle._intro_left = 5.0
+	if _ring != null and _ring.material_override is StandardMaterial3D:
+		(_ring.material_override as StandardMaterial3D).albedo_color = Color(0.98, 0.76, 0.24, 0.85)
+
+
+func on_parry(target: Combatant, enemy: Combatant) -> void:
+	if fight.kind != "tahba_duel" or _tahba_event_busy:
+		return
+	if target == null or enemy == null or target.team != Combatant.Team.PARTY:
+		return
+	battle._popup(enemy, "SHOVE!", Color(0.98, 0.82, 0.30))
+	# Timed Parry shoves Tahba back 1.85 m regardless of his heavy knockback_taken.
+	var raw := 1.85 / maxf(enemy.knockback_taken, 0.1)
+	battle._knock_away(enemy, target.global_position, raw)
+
+
+func check_ring_out(fighter: Combatant) -> bool:
+	if fight.kind != "tahba_duel" or _tahba_event_busy or battle._game_over:
+		return false
+	if fighter == null or fighter.is_down:
+		return false
+	var flat := Vector2(fighter.global_position.x, fighter.global_position.z)
+	var edge_r := maxf(fight.circle_radius - 0.35, 3.0)
+	if flat.length() < edge_r:
+		return false
+	if fighter.team == Combatant.Team.ENEMY:
+		_tahba_ring_out_win(fighter)
+		return true
+	else:
+		_wyr_ring_out_rescue(fighter)
+		return true
+
+
+func _tahba_ring_out_win(tahba: Combatant) -> void:
+	if _tahba_event_busy:
+		return
+	_tahba_event_busy = true
+	battle.tutorial_pause = true
+	var dir := Vector3(tahba.global_position.x, 0.0, tahba.global_position.z)
+	dir = dir.normalized() if dir.length_squared() > 0.001 else Vector3(0.0, 0.0, -1.0)
+	var drop_spot := dir * (fight.circle_radius + 1.35)
+	battle._popup(tahba, "RING-OUT!", Color(1.0, 0.88, 0.30))
+	Sfx.play("victory")
+	# Tahba goes over the brink — Estar raises an Architect lift platform beneath him!
+	var plat := Props.node(battle, Vector3(drop_spot.x, -4.5, drop_spot.z))
+	Props.tbox(plat, Vector3(2.8, 0.35, 2.8), Vector3.ZERO, Color(0.32, 0.38, 0.42), "metal")
+	Props.glow(plat, Vector3(2.5, 0.08, 2.5), Vector3(0.0, 0.20, 0.0), Color(0.28, 0.86, 0.74))
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(tahba, "global_position", Vector3(drop_spot.x, -1.35, drop_spot.z), 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(plat, "global_position", Vector3(drop_spot.x, -1.55, drop_spot.z), 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await tw.finished
+	_show_tahba_banner("RING-OUT! Estar catches Tahba on an Architect lift — Tahba yields!")
+	await get_tree().create_timer(1.6).timeout
+	_hide_tahba_banner()
+	if is_instance_valid(plat):
+		plat.queue_free()
+	tahba.hp = 0
+	tahba.is_down = true
+	battle.tutorial_pause = false
+	battle._game_over = true
+	battle._result_text = "Victory!"
+	battle._start_victory_slowmo()
+	_tahba_event_busy = false
+
+
+func _wyr_ring_out_rescue(wyr: Combatant) -> void:
+	if _tahba_event_busy:
+		return
+	_tahba_event_busy = true
+	battle.tutorial_pause = true
+	var dir := Vector3(wyr.global_position.x, 0.0, wyr.global_position.z)
+	dir = dir.normalized() if dir.length_squared() > 0.001 else Vector3(0.0, 0.0, 1.0)
+	_tahba_edge_pos = dir * (fight.circle_radius - 0.15)
+	_tahba_hang_pos = dir * (fight.circle_radius + 0.90) + Vector3(0.0, -1.75, 0.0)
+	# Wyr catches the rooftop rim with the Winch-Hook cable!
+	var tw := create_tween()
+	tw.tween_property(wyr, "global_position", _tahba_hang_pos, 0.36).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_show_winch_hang_cable(_tahba_edge_pos + Vector3(0.0, 0.05, 0.0), _tahba_hang_pos + Vector3(0.0, 1.15, 0.0))
+	_show_tahba_banner("Wyr caught the rim with the Winch-Hook! Tahba waits — switch to Estar below!")
+	await tw.finished
+	await get_tree().create_timer(0.85).timeout
+	_ensure_estar_bay()
+	_tahba_estar.global_position = Vector3(0.0, -5.5, 2.2)
+	_tahba_bay_cam.current = true
+	_tahba_estar_active = true
+	_show_tahba_banner("ESTAR: Run to an Architect Lift Console and press Confirm to deploy a platform under Wyr!")
+
+
+func _ensure_estar_bay() -> void:
+	if _tahba_bay != null and is_instance_valid(_tahba_bay):
+		_tahba_bay.visible = true
+		return
+	_tahba_bay = Props.node(battle, Vector3(0.0, -5.5, 0.0))
+	_tahba_bay.name = "UnderArenaServiceBay"
+	# Service deck floor & concrete support pillars holding up the tall rooftop plaza.
+	Props.tbox(_tahba_bay, Vector3(14.0, 0.35, 11.0), Vector3(0.0, -0.175, 0.0), Color(0.24, 0.26, 0.28), "metal")
+	Props.light(_tahba_bay, Vector3(0.0, 3.6, 0.5), Color(0.65, 0.92, 0.88), 1.6, 16.0)
+	for px: float in [-5.8, 5.8]:
+		for pz: float in [-4.4, 4.4]:
+			Props.tbox(_tahba_bay, Vector3(0.85, 5.2, 0.85), Vector3(px, 2.6, pz), Color(0.38, 0.39, 0.38), "concrete")
+	# Three unlimited Architect Lift Consoles along the back wall.
+	_tahba_consoles = [Vector3(-3.8, -5.5, -2.6), Vector3(0.0, -5.5, -2.6), Vector3(3.8, -5.5, -2.6)]
+	for cp: Vector3 in _tahba_consoles:
+		var lc := cp - Vector3(0.0, -5.5, 0.0)
+		Props.tbox(_tahba_bay, Vector3(0.95, 1.25, 0.65), lc + Vector3(0.0, 0.625, 0.0), Color(0.28, 0.32, 0.36), "metal")
+		Props.glow(_tahba_bay, Vector3(0.62, 0.40, 0.08), lc + Vector3(0.0, 1.48, 0.22), Color(0.28, 0.86, 0.74))
+	# Spawn Estar's figure in the under-arena service bay.
+	var mage_scn := load("res://scenes/characters/mage.tscn") as PackedScene
+	_tahba_estar = mage_scn.instantiate() as Combatant
+	_tahba_estar.display_name = "Estar"
+	_tahba_estar.team = Combatant.Team.PARTY
+	_tahba_estar.set_meta("look", FieldState.look(1) if FieldState.party.size() > 1 else {})
+	_tahba_bay.add_child(_tahba_estar)
+	_tahba_estar.global_position = Vector3(0.0, -5.5, 2.2)
+	_tahba_bay_cam = Camera3D.new()
+	_tahba_bay_cam.position = Vector3(0.0, 5.4, 7.2)
+	_tahba_bay.add_child(_tahba_bay_cam)
+	_tahba_bay_cam.look_at(Vector3(0.0, -4.4, -0.8), Vector3.UP)
+
+
+func _tick_tahba(delta: float) -> void:
+	if not _tahba_estar_active or _tahba_circuit != null:
+		return
+	if _tahba_estar == null or not is_instance_valid(_tahba_estar):
+		return
+	var mv := Vector2.ZERO
+	if Input.is_action_pressed("move_left") or Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		mv.x -= 1.0
+	if Input.is_action_pressed("move_right") or Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		mv.x += 1.0
+	if Input.is_action_pressed("move_up") or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		mv.y -= 1.0
+	if Input.is_action_pressed("move_down") or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		mv.y += 1.0
+	if mv.length_squared() > 0.01:
+		mv = mv.normalized()
+		var p := _tahba_estar.global_position + Vector3(mv.x, 0.0, mv.y) * 4.8 * delta
+		p.x = clampf(p.x, -5.4, 5.4)
+		p.z = clampf(p.z, -1.8, 3.8)
+		p.y = -5.5
+		_tahba_estar.global_position = p
+		_tahba_estar.rotation.y = atan2(-mv.x, -mv.y)
+	# Check proximity to any of the 3 Lift Consoles.
+	var near_console := false
+	for cp: Vector3 in _tahba_consoles:
+		if _tahba_estar.global_position.distance_to(cp) < 1.85:
+			near_console = true
+			break
+	if near_console:
+		_show_tahba_banner("Press Confirm (J / Enter / Space) to operate the Architect Lift Console!")
+		if Input.is_action_just_pressed("confirm") or Input.is_action_just_pressed("ui_accept"):
+			_open_tahba_circuit()
+
+
+func _open_tahba_circuit() -> void:
+	if _tahba_circuit != null:
+		return
+	_tahba_circuit = ArchitectCircuit.new()
+	_tahba_circuit.map_index = _tahba_rescue_count
+	_tahba_rescue_count += 1
+	battle.get_node("UI").add_child(_tahba_circuit)
+	_tahba_circuit.solved.connect(_on_tahba_circuit_solved)
+
+
+func _on_tahba_circuit_solved() -> void:
+	_tahba_estar_active = false
+	if _tahba_circuit != null and is_instance_valid(_tahba_circuit):
+		_tahba_circuit.queue_free()
+	_tahba_circuit = null
+	# Switch camera back up to the rooftop duel and auto-move the lift platform under Wyr!
+	if battle.camera:
+		battle.camera.current = true
+	if _tahba_bay and is_instance_valid(_tahba_bay):
+		_tahba_bay.visible = false
+	var wyr: Combatant = battle.party[0]
+	var plat := Props.node(battle, Vector3(_tahba_hang_pos.x, -4.8, _tahba_hang_pos.z))
+	Props.tbox(plat, Vector3(2.4, 0.30, 2.4), Vector3.ZERO, Color(0.32, 0.38, 0.42), "metal")
+	Props.glow(plat, Vector3(2.1, 0.08, 2.1), Vector3(0.0, 0.18, 0.0), Color(0.28, 0.86, 0.74))
+	_show_tahba_banner("Lift platform deployed under Wyr's feet!")
+	var rise_tw := create_tween().set_parallel(true)
+	rise_tw.tween_property(plat, "global_position", Vector3(_tahba_hang_pos.x, -0.18, _tahba_hang_pos.z), 0.70).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	rise_tw.tween_property(wyr, "global_position", Vector3(_tahba_hang_pos.x, 0.0, _tahba_hang_pos.z), 0.70).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await rise_tw.finished
+	_hide_winch_hang_cable()
+	var dir := Vector3(_tahba_edge_pos.x, 0.0, _tahba_edge_pos.z).normalized()
+	var safe_spot := dir * maxf(fight.circle_radius - 2.4, 2.0)
+	var step_tw := create_tween()
+	step_tw.tween_property(wyr, "global_position", safe_spot, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	await step_tw.finished
+	# Platform resets once Wyr steps off it.
+	if is_instance_valid(plat):
+		plat.queue_free()
+	_hide_tahba_banner()
+	battle.tutorial_pause = false
+	_tahba_event_busy = false
+
+
+func _show_winch_hang_cable(a: Vector3, b: Vector3) -> void:
+	if _tahba_cable == null or not is_instance_valid(_tahba_cable):
+		_tahba_cable = MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.03
+		cyl.bottom_radius = 0.03
+		cyl.height = 1.0
+		cyl.radial_segments = 6
+		_tahba_cable.mesh = cyl
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.68, 0.70, 0.74)
+		_tahba_cable.material_override = mat
+		battle.add_child(_tahba_cable)
+	var span := b - a
+	var length := maxf(span.length(), 0.1)
+	_tahba_cable.visible = true
+	_tahba_cable.global_position = (a + b) * 0.5
+	var up := span / length
+	var ref := Vector3.RIGHT if absf(up.dot(Vector3.UP)) > 0.96 else Vector3.UP
+	var x_axis := ref.cross(up).normalized()
+	var z_axis := up.cross(x_axis).normalized()
+	_tahba_cable.global_basis = Basis(x_axis, up, z_axis).scaled(Vector3(1.0, length, 1.0))
+	if _tahba_claw == null or not is_instance_valid(_tahba_claw):
+		_tahba_claw = Props.box(battle, Vector3(0.22, 0.16, 0.26), a, Color(0.92, 0.74, 0.26))
+	else:
+		_tahba_claw.visible = true
+		_tahba_claw.global_position = a
+
+
+func _hide_winch_hang_cable() -> void:
+	if _tahba_cable and is_instance_valid(_tahba_cable):
+		_tahba_cable.visible = false
+	if _tahba_claw and is_instance_valid(_tahba_claw):
+		_tahba_claw.visible = false
+
+
+func _show_tahba_banner(msg: String) -> void:
+	if _tahba_prompt == null or not is_instance_valid(_tahba_prompt):
+		_tahba_prompt = Label.new()
+		_tahba_prompt.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		_tahba_prompt.offset_top = 26.0
+		_tahba_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_tahba_prompt.add_theme_font_size_override("font_size", 20)
+		_tahba_prompt.add_theme_color_override("font_outline_color", Color.BLACK)
+		_tahba_prompt.add_theme_constant_override("outline_size", 6)
+		battle.get_node("UI").add_child(_tahba_prompt)
+	_tahba_prompt.text = msg
+	_tahba_prompt.visible = true
+
+
+func _hide_tahba_banner() -> void:
+	if _tahba_prompt and is_instance_valid(_tahba_prompt):
+		_tahba_prompt.visible = false

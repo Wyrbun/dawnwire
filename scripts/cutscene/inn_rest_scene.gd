@@ -174,9 +174,9 @@ static func play_hallingbough_recap(f: FieldScene, host: Node3D) -> void:
 	await f._fade_to(0.0)
 	f.camera.hold_shot(ROOM_AT + Vector3(0.75, 1.85, 1.80), ROOM_AT + Vector3(-0.60, 1.15, -1.10), 1.5)
 	await f.get_tree().create_timer(1.4).timeout
-	await f.say("Estar", "Wait—are you writing a field report before bed? That's... actually Albert's handwriting on the index tabs, isn't it?", "estar", estar, "surprised")
+	await f.say("Estar", "Are you writing a field report before bed? Hold on—that's Albert's handwriting on the index tabs, isn't it?", "estar", estar, "surprised")
 	await f.say("Wyr", "He gave me his notebook before we left Geldast. The Queen wants every ruin written down.", "wyr", wyr)
-	await f.say("Estar", "The Queen?! Hang on—you still haven't told me the full story. How did a junior Royal Guard end up bonded to a living Pensé?", "estar", estar, "surprised")
+	await f.say("Estar", "The Queen?! Hang on, you still haven't told me the full story. How did a junior Royal Guard end up bonded to a living Pensé?", "estar", estar, "surprised")
 	await f.say("Wyr", "...Sit down. I'll start from after the mines.", "wyr", wyr)
 
 	# Stop Wyr's quill loop and relax upper body while staying seated on the stool;
@@ -216,7 +216,7 @@ static func play_hallingbough_recap(f: FieldScene, host: Node3D) -> void:
 
 	var telling := [
 		["geldast", "After the ruins under the coal mine collapsed, I came up with Aurora's bracer on my arm. The Captain put us on the transport straight back to Geldast.", "surprised"],
-		["audience", "Albert and Merlowe built a machine so the King and Queen could hear her. It worked—until the bracer came off my arm. Off me, she goes quiet. So the King made me her keeper and sent us south.", "surprised"],
+		["audience", "Albert and Merlowe built a machine so the King and Queen could hear her. It worked until the bracer came off my arm. Off me, she goes quiet. So the King made me her keeper and sent us south.", "surprised"],
 		["bandit_camp", "We took the south road out of Geldast looking for more Architect ruins to piece her memory back together. Then the rockslide blocked the pass, Elder Rowan told us about your convoy, and we came to the stockade.", "happy"],
 	]
 	for k in telling.size():
@@ -248,14 +248,14 @@ static func play_hallingbough_recap(f: FieldScene, host: Node3D) -> void:
 	await f.say("Wyr", "...Alright. Just stay behind my shield when things go sideways.", "wyr", wyr)
 
 	# 3. Estar asks what Aurora remembers of the Architects' old world -> Wyr's brevity!
-	await f.say("Estar", "Wait—before we sleep, ask her something for me! What does Aurora remember about the old world? About the Architects themselves?", "estar", estar, "surprised")
-	await f.say("Aurora", "Not as much as I wish I did, Wyr... Only flashes. Glass towers, humming relays, cities lit brighter than noon—and people who believed we were building a kinder, better future together.", "aurora", null)
+	await f.say("Estar", "Before we turn in, ask her one thing for me. What does Aurora remember about the old world? About the Architects?", "estar", estar, "surprised")
+	await f.say("Aurora", "Not nearly enough, Wyr... Only flashes. Glass towers, humming relays, streets lit bright as noon, and people who thought they were building something that would last.", "aurora", null)
 	await f.say("Aurora", "I remember the pride in their voices when they spoke to us. Whatever happened after that... it's still dark.", "aurora", null)
 	await f.say("Wyr", "She says she doesn't remember much. Big bright cities. Helping them build a better future.", "wyr", wyr)
 	await f.say("Estar", "...That's it?! She talked for ten seconds and THAT'S all you're giving me?!", "estar", estar, "angry")
 	await f.say("Wyr", "That's the gist of it.", "wyr", wyr)
 	await f.say("Estar", "Unbelievable! You are the single worst translator in the Kingdom of Geldast.", "estar", estar, "stressed")
-	await f.say("Estar", "Fine—if Albert and Merlowe cobbled together a voice rig in one night, I can figure out something smaller we can carry on the road. I am NOT relying on five-word summaries all the way across the continent!", "estar", estar, "stern")
+	await f.say("Estar", "Fine! If Albert and Merlowe cobbled together a voice rig in one night, I can build something smaller for the road. I am not relying on five-word summaries across the whole continent!", "estar", estar, "stern")
 	await f.say("Aurora", "I like her already, Wyr.", "aurora", null)
 	await f.say("Wyr", "Get some sleep, Estar. We'll ask Elder Rowan about the southern road in the morning.", "wyr", wyr, "happy")
 

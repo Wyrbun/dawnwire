@@ -16,10 +16,23 @@ damage = 34
 windup = 1.6
 launch = 3.5
 
+[sub_resource type="Resource" id="Skill_2_fu"]
+script = ExtResource("2_skill")
+skill_name = "Backhand"
+tip = "Swings its claw back behind itself: don't camp its rear after Claw Sweep."
+kind = 0
+weight = 0
+shape = 0
+radius = 4.2
+angle = 120.0
+damage = 18
+windup = 0.95
+aim_offset_degrees = 180.0
+
 [sub_resource type="Resource" id="Skill_2"]
 script = ExtResource("2_skill")
 skill_name = "Claw Sweep"
-tip = "A wide sweep in front: get behind it or out to the side, or Defend."
+tip = "A wide sweep in front followed by a rear backhand: slip to the flank."
 kind = 0
 weight = 3
 shape = 0
@@ -27,11 +40,25 @@ radius = 4.6
 angle = 120.0
 damage = 20
 windup = 1.1
+follow_up = SubResource("Skill_2_fu")
+follow_up_delay = 1.1
+
+[sub_resource type="Resource" id="Skill_3_fu"]
+script = ExtResource("2_skill")
+skill_name = "Quake Ring"
+tip = "An outer shockwave ripples out after Hammer Slam: step back in toward the boss."
+kind = 1
+weight = 0
+shape = 3
+radius = 5.2
+inner_radius = 2.2
+damage = 22
+windup = 1.0
 
 [sub_resource type="Resource" id="Skill_3"]
 script = ExtResource("2_skill")
 skill_name = "Hammer Slam"
-tip = "It marks where you stand and brings the hammer down: move out of the circle."
+tip = "Marks where you stand, then sends out an outer quake ring: step out, then back in."
 kind = 1
 weight = 2
 shape = 1
@@ -39,18 +66,35 @@ radius = 2.4
 damage = 30
 windup = 1.6
 special = 5
+follow_up = SubResource("Skill_3_fu")
+follow_up_delay = 1.15
+
+[sub_resource type="Resource" id="Skill_4_fu"]
+script = ExtResource("2_skill")
+skill_name = "Vent Cross"
+magic_share = 0.5
+tip = "Scalding steam erupts in an outer ring after Steam Burst: move back inside."
+kind = 0
+weight = 0
+shape = 3
+radius = 6.0
+inner_radius = 2.6
+damage = 18
+windup = 1.0
 
 [sub_resource type="Resource" id="Skill_4"]
 script = ExtResource("2_skill")
 skill_name = "Steam Burst"
 magic_share = 0.5
-tip = "Steam vents all round it: back off out of the ring."
+tip = "Vents steam close in, then blows an outer ring: back off, then close back in."
 kind = 0
 weight = 2
 shape = 1
 radius = 3.6
 damage = 16
 windup = 1.2
+follow_up = SubResource("Skill_4_fu")
+follow_up_delay = 1.1
 
 [sub_resource type="Resource" id="Skill_5"]
 script = ExtResource("2_skill")
@@ -89,8 +133,10 @@ albedo_color = Color(0.45, 0.4, 0.34, 1)
 [node name="HaywireAutomaton" instance=ExtResource("1_base")]
 boss = true
 display_name = "Haywire Automaton"
-max_hp = 200
-speed = 9.0
+max_hp = 260
+speed = 10.0
+defence = 10
+resistance = 8
 move_speed = 2.6
 no_positionals = true
 turn_speed_degrees = 80.0

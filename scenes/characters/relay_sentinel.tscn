@@ -1,0 +1,102 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/characters/enemy.tscn" id="1_base"]
+[ext_resource type="Script" path="res://scripts/battle/enemy_skill.gd" id="2_skill"]
+
+[sub_resource type="Resource" id="Skill_1_fu"]
+script = ExtResource("2_skill")
+skill_name = "Static Burst"
+tip = "Drops charged circles under every party member after Twin Arc: keep moving!"
+magic_share = 1.0
+kind = 0
+weight = 0
+shape = 1
+radius = 2.1
+damage = 26
+windup = 1.05
+special = 1
+
+[sub_resource type="Resource" id="Skill_1"]
+script = ExtResource("2_skill")
+skill_name = "Twin Arc"
+tip = "Fires an arc beam at every party member, then drops static circles under their feet."
+magic_share = 1.0
+kind = 0
+weight = 3
+shape = 2
+radius = 8.5
+width = 0.95
+damage = 28
+windup = 1.3
+special = 2
+follow_up = SubResource("Skill_1_fu")
+follow_up_delay = 1.15
+
+[sub_resource type="Resource" id="Skill_2"]
+script = ExtResource("2_skill")
+skill_name = "Static Shell"
+tip = "Surrounds itself in an electromagnetic barrier: break it with Smash."
+kind = 2
+weight = 2
+shape = 1
+radius = 2.1
+
+[sub_resource type="Resource" id="Skill_3_fu"]
+script = ExtResource("2_skill")
+skill_name = "Core Discharge"
+tip = "Vents a close blast right inside the eye after Overload Ring: dash out!"
+magic_share = 1.0
+kind = 0
+weight = 0
+shape = 1
+radius = 2.5
+damage = 30
+windup = 1.05
+
+[sub_resource type="Resource" id="Skill_3"]
+script = ExtResource("2_skill")
+skill_name = "Overload Ring"
+tip = "Sparks a wide outer ring, then vents its core: step inside, then dash out."
+magic_share = 1.0
+kind = 0
+weight = 2
+shape = 3
+radius = 5.0
+inner_radius = 1.8
+damage = 30
+windup = 1.35
+follow_up = SubResource("Skill_3_fu")
+follow_up_delay = 1.15
+
+[sub_resource type="SphereMesh" id="Mesh_body"]
+radius = 0.52
+height = 1.04
+
+[sub_resource type="StandardMaterial3D" id="Mat_body"]
+albedo_color = Color(0.36, 0.42, 0.46, 1)
+
+[node name="RelaySentinel" instance=ExtResource("1_base")]
+display_name = "Relay Sentinel"
+max_hp = 260
+speed = 11.0
+defence = 16
+resistance = 22
+move_speed = 2.6
+no_positionals = true
+turn_speed_degrees = 180.0
+body_radius = 0.6
+skills = Array[ExtResource("2_skill")]([SubResource("Skill_1"), SubResource("Skill_2"), SubResource("Skill_3")])
+
+[node name="Body" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+mesh = SubResource("Mesh_body")
+surface_material_override/0 = SubResource("Mat_body")
+
+[node name="Nose" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, -0.55)
+
+[node name="NameLabel" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.25, 0)
+
+[node name="AttackRange" parent="."]
+radius = 3.6

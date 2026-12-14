@@ -377,26 +377,26 @@ func _campfire() -> void:
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.0
 	cone.bottom_radius = 0.28
-	cone.height = 0.7
+	cone.height = 0.56
 	cone.radial_segments = 5
 	flame.mesh = cone
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = Color(1.0, 0.62, 0.3)
 	flame.material_override = mat
-	flame.position = at + Vector3(0, 0.45, 0)
+	flame.position = at + Vector3(0, 0.34, 0)
 	add_child(flame)
 	fire_flame = flame
 	var flicker := flame.create_tween().set_loops()
 	flicker.tween_property(flame, "scale", Vector3(0.9, 1.15, 0.9), 0.18)
 	flicker.tween_property(flame, "scale", Vector3(1.05, 0.9, 1.05), 0.22)
-	fire_light = Props.light(self, at + Vector3(0, 1.0, 0), Color(1.0, 0.65, 0.35), 2.0, 7.0)
+	fire_light = Props.light(self, at + Vector3(0, 1.28, 0), Color(1.0, 0.65, 0.35), 2.0, 7.0)
 	# Ash bed and an iron cooking tripod with a small pot.
 	Props.cyl(self, 0.58, 0.62, 0.05, at + Vector3(0, 0.025, 0), Color(0.16, 0.14, 0.13), Vector3.ZERO, 8)
 	for k in 3:
 		var ang := TAU * float(k) / 3.0 + 0.3
 		Props.box(self, Vector3(0.05, 1.45, 0.05), at + Vector3(cos(ang) * 0.35, 0.68, sin(ang) * 0.35), Props.STEEL_DARK, Vector3(sin(ang) * 24.0, 0, -cos(ang) * 24.0))
-	Props.cyl(self, 0.18, 0.2, 0.24, at + Vector3(0, 0.88, 0), Color(0.14, 0.14, 0.15), Vector3.ZERO, 8)
+	Props.cyl(self, 0.18, 0.2, 0.24, at + Vector3(0, 0.84, 0), Color(0.14, 0.14, 0.15), Vector3.ZERO, 8)
 	# Logs to sit on.
 	Props.box(self, Vector3(1.6, 0.3, 0.35), at + Vector3(0, 0.15, 1.6), Color(0.34, 0.24, 0.15), Vector3(0, 8, 0))
 	Props.box(self, Vector3(1.6, 0.3, 0.35), at + Vector3(-1.7, 0.15, 0), Color(0.34, 0.24, 0.15), Vector3(0, 80, 0))

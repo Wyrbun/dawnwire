@@ -646,6 +646,116 @@ static func build(c: Combatant) -> bool:
 				]],
 			]
 			top = 2.0
+		"tahba_monk":
+			# Tahba uses the Boss Rush Monk tortoise model (Figure.build("monk")),
+			# while keeping c.class_id untouched so enemy AI & battle rules stay clean.
+			var prev_cid := c.class_id
+			c.class_id = "monk"
+			var ok := F.build(c)
+			c.class_id = prev_cid
+			return ok
+		"vine_stalker":
+			# Overgrown forest quad predator: moss-dark pelt, bark-brown spine, thorny vines, bright amber eyes.
+			animal = false
+			style = "quad"
+			var pelt := Color(0.18, 0.30, 0.20)
+			var vine := Color(0.28, 0.48, 0.24)
+			var thorn := Color(0.56, 0.26, 0.20)
+			var eye := Color(0.98, 0.78, 0.22)
+			main = pelt
+			torso = ["oval", Vector3(0.42, 0.34, 0.78), 8, Vector3(0, 0.14, 0.04)]
+			parts = [
+				# Tangled vine ridge & thorns along its back.
+				["box", Vector3(0.14, 0.14, 1.05), Vector3(0, 0.42, 0.04), Vector3.ZERO, vine],
+				["cyl", 0.0, 0.07, 0.24, 4, Vector3(0, 0.56, -0.25), Vector3(-20, 0, 0), thorn],
+				["cyl", 0.0, 0.07, 0.26, 4, Vector3(0, 0.58, 0.08), Vector3(-12, 0, 0), thorn],
+				["cyl", 0.0, 0.06, 0.22, 4, Vector3(0, 0.52, 0.40), Vector3(-25, 0, 0), thorn],
+				["joint", "Head", Vector3(0, 0.26, -0.68), [
+					["box", Vector3(0.46, 0.36, 0.52), Vector3(0, 0.34, -0.94), Vector3.ZERO, pelt.lightened(0.06)],
+					["box", Vector3(0.26, 0.18, 0.30), Vector3(0, 0.26, -1.26), Vector3.ZERO, pelt.darkened(0.1)],
+					["box", Vector3(0.08, 0.06, 0.03), Vector3(-0.15, 0.40, -1.21), Vector3.ZERO, eye],
+					["box", Vector3(0.08, 0.06, 0.03), Vector3(0.15, 0.40, -1.21), Vector3.ZERO, eye],
+					["cyl", 0.0, 0.06, 0.26, 4, Vector3(-0.20, 0.54, -0.82), Vector3(25, 0, 22), vine],
+					["cyl", 0.0, 0.06, 0.26, 4, Vector3(0.20, 0.54, -0.82), Vector3(25, 0, -22), vine],
+				]],
+				["joint", "LegL", Vector3(-0.30, -0.04, -0.44), [
+					["cyl", 0.11, 0.13, 0.52, 6, Vector3(-0.30, -0.32, -0.44), Vector3.ZERO, pelt],
+					["box", Vector3(0.18, 0.10, 0.24), Vector3(-0.30, -0.58, -0.48), Vector3.ZERO, thorn],
+				]],
+				["joint", "LegR", Vector3(0.30, -0.04, -0.44), [
+					["cyl", 0.11, 0.13, 0.52, 6, Vector3(0.30, -0.32, -0.44), Vector3.ZERO, pelt],
+					["box", Vector3(0.18, 0.10, 0.24), Vector3(0.30, -0.58, -0.48), Vector3.ZERO, thorn],
+				]],
+				["joint", "LegBL", Vector3(-0.32, -0.04, 0.44), [
+					["cyl", 0.12, 0.14, 0.52, 6, Vector3(-0.32, -0.32, 0.44), Vector3.ZERO, pelt],
+					["box", Vector3(0.18, 0.10, 0.24), Vector3(-0.32, -0.58, 0.42), Vector3.ZERO, thorn],
+				]],
+				["joint", "LegBR", Vector3(0.32, -0.04, 0.44), [
+					["cyl", 0.12, 0.14, 0.52, 6, Vector3(0.32, -0.32, 0.44), Vector3.ZERO, pelt],
+					["box", Vector3(0.18, 0.10, 0.24), Vector3(0.32, -0.58, 0.42), Vector3.ZERO, thorn],
+				]],
+				["joint", "Tail", Vector3(0, 0.18, 0.72), [
+					["cyl", 0.04, 0.09, 0.72, 5, Vector3(0, 0.24, 1.05), Vector3(-68, 0, 0), vine],
+				]],
+			]
+			top = 1.65
+		"concrete_brute":
+			# Hulking ruined-concrete & exposed-rebar brawler with moss patches and amber core.
+			animal = false
+			style = "biped"
+			var slab := Color(0.46, 0.47, 0.45)
+			var moss := Color(0.24, 0.38, 0.22)
+			var core := Color(0.95, 0.68, 0.24)
+			main = slab
+			scale = Vector3(1.12, 1.12, 1.12)
+			centre = 0.95
+			torso = ["box", Vector3(0.98, 0.88, 0.66), Vector3(0, 0.24, 0)]
+			parts = [
+				["box", Vector3(0.32, 0.26, 0.08), Vector3(0, 0.28, -0.34), Vector3.ZERO, core],
+				["box", Vector3(0.42, 0.18, 0.68), Vector3(-0.28, 0.66, 0), Vector3(0, 0, 8), moss],
+				["cyl", 0.03, 0.03, 0.65, 5, Vector3(-0.42, 0.86, 0.12), Vector3(12, 0, 18), RUST],
+				["cyl", 0.03, 0.03, 0.58, 5, Vector3(0.40, 0.84, -0.06), Vector3(-14, 0, -22), RUST],
+				["joint", "Head", Vector3(0, 0.72, 0), [
+					["box", Vector3(0.42, 0.34, 0.40), Vector3(0, 0.88, -0.04), Vector3.ZERO, slab.darkened(0.1)],
+					["box", Vector3(0.24, 0.07, 0.04), Vector3(0, 0.90, -0.25), Vector3.ZERO, core],
+				]],
+				["joint", "ArmL", Vector3(-0.62, 0.54, 0), [
+					["box", Vector3(0.34, 0.82, 0.34), Vector3(-0.68, 0.12, -0.06), Vector3(-10, 0, 8), slab.darkened(0.08)],
+					["box", Vector3(0.38, 0.34, 0.38), Vector3(-0.72, -0.34, -0.14), Vector3.ZERO, DARK_STEEL],
+				]],
+				["joint", "ArmR", Vector3(0.62, 0.54, 0), [
+					["box", Vector3(0.34, 0.82, 0.34), Vector3(0.68, 0.12, -0.06), Vector3(-10, 0, -8), slab.darkened(0.08)],
+					["box", Vector3(0.38, 0.34, 0.38), Vector3(0.72, -0.34, -0.14), Vector3.ZERO, DARK_STEEL],
+					["cyl", 0.05, 0.05, 1.35, 6, Vector3(0.76, -0.34, -0.64), Vector3(84, 0, 0), RUST],
+				]],
+				["joint", "LegL", Vector3(-0.26, -0.20, 0), [
+					["box", Vector3(0.32, 0.70, 0.34), Vector3(-0.26, -0.58, 0), Vector3.ZERO, slab.darkened(0.12)],
+				]],
+				["joint", "LegR", Vector3(0.26, -0.20, 0), [
+					["box", Vector3(0.32, 0.70, 0.34), Vector3(0.26, -0.58, 0), Vector3.ZERO, slab.darkened(0.12)],
+				]],
+			]
+			top = 2.45
+		"relay_sentinel":
+			# Heavy Architect utility sentinel floating through the sunken pipes: brass/steel hull, twin prongs, cyan eye.
+			animal = false
+			style = "float"
+			var hull := Color(0.36, 0.42, 0.46)
+			var brass := Color(0.68, 0.52, 0.24)
+			var glow := Color(0.26, 0.92, 0.88)
+			main = hull
+			torso = ["cyl", 0.46, 0.38, 0.56, 8, Vector3(0, 0.0, 0)]
+			parts = [
+				["cyl", 0.56, 0.56, 0.09, 8, Vector3(0, 0.0, 0), Vector3.ZERO, brass],
+				["ball", 0.22, 8, Vector3(0, 0.04, -0.38), Vector3.ZERO, glow],
+				["cyl", 0.04, 0.06, 0.58, 6, Vector3(-0.46, 0.02, -0.28), Vector3(85, 0, 12), DARK_STEEL],
+				["cyl", 0.04, 0.06, 0.58, 6, Vector3(0.46, 0.02, -0.28), Vector3(85, 0, -12), DARK_STEEL],
+				["ball", 0.09, 6, Vector3(-0.52, 0.02, -0.58), Vector3.ZERO, glow],
+				["ball", 0.09, 6, Vector3(0.52, 0.02, -0.58), Vector3.ZERO, glow],
+				["cyl", 0.03, 0.03, 0.48, 5, Vector3(0, 0.48, 0.08), Vector3(-10, 0, 0), brass],
+				["ball", 0.08, 6, Vector3(0, 0.72, 0.12), Vector3.ZERO, glow],
+			]
+			top = 2.15
 		_:
 			return false
 	body.mesh = F._shape(torso, Transform3D(Basis.from_scale(torso[1]) if torso[0] == "oval" else Basis(), torso[torso.size() - 1]))

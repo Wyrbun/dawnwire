@@ -3,6 +3,19 @@
 [ext_resource type="PackedScene" path="res://scenes/characters/enemy.tscn" id="1_base"]
 [ext_resource type="Script" path="res://scripts/battle/enemy_skill.gd" id="2_skill"]
 
+[sub_resource type="Resource" id="Skill_1_fu"]
+script = ExtResource("2_skill")
+skill_name = "Arcane Ring"
+tip = "An outer ring of bolts flares after Ranged Attack: rush inside the ring."
+magic_share = 1.0
+kind = 0
+weight = 0
+shape = 3
+radius = 5.5
+inner_radius = 2.2
+damage = 22
+windup = 1.05
+
 [sub_resource type="Resource" id="Skill_1"]
 script = ExtResource("2_skill")
 skill_name = "Ranged Attack"
@@ -12,8 +25,24 @@ weight = 3
 shape = 0
 radius = 5.0
 angle = 180.0
-damage = 20
+damage = 22
 windup = 1.0
+follow_up = SubResource("Skill_1_fu")
+follow_up_delay = 1.1
+
+[sub_resource type="Resource" id="Skill_2_fu"]
+script = ExtResource("2_skill")
+skill_name = "Cross Gale"
+tip = "Fires a cutting wind line at every party member: sidestep and don't stack."
+magic_share = 1.0
+kind = 0
+weight = 0
+shape = 2
+radius = 8.0
+width = 1.0
+damage = 22
+windup = 1.05
+special = 2
 
 [sub_resource type="Resource" id="Skill_2"]
 script = ExtResource("2_skill")
@@ -28,6 +57,21 @@ damage = 26
 windup = 1.2
 launch = 3.0
 stops_at_first_hit = true
+follow_up = SubResource("Skill_2_fu")
+follow_up_delay = 1.15
+
+[sub_resource type="Resource" id="Skill_3_fu"]
+script = ExtResource("2_skill")
+skill_name = "Ember Scatter"
+tip = "Searing circles burst under every party member after Fireball: spread out and dodge."
+magic_share = 1.0
+kind = 0
+weight = 0
+shape = 1
+radius = 2.2
+damage = 24
+windup = 1.1
+special = 1
 
 [sub_resource type="Resource" id="Skill_3"]
 script = ExtResource("2_skill")
@@ -43,6 +87,8 @@ windup = 1.2
 special = 5
 always_hits = true
 stagger_bar = 30
+follow_up = SubResource("Skill_3_fu")
+follow_up_delay = 1.2
 
 [sub_resource type="BoxMesh" id="Mesh_body"]
 size = Vector3(0.8, 1.1, 0.8)
@@ -52,8 +98,10 @@ albedo_color = Color(0.5, 0.3, 0.55, 1)
 
 [node name="BanditArcanist" instance=ExtResource("1_base")]
 display_name = "Bandit Arcanist"
-max_hp = 188
-speed = 10.0
+max_hp = 240
+speed = 11.2
+defence = 12
+resistance = 20
 move_speed = 3.2
 turn_speed_degrees = 140.0
 preferred_gap = 4.0

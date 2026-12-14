@@ -1,0 +1,99 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/field/field_room.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/field/field_door.gd" id="2_door"]
+[ext_resource type="Script" path="res://scripts/field/forest_decor.gd" id="3_decor"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_floor"]
+albedo_color = Color(0.22, 0.23, 0.24, 1)
+
+[sub_resource type="BoxShape3D" id="Shape_door"]
+size = Vector3(6.2, 3.0, 0.9)
+
+[node name="ForestLiftRoom" type="Node3D"]
+script = ExtResource("1_room")
+room_name = "Eremerth Stone Forest"
+sub_name = "Lift Maintenance Room"
+battle_area = Rect2(-12, -11, 24, 22)
+open_battle_radius = 9.0
+ambient = Color(0.42, 0.44, 0.46, 1)
+ambient_energy = 0.68
+sun_energy = 0.18
+dungeon = true
+music = "dark_forest"
+ground = "metal"
+camera_yaw = 0
+camera_pitch = 43
+camera_distance = 13.0
+background = Color(0.09, 0.10, 0.12, 1)
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="Entries" type="Node3D" parent="."]
+
+[node name="Doors" type="Node3D" parent="."]
+
+[node name="Enemies" type="Node3D" parent="."]
+
+[node name="Decor" type="Node3D" parent="."]
+script = ExtResource("3_decor")
+kind = "lift_room"
+
+[node name="Floor" type="CSGBox3D" parent="Geometry"]
+position = Vector3(0, -0.25, 0)
+use_collision = true
+size = Vector3(34, 0.5, 32)
+material = SubResource("Mat_floor")
+
+[node name="BoundW" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(-17.5, 3.0, 0)
+use_collision = true
+size = Vector3(1, 6, 32)
+
+[node name="BoundE" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(17.5, 3.0, 0)
+use_collision = true
+size = Vector3(1, 6, 32)
+
+[node name="BoundN" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(0, 3.0, -16.5)
+use_collision = true
+size = Vector3(34, 6, 1)
+
+[node name="BoundS" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(0, 3.0, 16.5)
+use_collision = true
+size = Vector3(34, 6, 1)
+
+[node name="from_junction" type="Marker3D" parent="Entries"]
+position = Vector3(13.5, 0, 0)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="from_shaft" type="Marker3D" parent="Entries"]
+position = Vector3(2.5, 0, -12.4)
+rotation = Vector3(0, 3.14159, 0)
+
+[node name="Door_junction" type="Area3D" parent="Doors"]
+position = Vector3(16.4, 1.5, 0)
+rotation = Vector3(0, 1.5708, 0)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/forest_junction.tscn"
+to_entry = "from_lift_room"
+label = "east to Flooded Junction"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_junction"]
+shape = SubResource("Shape_door")
+
+[node name="Door_shaft" type="Area3D" parent="Doors"]
+position = Vector3(2.5, 1.5, -15.4)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/forest_shaft.tscn"
+to_entry = "from_lift_room"
+label = "north into Counterweight Shaft"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_shaft"]
+shape = SubResource("Shape_door")

@@ -29,17 +29,17 @@ func _run_checks() -> void:
 	var specs := [
 		{
 			"path": "res://scenes/characters/brush_stalker.tscn",
-			"name": "Brush Stalker", "hp": 95, "spd": 10.2, "def": 8, "res": 6,
+			"name": "Brush Stalker", "hp": 165, "spd": 11.4, "def": 10, "res": 8,
 			"style": "quad", "xp": 22, "skills": ["Lunge", "Pounce"],
 		},
 		{
 			"path": "res://scenes/characters/stray_relay_drone.tscn",
-			"name": "Stray Relay Drone", "hp": 80, "spd": 8.8, "def": 12, "res": 12,
+			"name": "Stray Relay Drone", "hp": 145, "spd": 10.2, "def": 14, "res": 16,
 			"style": "float", "xp": 28, "skills": ["Arc Pulse", "Static Shell", "Discharge"],
 		},
 		{
 			"path": "res://scenes/characters/ironback_ram.tscn",
-			"name": "Ironback Ram", "hp": 155, "spd": 7.4, "def": 16, "res": 8,
+			"name": "Ironback Ram", "hp": 260, "spd": 8.8, "def": 20, "res": 10,
 			"style": "quad", "xp": 42, "skills": ["Horn Sweep", "Battering Charge", "Brace"],
 		},
 	]

@@ -57,20 +57,55 @@ static func hop(f: FieldScene, from_at: Vector3, to_at: Vector3,
 	var flat := Vector3(to_at.x - from_at.x, 0.0, to_at.z - from_at.z)
 	var face := atan2(-flat.x, -flat.z) if flat.length() > 0.01 else f.leader.facing
 	await _hop_walker(f, f.leader, to_at, face, arc_height)
-	# Keep any followers from being stranded on the far side of a gap/wall.
+	# Keep any followers from being stranded—or dropped off the back edge of a narrow ledge.
 	if f.party.size() > 1:
-		var back := Vector3(sin(face), 0.0, cos(face))
+		var last_safe := to_at
 		for i in range(1, f.party.size()):
 			var w: FieldWalker = f.party[i]
 			if not is_instance_valid(w):
 				continue
-			var land := to_at + back * (0.45 * i)
-			land.y = to_at.y
+			var land := safe_follower_spot(f, to_at, face, i)
+			last_safe = land
 			await _hop_walker(f, w, land, face, arc_height * 0.9)
-		f.leader.lay_trail_behind(FieldScene.SPACING * f.party.size() + 1.0)
+		# Lay the trail strictly between verified on-platform points (never backwards off the gap).
+		f.leader.lay_trail_through([last_safe, f.leader.global_position])
 	var cb = opts.get("on_land", Callable())
 	if cb is Callable and (cb as Callable).is_valid():
 		await (cb as Callable).call(f, to_b)
+
+
+## Finds a floor-verified spot on the same elevation near `anchor` so a
+## follower never lands in mid-air past the lip of a narrow platform/ledge.
+static func safe_follower_spot(f: FieldScene, anchor: Vector3, face: float, idx: int) -> Vector3:
+	var fwd := Vector3(-sin(face), 0.0, -cos(face))
+	var side := Vector3(cos(face), 0.0, -sin(face))
+	var back := -fwd
+	var step := 0.50 * float(idx)
+	var candidates: Array[Vector3] = [
+		anchor + side * step,
+		anchor - side * step,
+		anchor + fwd * (0.45 * float(idx)),
+		anchor + fwd * 0.35 + side * (0.42 * float(idx)),
+		anchor + fwd * 0.35 - side * (0.42 * float(idx)),
+		anchor + back * (0.45 * float(idx)),
+	]
+	var world := f.get_world_3d()
+	if world == null:
+		return anchor
+	var space := world.direct_space_state
+	var exclude: Array[RID] = []
+	for pw in f.party:
+		if is_instance_valid(pw):
+			exclude.append(pw.get_rid())
+	for cand in candidates:
+		var q := PhysicsRayQueryParameters3D.create(cand + Vector3(0.0, 0.9, 0.0), cand + Vector3(0.0, -0.45, 0.0))
+		q.exclude = exclude
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty():
+			var hy := float(Vector3(hit["position"]).y)
+			if absf(hy - anchor.y) <= 0.35:
+				return Vector3(cand.x, hy, cand.z)
+	return anchor
 
 
 static func _hop_walker(f: FieldScene, w: FieldWalker, dest: Vector3,

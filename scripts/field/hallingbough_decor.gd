@@ -56,9 +56,9 @@ func _process(delta: float) -> void:
 		var at := field.leader.global_position
 		if Vector2(at.x, at.z).length() < 6.8:
 			_play_village_story_beat(field)
-	elif FieldState.flag("bandit_scholars_rescued") and not FieldState.flag("hallingbough_north_objective") and not _inn_gate_busy:
+	elif not FieldState.flag("hallingbough_north_objective") and not _inn_gate_busy:
 		var at := field.leader.global_position
-		if at.x < -22.6:
+		if at.z < -20.2 or (FieldState.flag("bandit_scholars_rescued") and at.x < -22.6):
 			_nudge_to_inn(field)
 
 
@@ -78,7 +78,7 @@ func field_enter(f: FieldScene) -> void:
 		var est_fig: Combatant = f.party[1].figure if f.party.size() > 1 else null
 		f.camera.hold_shot(Vector3(-15.5, 4.2, -1.5), Vector3(-11.2, 1.2, -8.2), 0.9)
 		await f.say("Oona", "There are our heroes! Scholar Hal already told us what you did out at the stockade. A room at the Hearth & Grain is yours tonight—on the house!", "tamsin", oona, "happy")
-		await f.say("Estar", "A real bed after that bunker floor? Yes, please! Come on, Wyr—let's go talk to Oona and turn in.", "estar", est_fig, "happy")
+		await f.say("Estar", "A real bed after that bunker floor? Yes, please! Let's go talk to Oona.", "estar", est_fig, "happy")
 		await f.scene_end()
 
 
@@ -351,9 +351,8 @@ func _perimeter(rng: RandomNumberGenerator) -> void:
 	# Grounded rocky hillside outcrops framing North, East, and South edges.
 	for r_edge: Array in [
 		[Vector3(-19.0, 0.80, -21.2), Vector3(8.0, 3.0, 4.8)],
-		[Vector3(-9.0, 0.85, -21.6), Vector3(8.6, 3.2, 4.8)],
-		[Vector3(1.5, 0.85, -21.6), Vector3(8.6, 3.2, 4.8)],
-		[Vector3(12.0, 0.90, -21.4), Vector3(8.8, 3.4, 4.8)],
+		[Vector3(-9.5, 0.85, -21.6), Vector3(9.4, 3.2, 4.8)],
+		[Vector3(12.2, 0.90, -21.4), Vector3(9.8, 3.4, 4.8)],
 		[Vector3(21.5, 0.85, -20.8), Vector3(7.6, 3.2, 5.0)],
 		[Vector3(24.5, 0.90, -11.5), Vector3(4.8, 3.4, 8.2)],
 		[Vector3(24.8, 0.95, -1.0), Vector3(5.0, 3.6, 8.6)],
@@ -366,7 +365,17 @@ func _perimeter(rng: RandomNumberGenerator) -> void:
 	]:
 		Props.rock(self, r_edge[1], r_edge[0], C_STONE.darkened(rng.randf_range(0.05, 0.18)),
 				Vector3(rng.randf_range(-5, 5), rng.randf_range(-16, 16), rng.randf_range(-5, 5)), "rock")
-	_solid(Vector3(50.0, 3.2, 2.6), Vector3(0.0, 1.6, -21.5))
+	# Split north perimeter solid to leave X = -1.7..+4.7 clear for the North Forest trailhead.
+	_solid(Vector3(23.3, 3.2, 2.6), Vector3(-13.35, 1.6, -21.5))
+	_solid(Vector3(20.3, 3.2, 2.6), Vector3(14.85, 1.6, -21.5))
+	# Dirt trail, timber trailhead posts, and lantern leading north to Eremerth Stone Forest.
+	Props.tbox(self, Vector3(4.6, 0.018, 13.5), Vector3(1.5, 0.009, -15.8), C_DIRT, "dirt")
+	for gx: float in [-1.4, 4.4]:
+		Props.tbox(self, Vector3(0.32, 1.9, 0.32), Vector3(gx, 0.95, -21.2), C_WOOD_DARK, "wood")
+		_solid(Vector3(0.45, 1.9, 0.45), Vector3(gx, 0.95, -21.2))
+	Props.lantern(self, Vector3(-1.4, 0.0, -20.2), 2.15)
+	Props.tbox(self, Vector3(0.14, 1.45, 0.14), Vector3(4.2, 0.725, -19.2), C_WOOD_DARK, "wood")
+	Props.tbox(self, Vector3(1.15, 0.30, 0.08), Vector3(3.75, 1.22, -19.2), C_WOOD, "wood")
 	_solid(Vector3(50.0, 3.2, 2.6), Vector3(0.0, 1.6, 21.5))
 	_solid(Vector3(2.8, 3.2, 44.0), Vector3(24.6, 1.6, 0.0))
 	_solid(Vector3(1.2, 2.2, 16.0), Vector3(-23.8, 1.1, -13.0))
@@ -454,7 +463,7 @@ func _set_lines() -> void:
 		elif FieldState.flag("hallingbough_inn_recap") and not FieldState.flag("hallingbough_north_objective"):
 			await _morning_rowan_and_transport(f)
 		elif FieldState.flag("hallingbough_north_objective"):
-			await f.say("Elder Rowan", "Alidurai Pass will stay buried for weeks yet. Be careful going through the forest north—and use that Geldast Transport whenever you need to resupply in the capital.", "older_wyr", rowan, "happy")
+			await f.say("Elder Rowan", "Alidurai Pass will stay buried for weeks yet. Watch yourself in the forest north, and take that Geldast crawler whenever you need supplies from the capital.", "older_wyr", rowan, "happy")
 		elif FieldState.flag("bandit_scholars_rescued"):
 			await f.say("Elder Rowan", "Hallingbough owes you a deep debt, young guard. Go take Oona up on that free room at the Hearth & Grain—we'll talk roads in the morning.", "older_wyr", rowan, "happy")
 		else:
@@ -485,12 +494,12 @@ func _set_lines() -> void:
 	if people.has("hal"):
 		var hal: Combatant = people["hal"]
 		hal.set_meta("on_talk", func(f: FieldScene):
-			await f.say("Scholar Hal", "Oona's tea is doing wonders for my nerves. Keep good field notes, Estar—if you truly are studying a live Pensé, the Academy will want every observation dated and verified.", "albert", hal, "happy"))
+			await f.say("Scholar Hal", "Oona's tea is doing wonders for my nerves. Keep good field notes, Estar. If you're really studying a live Pensé, the Academy will want every detail dated.", "albert", hal, "happy"))
 	if people.has("lin"):
 		var lin: Combatant = people["lin"]
 		lin.set_meta("on_talk", func(f: FieldScene):
 			if FieldState.flag(TransportService.FLAG) and not FieldState.flag(FieldMinimap.FLAG):
-				await f.say("Scholar Lin", "Before you head into the northern forest, take this—an Architect-era Surveyor's Slate we salvaged from the wagon. With Aurora's bracer nearby, it should chart the trails as you walk.", "merlowe", lin, "happy")
+				await f.say("Scholar Lin", "Before you head into the northern forest, take this Surveyor's Slate we pulled from the wagon. With Aurora's bracer nearby, it should chart the trails as you walk.", "merlowe", lin, "happy")
 				FieldState.set_flag(FieldMinimap.FLAG)
 				await f.announce("Received the *Surveyor's Slate*! Press *M* to toggle the mini-map.")
 				return
@@ -506,9 +515,9 @@ func _nudge_to_inn(f: FieldScene) -> void:
 	await f.scene_begin(false)
 	var est_fig: Combatant = f.party[1].figure if f.party.size() > 1 else null
 	if not FieldState.flag("hallingbough_inn_recap"):
-		await f.say("Estar", "Hold on, Wyr—Oona offered us a free room at the Hearth & Grain! Let's rest up and catch up before we head back out.", "estar", est_fig)
+		await f.say("Estar", "Hold on, Wyr. Oona offered us a free room at the Hearth & Grain. Let's get some rest before heading back out.", "estar", est_fig)
 	else:
-		await f.say("Estar", "Wait, Wyr—let's check with Elder Rowan in the square about the southern rockslide before we leave town.", "estar", est_fig)
+		await f.say("Estar", "Wait, Wyr. Let's ask Elder Rowan in the square about that southern rockslide before we leave.", "estar", est_fig)
 	await f.walk_party_to(Vector3(-19.5, 0.0, 0.0), Vector3(-10.5, 0.0, -5.0), 2.6)
 	await f.scene_end()
 	_inn_gate_busy = false
@@ -565,11 +574,11 @@ func _morning_rowan_and_transport(f: FieldScene) -> void:
 	f.camera.hold_shot(Vector3(-6.2, 2.7, 3.6), Vector3(-2.8, 1.15, -0.8), 0.85)
 	await f.say("Elder Rowan", "Morning, you two! Looking much better after a night at Oona's.", "older_wyr", rowan, "happy")
 	await f.say("Wyr", "Elder. Any word on the rockslide blocking Alidurai Road south?", "wyr", f.leader.figure)
-	await f.say("Elder Rowan", "Our diggers surveyed the pass at first light. It's buried ten feet deep in shale and timber—it'll take weeks to clear a wagon lane through it.", "older_wyr", rowan, "worried")
+	await f.say("Elder Rowan", "Our diggers checked the pass at first light. Ten feet of shale and timber across the road. It'll take weeks to cut a wagon lane through.", "older_wyr", rowan, "worried")
 	await f.say("Wyr", "Then our only way forward is through the forest north?", "wyr", f.leader.figure)
 	await f.say("Elder Rowan", "Aye. The canopy road's overgrown, and the beasts have grown bolder since the bandits moved in—but it's the only open route out of the valley.", "older_wyr", rowan)
-	await f.say("Elder Rowan", "Come to think of it, trappers coming down from the high timber mentioned stone arches up north—an old ruin sitting right near the border of the next kingdom.", "older_wyr", rowan)
-	await f.say("Estar", "The northern border ruin! Scholar Hal had a footnote about it in the Academy's old survey ledgers—an unmapped Architect relay tucked past the stone forest!", "estar", est_fig, "surprised")
+	await f.say("Elder Rowan", "Come to think of it, trappers coming down from the high timber mentioned stone arches up north. Some old ruin near the border of the next kingdom.", "older_wyr", rowan)
+	await f.say("Estar", "The northern border ruin! Scholar Hal had a footnote on it in the Academy's survey ledgers. An Architect relay past the stone forest!", "estar", est_fig, "surprised")
 	await f.say("Aurora", "I can almost feel a faint hum from that direction, Wyr. If there's an intact relay up there, it could hold another piece of what I lost.", "aurora", null)
 	await f.say("Wyr", "Then that's where we're headed. Through the forest north.", "wyr", f.leader.figure)
 	FieldState.set_flag("hallingbough_north_objective")
@@ -617,7 +626,7 @@ func _morning_rowan_and_transport(f: FieldScene) -> void:
 	await get_tree().create_timer(0.4).timeout
 	await f.say("Aurora", "...Wait. Did the Royal workshops actually build this one with treads? I like it already.", "aurora", null)
 	await f.say("Transport Driver", "Ho there, Keeper! Word reached Geldast that you cleared those bandits out of the hollow and opened the road to Hallingbough.", "soldier2", driver, "happy")
-	await f.say("Transport Driver", "Royal Guard orders: whenever you clear the way and reach a new town, a Geldast Transport will pull in right behind you. We can run your party back to Geldast—or any town you've already charted—anytime you need.", "soldier2", driver)
+	await f.say("Transport Driver", "Royal Guard orders: whenever you clear the road to a new town, a Transport pulls in behind you. We can run you back to Geldast, or any stop on the route, whenever you need.", "soldier2", driver)
 	await f.say("Estar", "A tracked frontier crawler all the way back to Geldast if we need supplies or gear? That'll save us days on foot!", "estar", est_fig, "happy")
 	await f.say("Transport Driver", "Just come talk to me by the crawler whenever you want a lift. Safe travels north!", "soldier2", driver, "happy")
 	# Driver steps back to his post beside the crawler door facing north toward the road.
@@ -639,9 +648,9 @@ func _morning_rowan_and_transport(f: FieldScene) -> void:
 		f.face_toward(f.leader, lin.global_position)
 		if f.party.size() > 1:
 			f.face_toward(f.party[1], lin.global_position)
-		await f.say("Scholar Lin", "Wait—before you two leave town! We pulled this Architect-era Surveyor's Slate out of the wagon wreckage.", "merlowe", lin, "happy")
-		await f.say("Scholar Lin", "None of us could get its compass to calibrate, but with Aurora's bracer active, it should map every trail you walk—and pull full layouts straight from any Save Terminal you find.", "merlowe", lin, "happy")
-		await f.say("Aurora", "A pocket surveyor! Let me sync with it... There. You'll be able to see where we've been—and any threats nearby—once we're under the forest canopy.", "aurora", null)
+		await f.say("Scholar Lin", "Before you two leave town! We pulled this Surveyor's Slate out of the wagon wreckage.", "merlowe", lin, "happy")
+		await f.say("Scholar Lin", "None of us could get its compass to calibrate, but with Aurora's bracer nearby it should map every trail you walk, and pull floor plans straight from any Save Terminal.", "merlowe", lin, "happy")
+		await f.say("Aurora", "A pocket surveyor. Let me sync with it... There. It'll track where we've been, and any threats nearby, once we're under the canopy.", "aurora", null)
 		FieldState.set_flag(FieldMinimap.FLAG)
 		await f.announce("Received the *Surveyor's Slate*! Press *M* to toggle the mini-map.")
 		await Actor.walk(lin, lin_home, 1.1).finished
@@ -742,7 +751,7 @@ func _at_provisioner(f: FieldScene, doran: Combatant) -> void:
 func _village_intro(f: FieldScene) -> void:
 	var wp := f.leader.global_position
 	f.camera.hold_shot(wp + Vector3(4.2, 2.8, 4.4), wp + Vector3(0.0, 1.1, 0.0), 1.0)
-	await f.say("Wyr", "Hallingbough Village. Quiet—quieter than it ought to be for midday.", "wyr", f.leader.figure)
+	await f.say("Wyr", "Hallingbough Village. Too quiet for midday.", "wyr", f.leader.figure)
 	f.camera.hold_shot(Vector3(-8.0, 7.2, 11.0), Vector3(8.5, 4.2, -9.5), 2.2)
 	await f.say("Aurora", "There's a group gathered by the well in the square. They look rattled.", "aurora", null)
 	f.camera.hold_shot(Vector3(-7.6, 3.2, 2.6), Vector3(-2.5, 1.2, -2.2), 1.8)
@@ -779,10 +788,10 @@ func _play_village_story_beat(f: FieldScene) -> void:
 	f.face_toward(bram, f.leader.global_position)
 	if t3 > 0.0:
 		await f.get_tree().create_timer(t3).timeout
-	await f.say("Elder Rowan", "Hold—look at the crest on that tabard. You're with the Geldast Guard!", "older_wyr", rowan, "surprised")
+	await f.say("Elder Rowan", "Hold on. That crest on your tabard—you're with the Geldast Guard!", "older_wyr", rowan, "surprised")
 	await f.say("Wyr", "Wyr, Royal Guard. What's going on here?", "wyr", f.leader.figure)
 	Sfx.music("preparing_for_battle")
-	await f.say("Elder Rowan", "Thank the stars. Two days ago, a Geldast Academy convoy heading back west was ambushed on the road—just after that rockslide buried Alidurai Pass.", "older_wyr", rowan, "worried")
+	await f.say("Elder Rowan", "Thank the stars. Two days ago, an Academy convoy heading west was ambushed on the road, right after that rockslide buried Alidurai Pass.", "older_wyr", rowan, "worried")
 	await f.say("Elder Rowan", "An armed band dragged the scholars off into the Hollow Stockade west of Hallingbough Field. They sent a rider threatening to torch our village if anyone sends word to Geldast.", "older_wyr", rowan, "worried")
 	if FieldState.flag("fields_threshold_wagon_seen") or FieldState.flag("fields_bandit_warned"):
 		await f.say("Aurora", "Geldast scholars? That explains the blue canvas wagon and the barricades on the upper-west trail, Wyr.", "aurora", null)

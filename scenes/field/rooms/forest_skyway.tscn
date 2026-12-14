@@ -1,0 +1,140 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/field/field_room.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/field/field_door.gd" id="2_door"]
+[ext_resource type="Script" path="res://scripts/field/forest_decor.gd" id="3_decor"]
+[ext_resource type="Script" path="res://scripts/field/field_enemy.gd" id="4_enemy"]
+[ext_resource type="PackedScene" path="res://scenes/characters/concrete_brute.tscn" id="5_foe"]
+[ext_resource type="PackedScene" path="res://scenes/characters/relay_sentinel.tscn" id="6_foe"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_floor"]
+albedo_color = Color(0.26, 0.28, 0.27, 1)
+
+[sub_resource type="BoxShape3D" id="Shape_door"]
+size = Vector3(6.2, 3.0, 0.9)
+
+[node name="ForestSkyway" type="Node3D"]
+script = ExtResource("1_room")
+room_name = "Eremerth Stone Forest"
+sub_name = "Skyway Girder Crossing"
+battle_area = Rect2(-14, -16, 28, 32)
+open_battle_radius = 9.0
+ambient = Color(0.60, 0.63, 0.64, 1)
+ambient_energy = 0.75
+sun_energy = 0.76
+dungeon = true
+music = "dark_forest"
+ground = "stone"
+camera_yaw = 0
+camera_pitch = 43
+camera_distance = 13.0
+background = Color(0.42, 0.49, 0.54, 1)
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="Entries" type="Node3D" parent="."]
+
+[node name="Doors" type="Node3D" parent="."]
+
+[node name="Enemies" type="Node3D" parent="."]
+
+[node name="Decor" type="Node3D" parent="."]
+script = ExtResource("3_decor")
+kind = "skyway"
+
+[node name="Floor" type="CSGBox3D" parent="Geometry"]
+position = Vector3(0, -0.25, 0)
+use_collision = true
+size = Vector3(44, 0.5, 48)
+material = SubResource("Mat_floor")
+
+[node name="BoundW" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(-22.5, 3.0, 0)
+use_collision = true
+size = Vector3(1, 6, 48)
+
+[node name="BoundE" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(22.5, 3.0, 0)
+use_collision = true
+size = Vector3(1, 6, 48)
+
+[node name="BoundN" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(0, 3.0, -24.5)
+use_collision = true
+size = Vector3(44, 6, 1)
+
+[node name="BoundS" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
+visible = false
+position = Vector3(0, 3.0, 24.5)
+use_collision = true
+size = Vector3(44, 6, 1)
+
+[node name="from_balconies" type="Marker3D" parent="Entries"]
+position = Vector3(0, 0, 20.5)
+
+[node name="from_terminal" type="Marker3D" parent="Entries"]
+position = Vector3(4.2, 0, -16.8)
+rotation = Vector3(0, 3.14159, 0)
+
+[node name="from_overlook" type="Marker3D" parent="Entries"]
+position = Vector3(0, 0, -19.2)
+rotation = Vector3(0, 3.14159, 0)
+
+[node name="Door_balconies" type="Area3D" parent="Doors"]
+position = Vector3(0, 1.5, 23.4)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/forest_balconies.tscn"
+to_entry = "from_skyway"
+label = "south to Overgrown Balconies"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_balconies"]
+shape = SubResource("Shape_door")
+
+[node name="Door_overlook" type="Area3D" parent="Doors"]
+position = Vector3(0, 1.5, -23.4)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/forest_overlook.tscn"
+to_entry = "from_skyway"
+label = "north to High Overlook Plaza"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_overlook"]
+shape = SubResource("Shape_door")
+
+[node name="SkywayBrute" type="CharacterBody3D" parent="Enemies"]
+position = Vector3(5.5, 0, 12.0)
+script = ExtResource("4_enemy")
+fighter_scene = ExtResource("5_foe")
+sight_range = 6.8
+sight_angle = 72.0
+hear_radius = 2.4
+patrol_loop = false
+pause_at_points = 1.5
+
+[node name="Patrol" type="Node3D" parent="Enemies/SkywayBrute"]
+
+[node name="P0" type="Marker3D" parent="Enemies/SkywayBrute/Patrol"]
+position = Vector3(0, 0, 0)
+
+[node name="P1" type="Marker3D" parent="Enemies/SkywayBrute/Patrol"]
+position = Vector3(-7.0, 0, 0)
+
+[node name="SkywaySentinel" type="CharacterBody3D" parent="Enemies"]
+position = Vector3(-4.5, 0, -13.0)
+script = ExtResource("4_enemy")
+fighter_scene = ExtResource("6_foe")
+sight_range = 6.8
+sight_angle = 72.0
+hear_radius = 2.4
+patrol_loop = false
+pause_at_points = 1.5
+
+[node name="Patrol" type="Node3D" parent="Enemies/SkywaySentinel"]
+
+[node name="P0" type="Marker3D" parent="Enemies/SkywaySentinel/Patrol"]
+position = Vector3(0, 0, 0)
+
+[node name="P1" type="Marker3D" parent="Enemies/SkywaySentinel/Patrol"]
+position = Vector3(7.0, 0, 0)

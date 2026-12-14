@@ -162,14 +162,16 @@ static func climb(f: FieldScene, root: Node3D, height: float,
 	w.place(dest, end_face)
 	w.traversing = false
 
-	# Keep any followers with the leader on the new elevation.
+	# Keep any followers safely on the landing floor (never pushed back off the ladder edge).
 	if f.party.size() > 1:
-		var back := Vector3(sin(end_face), 0.0, cos(end_face))
+		var last_safe := dest
 		for i in range(1, f.party.size()):
 			var fw: FieldWalker = f.party[i]
 			if is_instance_valid(fw):
-				fw.place(dest + back * (0.45 * i), end_face)
-		w.lay_trail_behind(FieldScene.SPACING * f.party.size() + 1.0)
+				var spot := FieldLedge.safe_follower_spot(f, dest, end_face, i)
+				last_safe = spot
+				fw.place(spot, end_face)
+		w.lay_trail_through([last_safe, w.global_position])
 
 	var cb = opts.get("on_finish", Callable())
 	if cb is Callable and (cb as Callable).is_valid():

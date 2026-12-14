@@ -3264,6 +3264,8 @@ func _resolve_overlaps() -> void:
 func _keep_in_arena(fighter: Combatant, forced: bool = false) -> void:
 	if fighter.anchored:
 		return  # set into the wall on purpose
+	if forced and field_director != null and field_director.check_ring_out(fighter):
+		return
 	if forced and arena.has_drops() and _can_fall(fighter):
 		# Walls and rocks still stop it; drops don't (bosses get the normal
 		# clamp below, so they stop at the brink).
@@ -5617,6 +5619,8 @@ func _resolve_strike() -> void:
 			_popup(target, "PARRY!", Color(1.0, 0.85, 0.2))
 			target.animate("parry")
 			SpellFx.enemy_hit(self, s.enemy, target, s.def.color(), heavy_blow, "parry")
+			if field_director != null:
+				field_director.on_parry(target, s.enemy)
 			lines.append("%s parried %s's %s!" % [target.display_name, s.enemy.display_name, skill_name])
 			continue
 		if one_hp:
