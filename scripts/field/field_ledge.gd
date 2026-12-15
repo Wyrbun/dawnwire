@@ -59,12 +59,14 @@ static func hop(f: FieldScene, from_at: Vector3, to_at: Vector3,
 	await _hop_walker(f, f.leader, to_at, face, arc_height)
 	# Keep any followers from being stranded—or dropped off the back edge of a narrow ledge.
 	if f.party.size() > 1:
+		var taken: Array[Vector3] = [to_at]
 		var last_safe := to_at
 		for i in range(1, f.party.size()):
 			var w: FieldWalker = f.party[i]
 			if not is_instance_valid(w):
 				continue
-			var land := safe_follower_spot(f, to_at, face, i)
+			var land := safe_follower_spot(f, to_at, face, i, taken)
+			taken.append(land)
 			last_safe = land
 			await _hop_walker(f, w, land, face, arc_height * 0.9)
 		# Lay the trail strictly between verified on-platform points (never backwards off the gap).
@@ -76,18 +78,28 @@ static func hop(f: FieldScene, from_at: Vector3, to_at: Vector3,
 
 ## Finds a floor-verified spot on the same elevation near `anchor` so a
 ## follower never lands in mid-air past the lip of a narrow platform/ledge.
-static func safe_follower_spot(f: FieldScene, anchor: Vector3, face: float, idx: int) -> Vector3:
+## When `taken` is provided (for 2–4 member parties), picks a compact fan spot
+## separated from already-placed party members, falling back to a tight tuck
+## on `anchor` only when the platform is genuinely too narrow.
+static func safe_follower_spot(f: FieldScene, anchor: Vector3, face: float, idx: int,
+		taken: Array[Vector3] = []) -> Vector3:
 	var fwd := Vector3(-sin(face), 0.0, -cos(face))
 	var side := Vector3(cos(face), 0.0, -sin(face))
 	var back := -fwd
-	var step := 0.50 * float(idx)
+	var sign_pref := 1.0 if idx % 2 == 1 else -1.0
 	var candidates: Array[Vector3] = [
-		anchor + side * step,
-		anchor - side * step,
-		anchor + fwd * (0.45 * float(idx)),
-		anchor + fwd * 0.35 + side * (0.42 * float(idx)),
-		anchor + fwd * 0.35 - side * (0.42 * float(idx)),
-		anchor + back * (0.45 * float(idx)),
+		anchor + side * (0.50 * sign_pref),
+		anchor - side * (0.50 * sign_pref),
+		anchor + fwd * 0.48 + side * (0.42 * sign_pref),
+		anchor + fwd * 0.48 - side * (0.42 * sign_pref),
+		anchor + fwd * 0.56,
+		anchor + side * (0.92 * sign_pref),
+		anchor - side * (0.92 * sign_pref),
+		anchor + fwd * 0.90 + side * (0.45 * sign_pref),
+		anchor + fwd * 0.90 - side * (0.45 * sign_pref),
+		anchor + back * 0.46 + side * (0.42 * sign_pref),
+		anchor + back * 0.46 - side * (0.42 * sign_pref),
+		anchor + back * 0.48,
 	]
 	var world := f.get_world_3d()
 	if world == null:
@@ -97,14 +109,28 @@ static func safe_follower_spot(f: FieldScene, anchor: Vector3, face: float, idx:
 	for pw in f.party:
 		if is_instance_valid(pw):
 			exclude.append(pw.get_rid())
+	var valid_spots: Array[Vector3] = []
 	for cand in candidates:
 		var q := PhysicsRayQueryParameters3D.create(cand + Vector3(0.0, 0.9, 0.0), cand + Vector3(0.0, -0.45, 0.0))
 		q.exclude = exclude
 		var hit := space.intersect_ray(q)
-		if not hit.is_empty():
-			var hy := float(Vector3(hit["position"]).y)
-			if absf(hy - anchor.y) <= 0.35:
-				return Vector3(cand.x, hy, cand.z)
+		if hit.is_empty():
+			continue
+		var hy := float(Vector3(hit["position"]).y)
+		if absf(hy - anchor.y) > 0.35:
+			continue
+		var spot := Vector3(cand.x, hy, cand.z)
+		valid_spots.append(spot)
+		var clear := true
+		for t in taken:
+			if Vector2(spot.x - t.x, spot.z - t.z).length() < 0.42:
+				clear = false
+				break
+		if clear:
+			return spot
+	# Ultra-tight ledge fallback: tuck neatly beside anchor on verified floor.
+	if not valid_spots.is_empty():
+		return valid_spots[mini(idx - 1, valid_spots.size() - 1)]
 	return anchor
 
 

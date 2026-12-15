@@ -139,11 +139,99 @@ func cut_away(camera_position: Vector3, focus := Vector3.INF, delta := -1.0) -> 
 			wall.set_meta("cut", true)
 		else:
 			wall.remove_meta("cut")
-		# Fade toward it.
+		# Fade toward it (supports both StandardMaterial3D and PS1 Bayer-dither ShaderMaterial).
 		var want := 1.0 if cut else 0.0
-		var now := move_toward(wall.transparency, want, FADE_SPEED * delta)
-		wall.transparency = now
-		wall.visible = now < 0.99
+		var cur := float(wall.get_meta("_cut_val", wall.transparency))
+		var now := move_toward(cur, want, FADE_SPEED * delta)
+		_apply_cut_fade(wall, now, true)
+
+	# Overhead structures ("canopy"): elevated balconies, girders, and doorway lintels
+	# dither away when the party walks underneath them or they block the camera's sightline.
+	if focus != Vector3.INF:
+		for cnode in get_tree().get_nodes_in_group("canopy"):
+			if not is_ancestor_of(cnode) or not (cnode is Node3D):
+				continue
+			var canopy := cnode as Node3D
+			var shown := not canopy.has_meta("cut")
+			var cut := _canopy_in_the_way(canopy, camera_position, focus, 0.0 if shown else 0.65)
+			if cut:
+				canopy.set_meta("cut", true)
+			else:
+				canopy.remove_meta("cut")
+			var want := 0.88 if cut else 0.0
+			var cur := float(canopy.get_meta("_cut_val", 0.0))
+			var now := move_toward(cur, want, FADE_SPEED * delta)
+			canopy.set_meta("_cut_val", now)
+			if canopy is GeometryInstance3D:
+				_apply_cut_fade(canopy as GeometryInstance3D, now, false)
+			else:
+				for ch in canopy.find_children("*", "GeometryInstance3D", true, false):
+					_apply_cut_fade(ch as GeometryInstance3D, now, false)
+
+
+## Applies cutaway fade `amount` (0 = solid, 1 = gone) to a GeometryInstance3D,
+## driving `fade` on PS1 ShaderMaterials (duplicated once per node) and
+## `transparency` on standard materials.
+func _apply_cut_fade(geom: GeometryInstance3D, amount: float, hide_at_full: bool) -> void:
+	geom.set_meta("_cut_val", amount)
+	var smat: ShaderMaterial = null
+	if geom.has_meta("_cut_smat"):
+		smat = geom.get_meta("_cut_smat") as ShaderMaterial
+	elif not geom.has_meta("_cut_checked"):
+		geom.set_meta("_cut_checked", true)
+		var m: Material = geom.material_override
+		if m == null and geom is MeshInstance3D:
+			var mi := geom as MeshInstance3D
+			if mi.mesh and mi.mesh.get_surface_count() > 0:
+				m = mi.get_active_material(0)
+		if m is ShaderMaterial:
+			smat = (m as ShaderMaterial).duplicate() as ShaderMaterial
+			geom.material_override = smat
+			geom.set_meta("_cut_smat", smat)
+	if smat != null:
+		smat.set_shader_parameter("fade", 1.0 - amount)
+	else:
+		geom.transparency = amount
+	if hide_at_full:
+		geom.visible = amount < 0.99
+
+
+## World-space AABB for a canopy node (single mesh or container of meshes).
+func _canopy_aabb(node: Node3D) -> AABB:
+	if node is VisualInstance3D:
+		var vi := node as VisualInstance3D
+		return vi.global_transform * vi.get_aabb()
+	var box := AABB()
+	var has := false
+	for ch in node.find_children("*", "VisualInstance3D", true, false):
+		var vi := ch as VisualInstance3D
+		var wb := vi.global_transform * vi.get_aabb()
+		box = wb if not has else box.merge(wb)
+		has = true
+	return box
+
+
+## Whether an overhead structure ("canopy") sits above the party or between them
+## and the camera. Stays solid whenever the party is standing on top of it.
+func _canopy_in_the_way(canopy: Node3D, camera_position: Vector3, focus: Vector3, slack: float) -> bool:
+	var box := _canopy_aabb(canopy)
+	if box.size.length_squared() < 0.001:
+		return false
+	# Only fade when the party is genuinely below this structure (never while standing on it).
+	var min_y := float(canopy.get_meta("canopy_min_y", box.position.y))
+	if focus.y >= min_y - 0.55:
+		return false
+	# 1. Party is directly underneath its horizontal footprint.
+	var pad := 1.15 + slack
+	if focus.x >= box.position.x - pad and focus.x <= box.end.x + pad 			and focus.z >= box.position.z - pad and focus.z <= box.end.z + pad:
+		return true
+	# 2. Sightline from the party (feet or head) to the camera passes through the structure.
+	var grown := box.grow(0.35 + slack)
+	if grown.intersects_segment(focus + Vector3(0.0, 0.35, 0.0), camera_position) != null:
+		return true
+	if grown.intersects_segment(focus + Vector3(0.0, 1.45, 0.0), camera_position) != null:
+		return true
+	return false
 
 
 ## Whether a wall hides the party: they're close to it, or the line from
@@ -152,6 +240,8 @@ func _in_the_way(wall: GeometryInstance3D, out: Vector3, camera_position: Vector
 	var size := Vector3(4.0, 3.0, 0.5)
 	if wall is CSGBox3D:
 		size = (wall as CSGBox3D).size
+	elif wall is MeshInstance3D and (wall as MeshInstance3D).mesh is BoxMesh:
+		size = ((wall as MeshInstance3D).mesh as BoxMesh).size
 	# (Along its length: some walls run along their x, some along their z.)
 	var along := wall.global_basis.x.normalized() if size.x >= size.z else wall.global_basis.z.normalized()
 	var rel := focus - wall.global_position

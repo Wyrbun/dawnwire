@@ -135,6 +135,9 @@ func build(b: BattleArena, f: FieldFight) -> void:
 		var csg := node as CSGShape3D
 		if csg.use_collision:
 			csg.collision_layer |= Ragdoll.LAYER
+	for node in room.find_children("*", "StaticBody3D", true, false):
+		var sb := node as StaticBody3D
+		sb.collision_layer |= Ragdoll.LAYER
 	var env: Environment = battle.get_node("WorldEnvironment").environment
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = room.background
@@ -193,7 +196,6 @@ func build(b: BattleArena, f: FieldFight) -> void:
 
 func _place(c: Combatant, data: Dictionary, center: Vector3) -> void:
 	var p: Vector3 = Vector3(data["pos"]) - center
-	p.y = 0.0
 	c.global_position = p
 	c.rotation = Vector3(0.0, float(data["facing"]), 0.0)
 	battle.arena.keep_inside(c, c.body_radius)
@@ -312,6 +314,9 @@ func _process(delta: float) -> void:
 		_tick_haywire(delta)
 	if fight.kind == "tahba_duel":
 		_tick_tahba(delta)
+	if room != null and not _tahba_event_busy and not haywire_turning:
+		_sync_battle_elevation(delta)
+		_conform_attack_ranges()
 	if _first_frame:
 		_first_frame = false
 		if fight.how == FieldFight.CAUGHT:
@@ -1677,3 +1682,159 @@ func _show_tahba_banner(msg: String) -> void:
 func _hide_tahba_banner() -> void:
 	if _tahba_prompt and is_instance_valid(_tahba_prompt):
 		_tahba_prompt.visible = false
+
+
+# =============================================================================
+# BATTLE RAMP ELEVATION & TERRAIN-CONFORMING ATTACK TELEGRAPHS
+# =============================================================================
+## Samples the walkable room surface height directly under `world_pos` (on
+## collision layer 1, ignoring overhead roofs more than `max_up` above `ref_y`).
+func terrain_y_at(world_pos: Vector3, ref_y: float, max_up := 1.25) -> float:
+	if battle == null or not battle.is_inside_tree():
+		return ref_y
+	var world := battle.get_world_3d()
+	if world == null:
+		return ref_y
+	var space := world.direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(
+			Vector3(world_pos.x, ref_y + max_up, world_pos.z),
+			Vector3(world_pos.x, ref_y - 3.6, world_pos.z))
+	q.collision_mask = 1
+	q.hit_from_inside = false
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		return ref_y
+	var nrm := Vector3(hit["normal"])
+	if nrm.y < 0.64:
+		return ref_y
+	var hy := float(Vector3(hit["position"]).y)
+	if hy > ref_y + max_up:
+		return ref_y
+	return hy
+
+
+## Keeps standing fighters (and the ground target reticle) riding smoothly up
+## and down ramps, tilted slabs, and elevated platforms during field battles.
+func _sync_battle_elevation(delta: float) -> void:
+	if battle == null:
+		return
+	for c in battle.combatants:
+		if not is_instance_valid(c) or c.is_down or c.anchored:
+			continue
+		if c.has_meta("launching") or c.has_meta("knocked"):
+			continue
+		var cur_y := c.global_position.y
+		var want_y := terrain_y_at(c.global_position, cur_y, 1.05)
+		if want_y > cur_y + 0.85:
+			continue
+		var rate := 16.0 if want_y >= cur_y else 12.0
+		c.global_position.y = move_toward(cur_y, want_y, rate * delta)
+	# Keep area-target marker resting cleanly on top of ramps and platforms.
+	if battle._target_marker != null and is_instance_valid(battle._target_marker) and battle._target_marker.visible:
+		var mp := battle._target_marker.global_position
+		var ref_y := battle.controlled.global_position.y if battle.controlled != null else 0.0
+		battle._target_marker.global_position.y = terrain_y_at(mp, ref_y, 1.8) + 0.088
+
+
+## Subdivides any triangle with an edge longer than `max_edge` so flat cones
+## and circles drape cleanly over sloped ramps instead of clipping through them.
+static func subdivide_triangles(verts: PackedVector3Array, max_edge := 1.15, max_passes := 2) -> PackedVector3Array:
+	var cur := verts
+	for _pass in max_passes:
+		var next := PackedVector3Array()
+		var split_any := false
+		var i := 0
+		while i + 2 < cur.size():
+			var a := cur[i]
+			var b := cur[i + 1]
+			var c := cur[i + 2]
+			i += 3
+			if a.distance_to(b) > max_edge or b.distance_to(c) > max_edge or c.distance_to(a) > max_edge:
+				split_any = true
+				var ab := (a + b) * 0.5
+				var bc := (b + c) * 0.5
+				var ca := (c + a) * 0.5
+				next.append_array([a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca])
+			else:
+				next.append_array([a, b, c])
+		cur = next
+		if not split_any or cur.size() >= 1800:
+			break
+	return cur
+
+
+## Drapes every active AttackRange cone, circle, donut, band, hazard, and move
+## preview onto the room's ramps and elevated floors so telegraphs stay visible.
+func _conform_attack_ranges() -> void:
+	if battle == null or not battle.is_inside_tree():
+		return
+	var areas: Array[AttackRange] = []
+	for ch in battle.get_children():
+		if ch is AttackRange:
+			areas.append(ch as AttackRange)
+	for e in battle.enemies:
+		if not is_instance_valid(e):
+			continue
+		if e.attack_range != null and is_instance_valid(e.attack_range) and not areas.has(e.attack_range):
+			areas.append(e.attack_range)
+		for ch in e.get_children():
+			if ch is AttackRange and not areas.has(ch):
+				areas.append(ch as AttackRange)
+	for area in areas:
+		if not area.visible or not (area.mesh is ArrayMesh):
+			continue
+		var amesh := area.mesh as ArrayMesh
+		if amesh.get_surface_count() == 0:
+			continue
+		var cur_id := amesh.get_instance_id()
+		var conformed_id := int(area.get_meta("_conformed_mesh_id", -1))
+		var raw_verts: PackedVector3Array
+		if cur_id != conformed_id:
+			# Fresh mesh built by AttackRange._build_mesh(): capture & subdivide its flat triangles.
+			var arrays := amesh.surface_get_arrays(0)
+			if arrays.is_empty() or arrays[Mesh.ARRAY_VERTEX] == null:
+				continue
+			var src: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var idx_arr = arrays[Mesh.ARRAY_INDEX]
+			var flat_tris := PackedVector3Array()
+			if idx_arr is PackedInt32Array and (idx_arr as PackedInt32Array).size() > 0:
+				for k in (idx_arr as PackedInt32Array):
+					flat_tris.append(src[k])
+			else:
+				flat_tris = src
+			raw_verts = subdivide_triangles(flat_tris, 1.15, 2)
+			area.set_meta("_raw_verts", raw_verts)
+			area.remove_meta("_terrain_key")
+		else:
+			raw_verts = area.get_meta("_raw_verts", PackedVector3Array())
+		if raw_verts.is_empty():
+			continue
+		var gp := area.global_position
+		var key := [cur_id, snappedf(gp.x, 0.05), snappedf(gp.y, 0.05), snappedf(gp.z, 0.05), snappedf(area.global_rotation.y, 0.03)]
+		if area.get_meta("_terrain_key", []) == key:
+			continue
+		# Conform each subdivided vertex onto the walkable terrain surface beneath it.
+		var xf := area.global_transform
+		var inv_xf := xf.affine_inverse()
+		var base_y := gp.y
+		var out_verts := PackedVector3Array()
+		out_verts.resize(raw_verts.size())
+		var out_norms := PackedVector3Array()
+		out_norms.resize(raw_verts.size())
+		for vi in raw_verts.size():
+			var wp := xf * raw_verts[vi]
+			var ty := terrain_y_at(wp, base_y, 1.55)
+			wp.y = ty + 0.065
+			out_verts[vi] = inv_xf * wp
+			out_norms[vi] = Vector3.UP
+		var new_mesh := ArrayMesh.new()
+		var surf := []
+		surf.resize(Mesh.ARRAY_MAX)
+		surf[Mesh.ARRAY_VERTEX] = out_verts
+		surf[Mesh.ARRAY_NORMAL] = out_norms
+		new_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surf)
+		area.mesh = new_mesh
+		var new_id := new_mesh.get_instance_id()
+		area.set_meta("_conformed_mesh_id", new_id)
+		key[0] = new_id
+		area.set_meta("_terrain_key", key)

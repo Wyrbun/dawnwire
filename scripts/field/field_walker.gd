@@ -25,6 +25,9 @@ const FOLLOWER_LAYER := 3
 ## Degrees per second it turns to face where it's going.
 @export var turn_speed := 720.0
 const GRAVITY := 20.0
+## Maximum vertical seam/lip (metres) a walker automatically steps over so
+## ramps, bridges, and connected floor slabs never snag the capsule.
+const MAX_STEP_UP := 0.28
 
 ## The fighter scene shown (its Combatant: the figure, the walk cycle).
 var figure: Combatant = null
@@ -239,7 +242,10 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y -= GRAVITY * delta
 	var before := global_position
+	var was_on_floor := is_on_floor()
 	move_and_slide()
+	if (was_on_floor or is_on_floor()) and flat.length() > 0.35:
+		_try_step_up(before, flat, delta)
 	var real := get_real_velocity()
 	# In a scene the walkers are often moved by a tween, not by velocity:
 	# measure how far they really went since the last step, so their legs
@@ -271,6 +277,38 @@ func _physics_process(delta: float) -> void:
 ## a step of the straight line, nearer than the end of it, pushes the walk
 ## aside, away from them. If it makes no headway for a moment with one of
 ## the party in the way, that one steps aside.
+
+
+## Smoothly steps over small vertical lips (<= MAX_STEP_UP) when walking onto
+## a connected ramp, bridge deck, or floor slab seam without climbing tall walls.
+func _try_step_up(before: Vector3, flat_vel: Vector3, delta: float) -> void:
+	var want_step := Vector2(flat_vel.x, flat_vel.z).length() * delta
+	var got_step := Vector2(global_position.x - before.x, global_position.z - before.z).length()
+	if got_step >= want_step * 0.72 and not is_on_wall():
+		return
+	var dir := Vector3(flat_vel.x, 0.0, flat_vel.z).normalized()
+	var probe_dist := maxf(want_step + 0.14, 0.20)
+	var xform := global_transform
+	# 1. Ensure headroom above the walker for the step height.
+	if test_move(xform, Vector3(0.0, MAX_STEP_UP, 0.0)):
+		return
+	var raised := xform.translated(Vector3(0.0, MAX_STEP_UP, 0.0))
+	# 2. Check that moving forward at the raised height is unobstructed.
+	if test_move(raised, dir * probe_dist):
+		return
+	# 3. Sweep down onto the elevated floor and verify it is a real step (not air or a wall).
+	var fwd := raised.translated(dir * probe_dist)
+	var col := KinematicCollision3D.new()
+	if not test_move(fwd, Vector3(0.0, -MAX_STEP_UP - 0.05, 0.0), col):
+		return
+	if col.get_normal().y < cos(floor_max_angle):
+		return
+	var rise := MAX_STEP_UP + col.get_travel().y
+	if rise <= 0.005 or rise > MAX_STEP_UP:
+		return
+	global_position = Vector3(before.x + dir.x * maxf(want_step, 0.06), before.y + rise + 0.01, before.z + dir.z * maxf(want_step, 0.06))
+
+
 const CLEAR_GAP := 0.62
 func _steer_clear(to: Vector3, speed: float, delta: float) -> Vector3:
 	var dist := to.length()

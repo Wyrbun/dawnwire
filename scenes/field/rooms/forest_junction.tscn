@@ -16,7 +16,7 @@ size = Vector3(6.2, 3.0, 0.9)
 [node name="ForestJunction" type="Node3D"]
 script = ExtResource("1_room")
 room_name = "Eremerth Stone Forest"
-sub_name = "Flooded Junction"
+sub_name = "Old Parking Lot"
 battle_area = Rect2(-14, -14, 28, 28)
 open_battle_radius = 9.0
 ambient = Color(0.44, 0.50, 0.52, 1)

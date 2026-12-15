@@ -83,7 +83,7 @@ func _process(d):
 	if a._strike != null:
 		release_moves()
 		if g.begins_with("Parry") or g.begins_with("Raise max"):
-			if a._strike.time_left < 0.15 and a._strike.reaction == 0: press("parry")
+			if a._strike.time_left < a.parry_window and a._strike.reaction == 0: press("parry")
 		elif g.begins_with("Defend"):
 			if a._strike.reaction == 0: press("defend")
 		return false

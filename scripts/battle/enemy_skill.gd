@@ -14,6 +14,9 @@ extends Resource
 ## split into that many lanes with equal gaps between them.
 ## Areas that pull you in (Inhale, Undertow): teal, not the pushes' pink.
 const PULL_COLOR := Color(0.2, 0.85, 0.78)
+## Distinct vivid crimson-magenta floor & banner tint for attacks that cannot be parried
+## (magic/elemental beams, ground bursts placed on the party, shockwave rings, or explicit flags).
+const UNPARRYABLE_COLOR := Color(0.86, 0.10, 0.38)
 
 enum Shape { CONE, CIRCLE, LINE, DONUT, BAND }
 ## How the skill works beyond "one area in front of the enemy":
@@ -334,10 +337,16 @@ func keeps_following() -> bool:
 	return placed_on_party() and always_hits
 
 
-## Parry (E) works on it: not for skills marked cannot_be_parried, and never
-## for unavoidable mechanic skills (they just deal their damage).
+## Parry (E) works on physical strikes you can meet with steel:
+## not for skills marked cannot_be_parried, unavoidable mechanics,
+## magic/elemental attacks (share >= 0.5), ground bursts placed on the party,
+## or outer shockwave rings (DONUT) that must be dodged or defended.
 func parryable() -> bool:
-	return not cannot_be_parried and not is_mechanic()
+	if cannot_be_parried or is_mechanic():
+		return false
+	if share() >= 0.5 or placed_on_party() or shape == Shape.DONUT:
+		return false
+	return true
 
 
 ## Defend (Q) works on it: same rule.
@@ -354,6 +363,8 @@ func color() -> Color:
 		return Color(0.4, 0.95, 0.5)
 	if pull > 0.0:
 		return PULL_COLOR  # pulls read apart from pushes (pink)
+	if is_offensive() and not parryable():
+		return UNPARRYABLE_COLOR
 	return Skills.info(kind)["color"]
 
 

@@ -8,6 +8,8 @@ const POSE_KEYS := ["Chest", "ArmL", "ArmR", "ForearmL", "ForearmR", "LegL", "Le
 const RUNG_STEP := 0.34
 const CLIMB_SPEED := 2.35
 const RAIL_HALF_W := 0.28
+## Delay between consecutive party members mounting the ladder (~2.5 rungs apart).
+const FOLLOWER_STAGGER := 0.34
 
 const PALETTES := {
 	"steel": {"rail": Color(0.28, 0.30, 0.33), "rung": Color(0.42, 0.36, 0.30)},
@@ -75,11 +77,16 @@ static func make(parent: Node3D, bottom: Vector3, height: float, yaw := 0.0,
 
 
 ## Climbs the ladder up (`going_up = true`) or down (`going_up = false`).
+## Followers mount in a staggered column right behind Wyr with the full climbing
+## animation; Wyr regains control as soon as Wyr dismounts while any trailing
+## followers finish climbing onto floor-verified fan spots asynchronously.
 static func climb(f: FieldScene, root: Node3D, height: float,
 		going_up: bool, opts := {}) -> void:
 	if f == null or f.leader == null or not is_instance_valid(root):
 		return
 	var w: FieldWalker = f.leader
+	if w.traversing:
+		return
 	var out := (root.global_basis * Vector3(0, 0, 1))
 	out.y = 0.0
 	out = out.normalized() if out.length() > 0.01 else Vector3(0, 0, 1)
@@ -96,8 +103,70 @@ static func climb(f: FieldScene, root: Node3D, height: float,
 	var finish := rung_top if going_up else rung_bot
 	var dest := land_top if going_up else land_bot
 
-	var saved_layer := w.collision_layer
-	var saved_mask := w.collision_mask
+	var rungs := maxi(int(round(height / RUNG_STEP)), 2)
+	var secs := maxf(height / CLIMB_SPEED, 0.45)
+
+	# Pre-compute floor-verified fan spots on the landing so up to 4 party members
+	# spread cleanly without overlapping or stepping back off the ladder lip.
+	var taken: Array[Vector3] = [dest]
+	var follower_spots: Array[Vector3] = []
+	for i in range(1, f.party.size()):
+		var spot := FieldLedge.safe_follower_spot(f, dest, end_face, i, taken)
+		taken.append(spot)
+		follower_spots.append(spot)
+
+	# Launch followers right behind Wyr in a staggered column (non-blocking for
+	# Wyr's dismount so 3-4 member parties never feel sluggish on ladders).
+	for i in range(1, f.party.size()):
+		var fw: FieldWalker = f.party[i]
+		if is_instance_valid(fw) and not fw.traversing:
+			_climb_follower_async(f, fw, entry, finish, follower_spots[i - 1],
+					climb_face, end_face, rungs, secs, FOLLOWER_STAGGER * float(i))
+
+	await _climb_walker(w, entry, finish, dest, climb_face, end_face, rungs, secs, 0.7)
+	if not is_instance_valid(w):
+		return
+	if not follower_spots.is_empty():
+		w.lay_trail_through([follower_spots[0], w.global_position])
+
+	var cb = opts.get("on_finish", Callable())
+	if cb is Callable and (cb as Callable).is_valid():
+		await (cb as Callable).call(f, going_up)
+
+
+static func _climb_follower_async(f: FieldScene, fw: FieldWalker, entry: Vector3,
+		finish: Vector3, spot: Vector3, climb_face: float, end_face: float,
+		rungs: int, secs: float, delay: float) -> void:
+	var saved_layer := fw.collision_layer
+	var saved_mask := fw.collision_mask
+	fw.traversing = true
+	fw.collision_layer = 0
+	fw.collision_mask = 0
+	var tree := fw.get_tree()
+	if tree == null:
+		fw.collision_layer = saved_layer
+		fw.collision_mask = saved_mask
+		fw.traversing = false
+		return
+	# Gently glide toward the ladder base during the stagger window so the follower
+	# steps up to the rungs right behind the person ahead of them.
+	var approach := Vector3(entry.x, fw.global_position.y, entry.z)
+	var app_tw := fw.create_tween()
+	app_tw.tween_property(fw, "global_position", approach, delay).set_trans(Tween.TRANS_SINE)
+	await app_tw.finished
+	if not is_instance_valid(fw) or not fw.is_inside_tree():
+		return
+	await _climb_walker(fw, entry, finish, spot, climb_face, end_face, rungs, secs, 0.42, saved_layer, saved_mask)
+	if is_instance_valid(fw) and is_instance_valid(f) and is_instance_valid(f.leader):
+		# Let the follower fall into Wyr's trail naturally if Wyr already walked on.
+		fw.hold_till_leader_moves = false
+
+
+static func _climb_walker(w: FieldWalker, entry: Vector3, finish: Vector3, dest: Vector3,
+		climb_face: float, end_face: float, rungs: int, secs: float, step_vol: float,
+		restore_layer := -1, restore_mask := -1) -> void:
+	var saved_layer := w.collision_layer if restore_layer < 0 else restore_layer
+	var saved_mask := w.collision_mask if restore_mask < 0 else restore_mask
 	w.traversing = true
 	w.collision_layer = 0
 	w.collision_mask = 0
@@ -116,8 +185,6 @@ static func climb(f: FieldScene, root: Node3D, height: float,
 		w.figure.rotation.y = climb_face
 
 	# Climb rung by rung with alternating limbs and rung footsteps.
-	var rungs := maxi(int(round(height / RUNG_STEP)), 2)
-	var secs := maxf(height / CLIMB_SPEED, 0.45)
 	var last_rung := [-1]
 	var tw := w.create_tween()
 	tw.tween_method(func(t: float):
@@ -131,7 +198,7 @@ static func climb(f: FieldScene, root: Node3D, height: float,
 		var rung_idx := int(floor(cycle))
 		if rung_idx != last_rung[0]:
 			last_rung[0] = rung_idx
-			Footsteps.step(w, 0.7, 0.9)
+			Footsteps.step(w, step_vol, 0.9)
 		var s := sin(cycle * PI)
 		_set_pose(w, {
 			"Chest": Vector3(6, 0, 0),
@@ -155,27 +222,12 @@ static func climb(f: FieldScene, root: Node3D, height: float,
 	await dismount.finished
 	if not is_instance_valid(w):
 		return
-	Footsteps.step(w, 0.95)
+	Footsteps.step(w, step_vol + 0.25)
 
 	w.collision_layer = saved_layer
 	w.collision_mask = saved_mask
 	w.place(dest, end_face)
 	w.traversing = false
-
-	# Keep any followers safely on the landing floor (never pushed back off the ladder edge).
-	if f.party.size() > 1:
-		var last_safe := dest
-		for i in range(1, f.party.size()):
-			var fw: FieldWalker = f.party[i]
-			if is_instance_valid(fw):
-				var spot := FieldLedge.safe_follower_spot(f, dest, end_face, i)
-				last_safe = spot
-				fw.place(spot, end_face)
-		w.lay_trail_through([last_safe, w.global_position])
-
-	var cb = opts.get("on_finish", Callable())
-	if cb is Callable and (cb as Callable).is_valid():
-		await (cb as Callable).call(f, going_up)
 
 
 static func _set_pose(w: FieldWalker, pose: Dictionary) -> void:

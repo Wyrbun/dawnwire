@@ -5,6 +5,74 @@ Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
 
+## Wyr 4+3 attack & Arts rework design brief for Claude (15 Dec)
+
+- **Design & balance brief (`docs/wyr-rework-brief.md`):** documented the proposed Wyr combat rework—4 starting base attacks (*Slash*, *Thrust*, *Shield Bash*, *Sweep*), 3 Act-learned attacks (*Cleave*, *Feint*, *Aurora Pulse*), 14–18 Arts across 4 tactical archetypes, and a two-page attack selection UI in `BattleMenu` once Wyr knows more than 4 attacks—with targeted AP economy, Skill Path remapping, and input-ergonomics questions for Claude to review prior to implementation.
+
+
+## Dungeon path lock-down pass (Rooms 1–3) & design standard (14 Dec)
+
+- **Dead-corner lock-down (`forest_decor.gd`):** added `_rubble_lockdown()` and sealed non-path dead perimeter corners across Room 1 (Outer Concrete Jungle — enforcing the tight S-curve through East Block 4B), Room 2 (Collapsed Courtyard — framing the SW lobby, SE supply alcove, NW overlook, and north seal gate), and Room 3 (Destroyed Storm Drain — capping the far-east void behind the maintenance bay) while preserving every chest, relay, shortcut, and secret pocket.
+- **Dungeon design standard (`docs/DUNGEON-DESIGN-STANDARD.md`):** documented the path-first / lock-down rule, enterable cutaway architecture, and tool-puzzle standards for future dungeon work (including any Bandit Camp revisit and Act 2 ruins).
+
+
+## Old Parking Lot vehicle-wreck traversal, crashed elevator Winch-Hook & Cistern puzzle (14 Dec)
+
+- **Room 4 (`forest_junction` — Old Parking Lot):** rebuilt as a vehicle-wreck traversal course featuring an enterable gutted transit bus (`_walkable_bus()` with cutaway wall, canopy roof, and seats), a crushed sedan hood ramp onto a delivery van roof, a `FieldLedge` roof hop onto a box-truck roof, and a walkable fallen ceiling pipe (`_walkable_pipe()`) spanning the flooded bay onto the West Upper Parking Deck; added a vehicle-salvage lore beat explaining why working frontier vehicles are rare and short-lived; gated the north tunnel to the Sub-Cellar Cistern behind a jammed delivery truck cleared via Winch-Hook `"pull"`.
+- **Room 5 (`forest_lift_room` — Abandoned Workshop):** added a crashed elevator car smashed into a floor crater with hanging ceiling cables right beside the lathe workbench, and rewrote `_claim_winch_hook()` so Estar builds the grappling winch from the elevator's tension spool and workshop machinery while Wyr relays Aurora's calibration instructions.
+- **Room 7 (`forest_cistern` — Sub-Cellar Cistern):** expanded into a 3-step Winch-Hook test puzzle—pull the outer debris plug clear, zip across the flooded west basin onto the elevated valve deck and NW balcony to pull the inner steel baffle counterweight, then drop down and roll a marble through the grate to lift the Courtyard shortcut bulkhead; updated `tests/_forest_west_wing_redesign.gd`.
+
+
+## Eremerth Stone Forest Western Wing architectural redesign (Rooms 3–5) (14 Dec)
+
+- **Room 3 (`forest_pipes` — Enterable NW Culvert Hole & Secret Overflow Vault):** carved the NW recessed pipe outfall (`X = -12.5, Z = -2.5`) into a real walkable culvert tunnel with PS1-dither cutaway walls and a canopy roof leading into a hidden maintenance vault (`220 Marks + 1 Ether + 1 Revive` + Estar locker remark), and added rusted iron bars across the east outfall so players can immediately tell which opening is enterable.
+- **Room 3 (`forest_pipes` — Destroyed Storm Drain, clean culvert redesign):** enclosed the subterranean drain with concrete retaining walls and a cutaway south facade, replaced floating pipe barrels with recessed culvert outfalls + runoff trickles, added a collapsed daylight manhole shaft over the T-junction, capped the barred Marble Bag sluice chamber cleanly at `Y = 2.1` (`Z <= 12.8`), and routed the SE maintenance ramp (`Y = 0 -> 2.4`) and overhead steel catwalk (`Z = 14.8`) cleanly behind and above the sluice with zero wall clipping.
+- **Room 3 (`forest_pipes` — Destroyed Storm Drain):** added cracked culvert ribs, jutting broken sewer mains, a canopy-dithered fallen street slab over the west alcove, and an enterable SE collapsed pump-house with cutaway walls, a flush concrete stairwell ramp (`Y = 0 -> 2.0`), an overhead steel inspection girder spanning behind the barred marble sluice chamber, and a West Lookout cache (`120 Marks + 1 Potion`).
+- **Room 4 (`forest_junction.tscn` — Old Parking Lot):** redesigned as a sunken multi-level parking garage with faded stall stripes, wheel-stops, 4 procedural rusted car husks (`_rusted_car()`), an enterable SE ruined ticket booth with a snapped barrier arm, a flush concrete garage drive ramp (`Y = 0 -> 2.4`) up to the West Upper Parking Deck, and the sheared-off East Upper Parking Deck holding **Overlook Relay #3 (`forest_relay_3`)**.
+- **Room 5 (`forest_lift_room.tscn` — Abandoned Workshop):** redesigned as a pre-collapse mechanical & elevator workshop with an overhead canopy-dithered gantry crane, west tool crib with shelving racks (`_workshop_rack()`), cutaway partition walls, stacked oil drums, illuminated central Winch-Hook workbench (vice & blueprints), hazard-striped north loading bay shutter, and railed south storage mezzanine; added `tests/_forest_west_wing_redesign.gd`.
+
+
+## Battle ramp elevation, terrain-conforming telegraphs & Ascent to Tahba redesign (14 Dec)
+
+- **Battle ramp elevation & terrain-conforming AttackRanges (`field_fight_director.gd`, `tests/_battle_ramp_and_ascent.gd`):**
+  - Added `FieldFightDirector.terrain_y_at()` and `_sync_battle_elevation()` so fighters and ground target reticles smoothly ride up and down room ramps and platforms during field battles instead of clipping straight through them; added `Ragdoll.LAYER` to `StaticBody3D` ramp colliders.
+  - Added `_conform_attack_ranges()` + `subdivide_triangles()` so every active `AttackRange` cone, circle, donut, band, hazard, and preview mesh dynamically subdivides long flat triangles and drapes cleanly over sloped ramps and elevated terrain (`+0.065 m` above walkable surfaces, cached when stationary).
+- **Ascent to Tahba architectural redesign (`forest_decor.gd` — Rooms 8 & 9):**
+  - **Room 8 (`forest_balconies` — Overgrown Balconies):** rebuilt the entry as an enterable SW collapsed tower lobby with cutaway walls, a walkable concrete stairwell ramp (`Y = 0 -> 2.4`), an exposed steel I-beam girder spanning the sunken atrium into the gutted central apartment floor (with cutaway partition walls & Aurora Beat 2), plus the optional East Balcony zip and north shaft zip.
+  - **Room 9 (`forest_skyway` — Skyway Girder Crossing):** added broken highway barriers, an enterable West Collapsed Overpass ramp climbing to an elevated South Chasm Gantry (`Y = 2.4`) with an optional East Gantry Cache (`240 Marks + 1 Ether`), a sheltered cutaway/canopy control booth around **Save Terminal #2 (`EREMERTH 02`)**, and a grand canopy-tagged north archway onto Tahba's High Overlook Plaza.
+
+
+## Ramp/bridge seam step-up & Room 1/2 collision/Z-fighting fixes (14 Dec)
+
+- **Automatic floor-seam step-up (`field_walker.gd`):** added `_try_step_up()` (`MAX_STEP_UP = 0.28 m`) after `move_and_slide()` so party walkers smoothly step over connected ramp tops, bridge deck lips, and floor seams across all dungeons (Coal Mines, Eremerth Stone Forest, and future ruins) without ever climbing tall walls.
+- **Convex bridge/ramp colliders & anti-Z-fighting (`forest_decor.gd`, `tests/_ramp_bridge_traversal.gd`):** switched `_slope_slab()` from `CSGBox3D` to convex `StaticBody3D` + `BoxShape3D`, raised flat elevated steel bridge decks `2 cm` proud of concrete slabs to eliminate coplanar Z-fighting flicker, capped Room 1's ground-floor rubble collider/meshes below `Y = 2.00` so nothing protrudes into the `Y = 2.4` steel bridge or Overpass, and aligned Room 2's SW lobby ramp flush to the 2nd-story landing edge (`Z = 8.3`).
+
+
+## Overhead structure cutaway & PS1 Bayer-dither wall fade (14 Dec)
+
+- **PS1 Bayer-dither cutaway (`field_room.gd`):** updated `FieldRoom.cut_away()` to drive the `fade` uniform on `ps1_world.gdshader` `ShaderMaterial`s (duplicated once per cutaway node) alongside `StandardMaterial3D.transparency`, and fixed `_in_the_way()` to read real `BoxMesh.size` on `MeshInstance3D` walls so enterable building facades fade cleanly in the OpenGL Compatibility renderer.
+- **Overhead `"canopy"` cutaway (`field_room.gd`, `forest_decor.gd`):** added automatic overhead cutaway for `"canopy"` structures (elevated platforms, balconies, steel girders, and pipe-arch lintels)—whenever the party walks underneath or an overhead structure blocks the camera sightline, it dithers semi-transparent so Wyr and Estar remain clearly visible underneath, while staying 100% solid when standing on top.
+
+
+## Eremerth Stone Forest Rooms 1 & 2 architectural redesign (14 Dec)
+
+- **Walkable ruins & interior traversal (`forest_decor.gd`):** added reusable `_slope_slab()` (walkable tilted concrete slabs, stairwell ramps, and flanged steel I-beam girders with real sloped collision), `_cutaway_wall()` (camera-fading building facades so enterable interiors stay readable), and `_apartment_interior()` environmental storytelling props.
+- **Room 1 (`forest_trailhead` — Outer Concrete Jungle):** replaced the open road with a fully choked apartment collapse; players now enter the gutted ground-floor lobby of **East Block 4B**, climb a collapsed concrete stairwell ramp to the 2nd floor, cross a wide steel I-beam girder out a blown-out window onto the Central Overpass, release the roadblock, and walk down a sheared facade ramp onto the north street. Added a *Wild Arms*-style floor-hole drop from the Winch-Hook West Balcony into a barred ground-floor utility room (`110 Marks + 1 Ether` + interior unbolt latch).
+- **Room 2 (`forest_courtyard` — Collapsed Courtyard):** replaced the isolated ladder platform with an enterable **SW corner apartment lobby** leading up a tilted concrete slab ramp onto an **overhead steel I-beam girder spanning right above the locked western storm-drain arch**, across a sheared apartment gap into the NW Valve Control Overlook, plus an upgraded East Apartment Wing balcony.
+
+
+## Animated follower ladder climbing & 4-party cramped-ledge spacing (14 Dec)
+
+- **Staggered follower ladder climbs (`field_ladder.gd`):** Estar (and any future followers) now climb ladders rung-by-rung right behind Wyr (`0.34 s` stagger) with the full alternating-limb animation instead of teleporting up; Wyr regains control immediately upon dismounting while trailing party members finish climbing asynchronously so 4-character parties never stall on ladders.
+- **4-party cramped-ledge fan (`field_ledge.gd`):** upgraded `FieldLedge.safe_follower_spot()` with occupied-spot separation (`taken`) and a compact multi-ring floor-raycasted fan so 2–4 party members arrange neatly on narrow landings (or tuck cleanly together on ultra-tight ledges without pushing anyone off).
+
+
+## Parry rebalance & unparryable attack telegraphs (14 Dec)
+
+- **Parry window & scope (`battle_arena.gd`, `enemy_skill.gd`, `tests/_tut.gd`, `tests/_parry_rebalance.gd`):** kept 0-damage Parry payoff for physical melee and dash strikes while tightening `parry_window` from `0.15 s` to `0.10 s`, and made magic/elemental attacks (`share() >= 0.5`), ground bursts placed on the party, and outer shockwave rings (`DONUT`) unparryable by default so dodging and Defend remain essential.
+- **Unparryable visual telegraph (`enemy_skill.gd`, `battle_arena.gd`):** added `EnemySkill.UNPARRYABLE_COLOR` (vivid crimson-magenta) for unparryable floor areas and banners—clearly distinct from parryable red-orange Attack and amber Smash telegraphs—and appended `-  NO PARRY` to revealed skill banners for unparryable attacks.
+
+
 ## Dialogue & script humanizer polish pass (14 Dec)
 
 - **Script & dialogue polish (`fields_decor.gd`, `bandit_bunker_decor.gd`, `hallingbough_decor.gd`, `inn_rest_scene.gd`, `forest_decor.gd`, `journal.gd`, `skill_paths.gd`):** trimmed 74 flagged AI-isms across Act 1 and Eremerth Stone Forest—cutting stacked em-dash pivots, repetitive `"Wait—"` / `"Hold—"` openers, negative parallelisms (`"not just X"`), rule-of-three padding, and walkthrough-style hints while keeping Wyr, Estar, Aurora, Rowan, and Tahba's distinct voices intact.

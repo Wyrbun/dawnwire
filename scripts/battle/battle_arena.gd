@@ -123,7 +123,7 @@ var max_ap_limit_bonus := 0.0
 @export_group("Reactions")
 ## How long before impact a Parry still counts, in seconds (the ring is
 ## gold for this long).
-@export var parry_window: float = 0.15
+@export var parry_window: float = 0.10
 ## The same for an edge save (Off-Balance at a ledge), kept at the old 0.25.
 @export var edge_save_window: float = 0.25
 ## How far back on the timeline a missed Parry pushes the fighter.
@@ -3501,6 +3501,8 @@ func _reveal_skill(enemy: Combatant) -> void:
 		text += "  -  MAGIC"
 	elif def.share() > 0.001:
 		text += "  -  MIXED"
+	if def.is_offensive() and not def.parryable():
+		text += "  -  NO PARRY"
 	_add_telegraphs(enemy)
 	enemy.show_skill_text(text, def.color())
 	print("%s reveals %s" % [enemy.display_name, def.skill_name])
@@ -4303,6 +4305,8 @@ func _start_follow_up(enemy: Combatant, def: EnemySkill, reset_timeline: bool) -
 			_mark_rock_blast(enemy, piece["rock"])
 		if not enemy.get_meta("rock_blasts", []).is_empty():
 			text += "  -  ROCKS EXPLODE"
+	if next.is_offensive() and not next.parryable():
+		text += "  -  NO PARRY"
 	enemy.show_skill_text(text, next.color())
 	_add_telegraphs(enemy)
 	_schedule_follow_up(enemy, def.follow_up_delay)
