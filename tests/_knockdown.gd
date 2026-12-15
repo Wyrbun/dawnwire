@@ -1,7 +1,8 @@
 extends SceneTree
 # Knockdowns: a living party member hit by a strong blow (a Golem Smash) or
-# pushed far goes down in a heap where it is, can't walk, but its timeline
-# runs on; after knockdown_seconds it gets up. If it was winding up an
+# pushed far goes down in a heap where it is, can't walk, Parry, or Defend,
+# and its timeline pauses until it gets up. Knockdowns on a 2-step attack lock
+# the victim into the guaranteed follow-up hit. If it was winding up an
 # attack, it gets extra grace to walk back in. A wall boss's breath never
 # knocks down. FRAMES=folder saves GIF frames.
 var a
@@ -80,7 +81,8 @@ func _process(d):
 			check(Vector2(torso.global_position.x - pos0.x, torso.global_position.z - pos0.z).length() < 1.5, "about where it was hit")
 			check(kn.has_meta("knocked"), "still down after 1 s")
 			check(Vector2(kn.global_position.x - pos0.x, kn.global_position.z - pos0.z).length() < 0.05, "locked in place")
-			check(kn.timeline_pos > tl0, "its timeline kept running (%.1f -> %.1f)" % [tl0, kn.timeline_pos])
+			check(is_equal_approx(kn.timeline_pos, tl0), "its timeline paused while knocked down (%.1f -> %.1f)" % [tl0, kn.timeline_pos])
+			check(not a._covered(kn, "parry") and not a._covered(kn, "block"), "knocked down: cannot Parry or Defend")
 			step = 3; t = 0
 		3:
 			frame(d, "c")
@@ -89,18 +91,34 @@ func _process(d):
 			check(kn.get_node_or_null("Limp") == null, "body no longer limp")
 			check(float(kn.get_meta("windup_grace", 0.0)) < 0.0, "extra grace to walk back in (%.1f s)" % -float(kn.get_meta("windup_grace", 0.0)))
 			check(kn.current_move_speed() > 0.0, "can walk again")
+			check(a._covered(kn, "parry") and a._covered(kn, "block"), "back up: can Parry and Defend again")
 			step = 4; t = 0
 		4:
 			frame(d, "d")
 			if t < 1.6: return false
 			check(kn.get_node("Body").global_position.y > 0.6, "standing (%.2f)" % kn.get_node("Body").global_position.y)
-			# A defended Smash: no knockdown.
+			check(kn.timeline_pos > tl0, "timeline resumed once back on feet (%.1f -> %.1f)" % [tl0, kn.timeline_pos])
+			# A defended Smash (even baseline 0% recoverable): no knockdown.
 			g.forced_skill = g.skills.filter(func(s): return s.skill_name == "Left Golem Smash")[0]
 			g.timeline_pos = a.cast_zone_start + 1.0
 			a._begin_cast(g)
 			check(a._crushing_blow(g), "(the Smash is loaded again)")
-			a._hurt(kn, 20, true, "Stone Golem: Left Golem Smash", g, "Left Golem Smash")
-			check(not kn.has_meta("knocked"), "a defended Smash keeps the Knight up")
+			a._hurt(kn, 20, false, "Stone Golem: Left Golem Smash", g, "Left Golem Smash", 0.65, 0.0)
+			check(not kn.has_meta("knocked"), "a baseline defended Smash (0% recoverable) keeps the Knight up")
+			a._finish_enemy_skill(g, false)
+			# 2-step attack knockdown guarantees the follow-up hit even far outside its AoE!
+			var dbl = g.skills.filter(func(s): return s.follow_up != null)[0]
+			g.forced_skill = dbl
+			g.timeline_pos = a.cast_zone_start + 1.0
+			a._begin_cast(g); a._reveal_skill(g)
+			a._knock_down(kn, g)
+			a._start_follow_up(g, dbl, false, [kn])
+			var forced: Array = g.get_meta("forced_targets", [])
+			check(forced.has(kn) and kn.has_meta("stunned_by"), "2-step knockdown pins victim and locks them into forced_targets")
+			kn.global_position = Vector3(12, 0, 12)  # far outside the AoE
+			var hit_mods: Dictionary = a._targets_of(g)
+			check(hit_mods.has(kn), "grounded victim is still guaranteed to be hit by the 2nd step")
+			kn.remove_meta("stunned_by"); kn.remove_meta("knocked"); kn.unlimp()
 			a._finish_enemy_skill(g, false)
 			# Pushed far: knocked down too.
 			a._knock_down(ar, g)

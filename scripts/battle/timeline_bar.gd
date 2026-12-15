@@ -134,8 +134,16 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-10, -7), tip + Vector2(-10, 7)]), gold)
 		elif also_hit.has(c):
 			draw_arc(icon, radius + 10.0, 0.0, TAU, 40, Color(1.0, 0.85, 0.3, 0.55), 2.0, true)
-		draw_circle(icon, radius + 2.5, Color.WHITE if c == active else Color(0.05, 0.05, 0.08))
-		draw_circle(icon, radius, c.color)
+		var knocked_here := c.team == Combatant.Team.PARTY and c.has_meta("knocked")
+		var rim_col := Color(1.0, 0.55, 0.25) if knocked_here else (Color.WHITE if c == active else Color(0.05, 0.05, 0.08))
+		draw_circle(icon, radius + 2.5, rim_col)
+		draw_circle(icon, radius, c.color.darkened(0.45) if knocked_here else c.color)
+		if knocked_here:
+			var dn := "DOWN"
+			var dn_size := font.get_string_size(dn, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
+			var dn_pos := icon + Vector2(-dn_size.x / 2.0, direction * (radius + 14.0) + 4.0)
+			draw_string_outline(font, dn_pos, dn, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 3, Color.BLACK)
+			draw_string(font, dn_pos, dn, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.6, 0.3))
 
 		var letter := c.icon_letter if c.icon_letter != "" else c.display_name.left(1)
 		var font_size := 18

@@ -1463,6 +1463,8 @@ func _advance_timeline(seconds: float) -> void:
 		if c.freeze_left > 0.0:
 			c.freeze_left = maxf(0.0, c.freeze_left - seconds)  # Guard Strike: stopped in place
 			continue
+		if c.team == Combatant.Team.PARTY and c.has_meta("knocked"):
+			continue  # knocked down: Command Bar / timeline progress pauses until back up
 		var before := c.timeline_pos
 		c.timeline_pos += c.speed * time_scale * seconds * _cast_speed(c) * _haste(c)
 		if c.team == Combatant.Team.ENEMY and _falls_pending(c):
@@ -4300,10 +4302,13 @@ func _push_out(enemy: Combatant, reset_timeline: bool) -> void:
 
 ## A strike with a follow_up (Deep Breath: Inhale, then Maw Bite): the next
 ## skill is revealed at once and strikes follow_up_delay seconds later.
-func _start_follow_up(enemy: Combatant, def: EnemySkill, reset_timeline: bool) -> void:
+## Anyone knocked down by the first step is pinned ("GROUNDED!") and locked
+## into `forced_targets` so the second step is guaranteed to land on them.
+func _start_follow_up(enemy: Combatant, def: EnemySkill, reset_timeline: bool, knocked_targets: Array = []) -> void:
 	var next := def.follow_up
 	_clear_telegraphs(enemy)
 	_clear_cast_extras(enemy)
+	enemy.set_meta("forced_targets", [])
 	enemy.loaded_def = next
 	enemy.loaded_skill = next.kind
 	enemy.skill_revealed = true
@@ -4325,6 +4330,19 @@ func _start_follow_up(enemy: Combatant, def: EnemySkill, reset_timeline: bool) -
 		text += "  -  NO PARRY"
 	enemy.show_skill_text(text, next.color())
 	_add_telegraphs(enemy)
+	if not knocked_targets.is_empty() and next.is_offensive():
+		var marked: Array = []
+		var hold_stun := def.follow_up_delay + push_out_stun_extra
+		for member in knocked_targets:
+			if is_instance_valid(member) and not member.is_down and member.has_meta("knocked"):
+				marked.append(member)
+				member.set_meta("knocked", maxf(float(member.get_meta("knocked", 0.0)), hold_stun))
+				member.set_meta("stunned_by", [enemy, next])
+				_popup(member, "GROUNDED!", Color(1.0, 0.55, 0.25))
+				_count("knockdown_followups")
+		if not marked.is_empty():
+			enemy.set_meta("forced_targets", marked)
+			_mark_forced(enemy, marked)
 	_schedule_follow_up(enemy, def.follow_up_delay)
 	if reset_timeline:
 		_send_to_start(enemy)
@@ -5524,6 +5542,8 @@ func _try_parry() -> void:
 			return
 		if not _strike.def.parryable():
 			_flash("%s can't be parried!" % _strike.def.skill_name)
+		elif _strike.targets.all(func(t: Combatant): return t.has_meta("knocked")):
+			_flash("%s is knocked down!" % _names(_strike.targets))
 		else:
 			_flash("%s can't parry" % _names(_strike.targets))
 		return
@@ -5567,7 +5587,10 @@ func _try_defend() -> void:
 		_flash("%s can't be blocked!" % _strike.def.skill_name)
 		return
 	if not _strike_targets_can("block"):
-		_flash("%s can't block" % _names(_strike.targets))
+		if _strike.targets.all(func(t: Combatant): return t.has_meta("knocked")):
+			_flash("%s is knocked down!" % _names(_strike.targets))
+		else:
+			_flash("%s can't block" % _names(_strike.targets))
 		return
 	if ap < defend_cost:
 		_flash("Not enough AP to defend (%d needed)" % defend_cost)
@@ -5616,10 +5639,10 @@ func _resolve_strike() -> void:
 		if s.def.lethal:
 			damage = (target.hp + target.shield) * 2 + 1  # Doom Gaze: through barriers and Brace
 		var one_hp: bool = mod.get("one_hp", false)
-		if target.riposte_left > 0.0 and s.def.parryable():
+		if target.riposte_left > 0.0 and s.def.parryable() and not target.has_meta("knocked"):
 			_riposte(target, s.enemy, lines)
 			continue
-		if target.auto_parry_with_marks and s.def.parryable() and _marks_out() > 0:
+		if target.auto_parry_with_marks and s.def.parryable() and _marks_out() > 0 and not target.has_meta("knocked"):
 			# Assassin: a Mark is spent and the strike is parried for it.
 			_spend_mark(s.enemy)
 			parried = true
@@ -5678,6 +5701,7 @@ func _resolve_strike() -> void:
 			var rec_note := " (%d%% recoverable)" % roundi(rec_share * 100.0) if rec_share > 0.0 else ""
 			lines.append("%s defended:%s -%d HP%s" % [target.display_name, guard_note, taken, rec_note])
 		else:
+			var was_knocked_before := target.has_meta("knocked")
 			var missed_parry_here := s.reaction == Reaction.PARRY_MISSED and can_parry
 			var hit_amt := ceili(damage * parry_miss_damage_mult) if missed_parry_here else damage
 			var taken := _hurt(target, hit_amt, false, "%s: %s" % [s.enemy.display_name, skill_name], s.enemy, skill_name)
@@ -5694,6 +5718,8 @@ func _resolve_strike() -> void:
 			var extra := ""
 			if missed_parry_here:
 				extra = " (open guard!)"
+			elif was_knocked_before:
+				extra = " (grounded)"
 			elif float(mod.get("mult", 1.0)) > 1.0:
 				extra = " (overlap: double damage)"
 			elif float(mod.get("mult", 1.0)) < 1.0:
@@ -5809,7 +5835,11 @@ func _resolve_strike() -> void:
 			return
 	_leave_hazards(s.enemy)
 	if s.def.follow_up != null and not s.def.push_out and not s.enemy.is_down and not _standing(party).is_empty():
-		_start_follow_up(s.enemy, s.def, s.reset_timeline)  # Deep Breath: the bite comes next
+		var knocked_now: Array = []
+		for target in s.targets:
+			if is_instance_valid(target) and not target.is_down and target.has_meta("knocked"):
+				knocked_now.append(target)
+		_start_follow_up(s.enemy, s.def, s.reset_timeline, knocked_now)  # Deep Breath / 2-step attacks
 	else:
 		_finish_enemy_skill(s.enemy, s.reset_timeline)
 	_flash("\n".join(lines))
@@ -6051,8 +6081,8 @@ func _hurt(member: Combatant, amount: int, recoverable: bool, source: String,
 			playtest.down(member)
 	if member.is_down and not was_down and not member.get_meta("fell", false):
 		_start_ragdoll(member, enemy)
-	elif taken > 0 and not member.is_down and not recoverable and _crushing_blow(enemy):
-		# (Defended damage is recoverable: a Defend keeps you on your feet.)
+	elif taken > 0 and not member.is_down and not recoverable and defend_mult >= 0.999 and _crushing_blow(enemy):
+		# (A Defend keeps you on your feet even with 0% recoverable HP.)
 		_knock_down(member, enemy)
 	return taken
 
@@ -6243,9 +6273,9 @@ var _ragdolls: Array[Dictionary] = []
 
 ## Knockdowns: a party member hit by a crushing blow (see _crushing_blow) or
 ## pushed knockdown_push metres or more goes down in a heap for
-## knockdown_seconds, then gets up. Meanwhile it can't walk, but its
-## timeline runs on: a turn that comes up waits until it's up, and an attack
-## it was about to make gets knockdown_grace extra seconds to walk back in.
+## knockdown_seconds, then gets up. Meanwhile it can't walk, Parry, or Defend,
+## and its Command Bar / timeline progress pauses until it's back on its feet;
+## an attack it was about to make gets knockdown_grace extra seconds to walk back in.
 @export var knockdown_seconds: float = 1.4
 @export var knockdown_push: float = 2.5
 @export var knockdown_grace: float = 1.5
@@ -6433,10 +6463,12 @@ func _strike_targets_can(reaction: String) -> bool:
 ## True if this fighter can "parry" or "block": its own class can, or a
 ## Knight guarding with Taunt stands within guard_radius of it.
 func _covered(target: Combatant, reaction: String) -> bool:
+	if target.has_meta("knocked"):
+		return false  # knocked down: cannot Parry or Defend while floored
 	if target.can_parry if reaction == "parry" else target.can_block:
 		return true
 	for guard in _standing(party):
-		if guard == target or not (guard.can_parry if reaction == "parry" else guard.can_block):
+		if guard == target or guard.has_meta("knocked") or not (guard.can_parry if reaction == "parry" else guard.can_block):
 			continue
 		var gap := guard.global_position.distance_to(target.global_position)
 		# (Skill Paths: Wide Guard widens Taunt's guard; Cover guards a

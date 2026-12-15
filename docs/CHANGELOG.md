@@ -5,6 +5,13 @@ Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
 
+## Knockdown punish rework: paused timeline, guaranteed 2-step follow-ups & reaction lockout (15 Dec)
+
+- **Paused Command Bar progress & visual indicator (`battle_arena.gd`, `timeline_bar.gd`, `tests/_knockdown.gd`):** knocking a party member down now freezes their timeline (`_advance_timeline()`) until they are back on their feet, dimming their timeline icon with an orange **`DOWN`** badge so every knockdown costs real tempo.
+- **Guaranteed 2-step follow-up hits & no reactions while floored (`battle_arena.gd`):** getting knocked down by the first step of any 2-step enemy attack (`follow_up != null`) now pops **`GROUNDED!`**, pins the knockdown until the second step lands (`stunned_by`), marks the victim with the orange lock-on sphere, and locks them into `forced_targets` so the second step always connects; knocked-down fighters also cannot Parry, Defend, Riposte, Auto-Parry, or cover allies while floored.
+- **Baseline Defend anti-knockdown fix (`battle_arena.gd`):** updated `_hurt()`'s crushing-blow knockdown guard to check `defend_mult >= 0.999` alongside `not recoverable` so baseline Defend (`0%` recoverable HP) always keeps blockers on their feet.
+
+
 ## Debug Combat Sandbox Room (15 Dec)
 
 - **Debug Combat Sandbox (`scenes/field/rooms/debug_arena.tscn`, `scripts/field/debug_arena_decor.gd`, `scripts/field/field_scene.gd`, `scripts/field/prologue_chapters.gd`, `tests/_debug_arena.gd`):**
