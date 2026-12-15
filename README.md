@@ -102,12 +102,12 @@ leaving AP for yours. Tab still takes any of them over.
 
 ## How to play
 
-**Current public build: [1.1.0](../../releases/tag/v1.1.0)** — includes the complete Prologue and Boss Rush (all builds are on the [Releases](../../releases) page; Act 1 is currently available when running from source).
+**Current public build: [1.2.0](../../releases/tag/v1.2.0)** — includes the complete Prologue, Act 1 so far, the Combat Sandbox and Boss Rush (all builds are on the [Releases](../../releases) page).
 
 **Download (Windows):** get
-[`PrototypeJRPG-1.1.0-windows.zip`](../../releases/download/v1.1.0/PrototypeJRPG-1.1.0-windows.zip),
-unzip it and run `Prototype JRPG.exe`. No install needed. Windows may warn
+[`Dawnwire-1.2.0-windows.zip`](../../releases/download/v1.2.0/Dawnwire-1.2.0-windows.zip),
+unzip it and run `Dawnwire.exe`. No install needed. Windows may warn
 about an unknown app the first time: choose *More info > Run anyway*.
 
 **Download (Linux, x86_64):** get
-[`PrototypeJRPG-1.1.0-linux.tar.gz`](../../releases/download/v1.1.0/PrototypeJRPG-1.1.0-linux.tar.gz), then:
+[`Dawnwire-1.2.0-linux.tar.gz`](../../releases/download/v1.2.0/Dawnwire-1.2.0-linux.tar.gz), then:

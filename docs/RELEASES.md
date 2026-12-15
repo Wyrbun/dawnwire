@@ -25,6 +25,34 @@ of every play-test report.
 
 ---
 
+## 1.2.0: Act 1 preview and the Combat Sandbox
+
+- **Combat Sandbox (for play-testers):** a room for trying the battle balance in different situations. Turn on **Options > Debug**, then pick **New Game > Jump to a chapter (testing) > [DEBUG] Combat Sandbox Room**. You start at Level 8 with Wyr and Estar, 2,000 Marks and every field tool, in an open courtyard with five stations:
+    - **Combat Director:** start any of 24 fights from the story or the Boss Rush, as a normal start, an ambush or caught off guard, with escaping allowed or not
+    - **Drill Master:** level up (+1, +5 or a preset level), get Marks, turn Wyr's learned attacks (Cleave, Feint, Aurora Pulse) on or off, discover or reset the Arts, and get every piece of equipment
+    - **Master Trader:** every shop in Geldast and Hallingbough, a stall with all the gear found in chests, and a free refill of the item pouch
+    - **Roster Clerk:** change the party (1 to 4 members) and turn steering on or off
+    - **Sandbox Terminal:** a full heal and restock, and quick trips to Geldast, Hallingbough, the Bandit Camp, the Stone Forest or Tahba's High Overlook
+    - Losing a fight brings you back to the courtyard
+- **Act 1 (in progress):** the Prologue now continues into Act 1
+    - **Geldast Castle Town:** an audience with the King and Queen, shops, the Inn, and the Royal Guard Base
+    - **The road south:** the Southern Fields and Hallingbough Village
+    - **Estar joins:** a Mage with her own stealth chapter in the bandits' bunker
+    - **The Eremerth Stone Forest:** a dungeon built around the Winch-Hook, ending in a ring-out duel with Tahba
+    - **Getting around:** the Frontier Crawler to travel between towns, the Surveyor's Slate mini-map, and a Journal
+- **Wyr's new moves (story):** Sweep joins Slash, Thrust and Guard Strike, and Cleave, Feint and Aurora Pulse are learned as the story goes on. Wyr's Arts go from 6 to 17, including Counter-Cleaver to break Counter stances. The Boss Rush Knight is unchanged
+- **Combat balance:**
+    - Defend takes 45% of an Attack's damage (65% of a Smash). Recoverable "grey" health now comes only from Guardian's Poise and the Vanguard's Vambrace
+    - Parrying too early no longer empties the party's AP: you lose your bonus max AP, drop back on the timeline, and the next hit on you does 25% more
+    - Attacks that can't be parried are shown in crimson-magenta and marked NO PARRY
+    - Getting knocked down costs you: your place on the timeline stops until you're up, you can't Parry or Defend while down, and if the first step of a 2-step attack floors you, the second step always lands
+    - Party AP per turn depends on party size: 30 for 1–2 members, 25 for 3, 20 for 4
+    - Defence and Resistance cut a little less, late Act 1 and Stone Forest enemies hit about 25–30% harder, and stacked damage reductions never cut a hit below 35%
+    - Arts: 2-move openers do a little less, 3- and 4-move Arts more. Repeating the same Art in one combo does 15% less, and a one-hit Art after another move does 15% more
+- **Equipment:** 14 new weapons, armours and accessories with small passive effects, shops in Hallingbough, and new models for Wyr's swords and Estar's staffs that change as soon as you equip them
+- **The game is now called Dawnwire,** so its data folder moved: saves, Options and keys from 1.1.0 don't carry over
+- **Play-test reports:** press O on the end-of-fight screen, or find them in `%APPDATA%\Godot\app_userdata\Dawnwire\playtests` on Windows
+
 ## 1.1.0: The Prologue
 
 - **New Game: the Prologue**, a short story to play through. Wyr, a young Knight of the Morath Empire, escorts Albert (a fox Arcanist) and Merlowe (a cat Physician) into Geldast's Coal Mines, to the ruins underneath where people have been going missing

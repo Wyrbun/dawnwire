@@ -5,6 +5,12 @@ Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
 
+## Release notes for 1.2.0 (15 Dec)
+
+- **`docs/RELEASES.md`:** a 1.2.0 section ("Act 1 preview and the Combat Sandbox") covering everything since 1.1.0: the Combat Sandbox and how to reach it, Act 1 so far, Wyr's new moves, the combat balance changes (including the knockdown rework), the new equipment, the data-folder move from the rename to Dawnwire, and where the play-test reports are.
+- **`README.md`:** the "Current public build" line and both download links point at 1.2.0 (`Dawnwire-1.2.0-windows.zip`, `Dawnwire-1.2.0-linux.tar.gz`); the note that Act 1 needs the source is gone, and the Windows steps say to run `Dawnwire.exe`.
+- **Version 1.2.0 (`project.godot`, `export_presets.cfg`):** `config/version` is 1.2.0; the Windows preset's file and product version are 1.2.0.0, its product name is Dawnwire and it exports `Dawnwire-1.2.0-windows.zip`; the Linux preset exports `Dawnwire.x86_64` (both into `D:/Prototype JRPG Playable Builds`).
+
 ## Knockdown punish rework: paused timeline, guaranteed 2-step follow-ups & reaction lockout (15 Dec)
 
 - **Paused Command Bar progress & visual indicator (`battle_arena.gd`, `timeline_bar.gd`, `tests/_knockdown.gd`):** knocking a party member down now freezes their timeline (`_advance_timeline()`) until they are back on their feet, dimming their timeline icon with an orange **`DOWN`** badge so every knockdown costs real tempo.
