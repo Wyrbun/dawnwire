@@ -50,6 +50,8 @@ const STORY := [
 
 ## [name, room, entry, last flag set ("" none), party ("prologue"/"solo"/"estar"), special hook]
 const CHAPTERS := [
+	# --- Debug Combat Sandbox ---
+	["[DEBUG] Combat Sandbox Room", "debug_arena.tscn", "start", "mini_map", "estar", "debug_sandbox"],
 	# --- Prologue: Outskirts & Coal Mines ---
 	["The camp (Outskirts)", "outskirts.tscn", "from_transport", "camp_arrival", "prologue", ""],
 	["The camp, after the briefing", "outskirts.tscn", "from_mine", "mine_briefing", "prologue", ""],
@@ -164,5 +166,12 @@ static func start(tree: SceneTree, i: int) -> void:
 	elif FieldState.flag("compound_landed"):
 		FieldState.respawn_room = R + "compound_lower.tscn"
 		FieldState.respawn_entry = "from_fall"
+	if String(c[5]) == "debug_sandbox":
+		FieldState.experience = PartyLevels.needed(8)
+		FieldState.marks = 2000
+		FieldState.add_tool("marble_bag")
+		FieldState.add_tool("winch_hook")
+		FieldState.respawn_room = R + "debug_arena.tscn"
+		FieldState.respawn_entry = "start"
 	FieldScene.start_hook = String(c[5])
 	tree.change_scene_to_file(FieldScene.SCENE)

@@ -132,7 +132,7 @@ func _process(d) -> bool:
 	var ds := move_named(Moves.arts("knight"), "Double Slash").duplicate(true)
 	ds["cost"] = 20
 	var entry := a._plan_slot(ds)
-	check((entry["hits"] as Array).size() == 3 and is_equal_approx(float(entry["hits"][2]), 0.6), "Clean Cuts: Double Slash gets a third, lighter hit")
+	check((entry["hits"] as Array).size() == 3 and is_equal_approx(float(entry["hits"][2]), 0.7), "Clean Cuts: Double Slash becomes 3 lighter hits (0.85, 0.85, 0.7)")
 	# Executioner.
 	give(wyr, ["executioner"])
 	s.hp = s.max_hp
@@ -236,8 +236,10 @@ func _start_combo() -> void:
 	a._command_phase = false
 	a._open_combo_bar(s)
 	wyr.combo_limit = 200.0
-	for i in [0, 0, 1, 2]:
-		a._add_to_combo(i)
+	# Crusader's Edge, picked by name: story Wyr lists Sweep second.
+	var names: Array = a._moves.map(func(m: Dictionary) -> String: return String(m["name"]))
+	for move_name in ["Slash", "Slash", "Thrust", "Guard Strike"]:
+		a._add_to_combo(names.find(move_name))
 	a._execute_combo()
 	combo_step = 1
 func _physics_process(_d) -> bool:

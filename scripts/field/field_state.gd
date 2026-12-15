@@ -365,6 +365,19 @@ static func flag(name: String) -> bool:
 	return bool(flags.get(name, false))
 
 
+## Story-only extra attacks Wyr knows (Sweep from the start, plus Act-learned
+## attacks unlocked via story flags). Unlearned attacks stay completely invisible.
+static func wyr_extra_attacks() -> Array[String]:
+	var extra: Array[String] = ["Sweep"]
+	if flag("learned_cleave"):
+		extra.append("Cleave")
+	if flag("learned_feint"):
+		extra.append("Feint")
+	if flag("learned_aurora_pulse"):
+		extra.append("Aurora Pulse")
+	return extra
+
+
 static func set_flag(name: String, on := true) -> void:
 	flags[name] = on
 

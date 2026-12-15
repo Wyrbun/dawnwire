@@ -8,7 +8,7 @@ extends RefCounted
 ## - hp: max HP.
 ## - str: Strength, for weapon hits. mag: Magic, for spells (the Mage's
 ##   attacks, any move with an element) and a bonus on heals.
-## - def: Defence, cuts weapon damage taken: x 50 / (50 + def).
+## - def: Defence, cuts weapon damage taken: x 65 / (65 + def).
 ##   res: Resistance, the same for spells.
 ## - spd: Speed, how quickly their turn comes round.
 ## - luck: adds luck % to the damage of Perfect hits. It grows the least

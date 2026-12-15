@@ -656,6 +656,7 @@ func open_shop(f: FieldScene, shop: Dictionary) -> void:
 		f.talk_ui.get_parent().add_child(shop_window)
 	shop_window.open(shop)
 	await shop_window.closed
+	f.refresh_party_weapons()
 
 
 ## Pell: her line, then a night, the book, or nothing.

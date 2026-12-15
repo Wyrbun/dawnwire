@@ -795,6 +795,163 @@ static func _beads() -> Array:
 ## parts are given in the parent's coordinates. ["mark", name, position]
 ## is an empty named point (TrailBase / TrailTip: where a weapon trail runs;
 ## a second weapon uses TrailBase2 / TrailTip2).
+
+
+## Custom low-poly 3D weapon models (PS1 style) for Wyr's swords and Estar's
+## staffs, built in WeapR local space with the exact same grip origin and
+## length bounds so MoveAnims, WeaponTrail, and Actor.sheathe() stay exact.
+static func weapon_parts(weapon_id: String) -> Array:
+	var rust := Color(0.46, 0.29, 0.20)
+	var rust_dark := Color(0.32, 0.21, 0.16)
+	var silver := Color(0.72, 0.78, 0.85)
+	var copper := Color(0.80, 0.48, 0.24)
+	var alloy := Color(0.74, 0.78, 0.84)
+	match weapon_id:
+		# --- Wyr's Swords (grip at Y=0, guard Y=0.12, tip Y<=0.86) ---
+		"imperial_sword":
+			return [
+				["box", Vector3(0.07, 0.20, 0.07), Vector3(0, 0, 0), Vector3.ZERO, LEATHER],
+				["box", Vector3(0.085, 0.05, 0.08), Vector3(0, -0.11, 0), Vector3.ZERO, GOLD],
+				["box", Vector3(0.28, 0.05, 0.07), Vector3(0, 0.12, 0), Vector3.ZERO, GOLD],
+				["box", Vector3(0.06, 0.72, 0.025), Vector3(0, 0.50, 0), Vector3.ZERO, STEEL],
+			]
+		"rebar_blade":
+			# Hammered iron rebar with diagonal ribbing ridges and a heavier beaten tip.
+			return [
+				["box", Vector3(0.074, 0.21, 0.074), Vector3(0, 0, 0), Vector3.ZERO, CLOTH_DARK],
+				["cyl", 0.055, 0.055, 0.055, 6, Vector3(0, -0.115, 0), Vector3.ZERO, DARK_STEEL],
+				["box", Vector3(0.24, 0.06, 0.08), Vector3(0, 0.12, 0), Vector3(0, 0, 3), rust],
+				["box", Vector3(0.055, 0.42, 0.036), Vector3(0, 0.35, 0), Vector3.ZERO, rust_dark],
+				["box", Vector3(0.085, 0.32, 0.030), Vector3(0, 0.69, 0), Vector3.ZERO, STEEL.darkened(0.14)],
+				# Diagonal rebar ridges along the lower shaft
+				["box", Vector3(0.072, 0.022, 0.044), Vector3(0, 0.24, 0), Vector3(0, 0, 22), rust],
+				["box", Vector3(0.072, 0.022, 0.044), Vector3(0, 0.34, 0), Vector3(0, 0, 22), rust],
+				["box", Vector3(0.072, 0.022, 0.044), Vector3(0, 0.44, 0), Vector3(0, 0, 22), rust],
+				["box", Vector3(0.072, 0.022, 0.044), Vector3(0, 0.54, 0), Vector3(0, 0, 22), rust],
+			]
+		"serrated_broadsword":
+			# Wide steel broadsword with central dark fuller and 4 sawtooth back-notches.
+			return [
+				["box", Vector3(0.072, 0.20, 0.072), Vector3(0, 0, 0), Vector3.ZERO, LEATHER],
+				["box", Vector3(0.085, 0.055, 0.08), Vector3(0, -0.11, 0), Vector3.ZERO, STEEL],
+				["box", Vector3(0.30, 0.055, 0.076), Vector3(0, 0.12, 0), Vector3.ZERO, DARK_STEEL],
+				["box", Vector3(0.09, 0.065, 0.084), Vector3(0, 0.12, 0), Vector3.ZERO, GOLD],
+				["box", Vector3(0.084, 0.70, 0.026), Vector3(0, 0.49, 0), Vector3.ZERO, STEEL],
+				["box", Vector3(0.024, 0.54, 0.031), Vector3(0, 0.46, 0), Vector3.ZERO, DARK_STEEL],
+				# Four sawtooth serrations along the +X edge
+				["box", Vector3(0.036, 0.065, 0.022), Vector3(0.046, 0.30, 0), Vector3(0, 0, -32), silver],
+				["box", Vector3(0.036, 0.065, 0.022), Vector3(0.046, 0.44, 0), Vector3(0, 0, -32), silver],
+				["box", Vector3(0.036, 0.065, 0.022), Vector3(0.046, 0.58, 0), Vector3(0, 0, -32), silver],
+				["box", Vector3(0.036, 0.065, 0.022), Vector3(0.046, 0.72, 0), Vector3(0, 0, -32), silver],
+			]
+		"springsteel_sword":
+			# Light curved leaf-spring sabre with bright silver-blue sheen and knuckle-bow.
+			return [
+				["box", Vector3(0.064, 0.20, 0.064), Vector3(0, 0, 0), Vector3.ZERO, Color(0.22, 0.28, 0.38)],
+				["cyl", 0.045, 0.04, 0.05, 6, Vector3(0, -0.11, 0), Vector3.ZERO, silver],
+				["box", Vector3(0.22, 0.042, 0.062), Vector3(0.02, 0.115, 0), Vector3.ZERO, GOLD],
+				# Curved knuckle-bow protecting the sword hand along +X
+				["box", Vector3(0.024, 0.22, 0.032), Vector3(0.115, 0.01, 0), Vector3(0, 0, -6), GOLD],
+				["box", Vector3(0.10, 0.024, 0.032), Vector3(0.065, -0.10, 0), Vector3.ZERO, GOLD],
+				# Gently swept two-segment leaf-spring blade
+				["box", Vector3(0.054, 0.40, 0.022), Vector3(0, 0.33, 0), Vector3.ZERO, silver],
+				["box", Vector3(0.044, 0.34, 0.020), Vector3(-0.016, 0.68, 0), Vector3(0, 0, 6), silver.lightened(0.08)],
+			]
+		"warden_cleaver":
+			# Broad flat-backed tower-guard chopping blade with reinforced dark steel spine.
+			return [
+				["box", Vector3(0.076, 0.21, 0.076), Vector3(0, 0, 0), Vector3.ZERO, LEATHER],
+				["box", Vector3(0.098, 0.068, 0.086), Vector3(0, -0.12, 0), Vector3.ZERO, DARK_STEEL],
+				["box", Vector3(0.32, 0.070, 0.086), Vector3(0, 0.125, 0), Vector3.ZERO, DARK_STEEL],
+				["box", Vector3(0.032, 0.032, 0.094), Vector3(-0.10, 0.125, 0), Vector3.ZERO, GOLD],
+				["box", Vector3(0.032, 0.032, 0.094), Vector3(0.10, 0.125, 0), Vector3.ZERO, GOLD],
+				# Heavy dark-steel flat spine (+X) bonded to broad silver chopping edge (-X)
+				["box", Vector3(0.046, 0.70, 0.038), Vector3(0.034, 0.50, 0), Vector3.ZERO, DARK_STEEL],
+				["box", Vector3(0.084, 0.68, 0.024), Vector3(-0.020, 0.51, 0), Vector3.ZERO, silver],
+				["box", Vector3(0.115, 0.14, 0.028), Vector3(-0.010, 0.78, 0), Vector3.ZERO, silver.lightened(0.05)],
+			]
+		# --- Estar's Staffs (shaft Y=-0.50..+1.00, crown/orb Y=0.98..1.15) ---
+		"apprentice_staff":
+			return [
+				["cyl", 0.03, 0.03, 1.50, 6, Vector3(0, 0.25, 0), Vector3.ZERO, WOOD],
+				["cyl", 0.034, 0.034, 0.14, 6, Vector3(0, 0.85, 0), Vector3.ZERO, Color(0.24, 0.18, 0.14)],
+				["cyl", 0.08, 0.032, 0.14, 6, Vector3(0, 0.98, 0), Vector3.ZERO, copper],
+				["ball", 0.10, 6, Vector3(0, 1.10, 0), Vector3.ZERO, Color(0.55, 0.92, 1.0)],
+			]
+		"copper_coil_staff":
+			# Ash field staff wound with copper wire coils and a faceted turquoise focus crystal.
+			return [
+				["cyl", 0.032, 0.032, 1.50, 6, Vector3(0, 0.25, 0), Vector3.ZERO, WOOD.darkened(0.12)],
+				["cyl", 0.046, 0.046, 0.032, 8, Vector3(0, 0.46, 0), Vector3(10, 0, 14), copper],
+				["cyl", 0.046, 0.046, 0.032, 8, Vector3(0, 0.58, 0), Vector3(10, 0, 14), copper],
+				["cyl", 0.046, 0.046, 0.032, 8, Vector3(0, 0.70, 0), Vector3(10, 0, 14), copper],
+				["cyl", 0.046, 0.046, 0.032, 8, Vector3(0, 0.82, 0), Vector3(10, 0, 14), copper],
+				["cyl", 0.075, 0.038, 0.14, 6, Vector3(0, 0.96, 0), Vector3.ZERO, GOLD],
+				["box", Vector3(0.025, 0.16, 0.025), Vector3(-0.075, 1.06, 0), Vector3(0, 0, 14), copper],
+				["box", Vector3(0.025, 0.16, 0.025), Vector3(0.075, 1.06, 0), Vector3(0, 0, -14), copper],
+				["oval", Vector3(0.085, 0.11, 0.085), 6, Vector3(0, 1.09, 0), Vector3(0, 45, 0), Color(0.32, 0.94, 0.88)],
+			]
+		"conductor_rod":
+			# Salvaged brass-and-steel relay mast rod with dual tuning-fork prongs and amber core.
+			return [
+				["cyl", 0.028, 0.028, 1.48, 6, Vector3(0, 0.24, 0), Vector3.ZERO, DARK_STEEL],
+				["cyl", 0.040, 0.040, 0.30, 6, Vector3(0, 0.02, 0), Vector3.ZERO, LEATHER],
+				["cyl", 0.044, 0.044, 0.055, 6, Vector3(0, 0.55, 0), Vector3.ZERO, GOLD],
+				["cyl", 0.044, 0.044, 0.055, 6, Vector3(0, 0.82, 0), Vector3.ZERO, GOLD],
+				["box", Vector3(0.24, 0.052, 0.052), Vector3(0, 0.96, 0), Vector3.ZERO, DARK_STEEL],
+				["box", Vector3(0.032, 0.21, 0.032), Vector3(-0.10, 1.06, 0), Vector3.ZERO, GOLD],
+				["box", Vector3(0.032, 0.21, 0.032), Vector3(0.10, 1.06, 0), Vector3.ZERO, GOLD],
+				["ball", 0.074, 6, Vector3(0, 1.07, 0), Vector3.ZERO, Color(1.0, 0.82, 0.32)],
+			]
+		"resonance_scepter":
+			# Dark Architect alloy scepter with pale-steel halo ring cradling a floating crystal core.
+			return [
+				["cyl", 0.030, 0.030, 1.44, 6, Vector3(0, 0.22, 0), Vector3.ZERO, Color(0.28, 0.26, 0.32)],
+				["cyl", 0.042, 0.036, 0.08, 6, Vector3(0, -0.46, 0), Vector3.ZERO, alloy],
+				["cyl", 0.040, 0.040, 0.24, 6, Vector3(0, 0.02, 0), Vector3.ZERO, Color(0.22, 0.26, 0.38)],
+				["cyl", 0.082, 0.032, 0.14, 6, Vector3(0, 0.92, 0), Vector3.ZERO, alloy],
+				# Four-segment pale-steel Architect halo ring around the floating core
+				["box", Vector3(0.25, 0.024, 0.024), Vector3(0, 1.18, 0), Vector3.ZERO, alloy],
+				["box", Vector3(0.25, 0.024, 0.024), Vector3(0, 0.98, 0), Vector3.ZERO, alloy],
+				["box", Vector3(0.024, 0.20, 0.024), Vector3(-0.12, 1.08, 0), Vector3.ZERO, alloy],
+				["box", Vector3(0.024, 0.20, 0.024), Vector3(0.12, 1.08, 0), Vector3.ZERO, alloy],
+				# Diamond-tilted pale-blue Architect conduit crystal core
+				["box", Vector3(0.105, 0.105, 0.105), Vector3(0, 1.08, 0), Vector3(45, 0, 45), Color(0.58, 0.94, 1.0)],
+			]
+	return []
+
+
+## Swaps the 3D weapon geometry under `WeapR` to match `weapon_id` while
+## keeping TrailBase / TrailTip markers and WeaponTrail references intact.
+## Works both while drawn and while sheathed (hip scabbard / back sling).
+static func apply_weapon(fig: Node, weapon_id: String) -> bool:
+	if fig == null or weapon_id == "":
+		return false
+	var parts := weapon_parts(weapon_id)
+	if parts.is_empty():
+		return false
+	var weap_r := fig.find_child("WeapR", true, false) as Node3D
+	if weap_r == null:
+		return false
+	if String(weap_r.get_meta("weapon_id", "")) == weapon_id:
+		return true
+	# Preserve TrailBase / TrailTip markers and any non-mesh helper nodes so
+	# active WeaponTrail references never break on live equipment swaps.
+	var to_remove: Array[Node] = []
+	for ch in weap_r.get_children():
+		if ch.name in ["TrailBase", "TrailTip", "TrailBase2", "TrailTip2"]:
+			continue
+		if ch is WeaponTrail:
+			continue
+		to_remove.append(ch)
+	for ch in to_remove:
+		weap_r.remove_child(ch)
+		ch.queue_free()
+	_add_parts(weap_r, parts)
+	weap_r.set_meta("weapon_id", weapon_id)
+	return true
+
+
 static func _add_parts(parent: Node3D, parts: Array, origin := Vector3.ZERO) -> void:
 	for p in parts:
 		if String(p[0]) == "joint":

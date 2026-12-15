@@ -138,16 +138,20 @@ func _fill_rows() -> void:
 	var m := _member()
 	if m == null:
 		return
+	if book == "prologue." and m.class_id == "knight" and not m.has_meta("extra_attacks"):
+		m.set_meta("extra_attacks", FieldState.wyr_extra_attacks())
+	var avail_attacks := Moves.attacks_of(m)
+	var avail_arts := Moves.arts_of(m)
 	rows.append({"header": "ATTACKS"})
-	for move in Moves.attacks(m.class_id):
+	for move in avail_attacks:
 		rows.append({"move": move, "kind": "attack"})
 	var was := ArtsBook.book
 	ArtsBook.book = book
-	var found: Array = Moves.arts(m.class_id).filter(func(art): return ArtsBook.known(m.class_id, art["name"]))
+	var found: Array = avail_arts.filter(func(art): return ArtsBook.known(m.class_id, art["name"]))
 	ArtsBook.book = was
 	# An Art costs what its moves cost.
 	var attack_costs := {}
-	for move in Moves.attacks(m.class_id):
+	for move in avail_attacks:
 		attack_costs[move["name"]] = int(move["cost"])
 	for k in found.size():
 		var art: Dictionary = found[k].duplicate()
@@ -156,7 +160,7 @@ func _fill_rows() -> void:
 			cost += int(attack_costs.get(part, 0))
 		art["cost"] = cost
 		found[k] = art
-	var total := Moves.arts(m.class_id).size()
+	var total := avail_arts.size()
 	rows.append({"header": "ARTS  (%d of %d found)" % [found.size(), total]})
 	for art in found:
 		rows.append({"move": art, "kind": "art"})

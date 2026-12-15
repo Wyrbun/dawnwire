@@ -1,13 +1,13 @@
 class_name ShopWindow
 extends Control
-## A Geldast shop (Thiago, 9 Dec): buy and sell for Marks. Each shop sells
-## its own stock and buys back only its own kind (Hedda weapons, Tobin
-## armour, Mirelle charms), at half the price; the Guard's issue gear isn't
-## for sale. On the left Buy / Sell / Leave, in the middle the list with
-## prices, on the right Wyr's stats now and with the highlighted item on
-## (up green, down red) and its description. Bought gear can go straight on.
+## A town shop (Geldast & Hallingbough): buy and sell for Marks. Each shop sells
+## its own stock and buys back only its own kind(s), at half the price; the
+## Guard's / Academy's issue gear isn't for sale. On the left Buy / Sell / Leave,
+## in the middle the list with prices, on the right the active character's stats
+## now and with the highlighted item on (up green, down red), its passive, and
+## its description. Bought gear can go straight on.
 ##
-## A shop: {"name", "keeper", "slot", "stock": [item ids]}.
+## A shop: {"name", "keeper", "slot" (or "slots": [...]), "stock": [item ids]}.
 
 signal closed
 
@@ -23,6 +23,8 @@ var shop := {}
 var mode := "tabs"
 var tab := 0
 var index := 0
+var member_index := 0
+var _tab_rects: Array[Rect2] = []
 ## Put it on now? (0 yes, 1 no) and what was just bought.
 var equip_pick := 0
 var bought := ""
@@ -44,6 +46,7 @@ func open(the_shop: Dictionary) -> void:
 	mode = "tabs"
 	tab = 0
 	index = 0
+	member_index = 0
 	message = ""
 	visible = true
 
@@ -59,49 +62,110 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
+# --- Party & Slot Helpers -------------------------------------------------------
+
+func _customizable_members() -> Array[int]:
+	var out: Array[int] = []
+	for i in FieldState.party.size():
+		if FieldState.is_customizable(i):
+			out.append(i)
+	if out.is_empty():
+		out.append(0)
+	return out
+
+
+func _cycle_member(step: int) -> void:
+	var members := _customizable_members()
+	if members.size() <= 1:
+		return
+	var pos := members.find(member_index)
+	pos = posmod((pos if pos >= 0 else 0) + step, members.size())
+	member_index = members[pos]
+	Sfx.play("menu_move")
+
+
+func _member_class(i: int) -> String:
+	var cid := FieldState.class_id_of(i)
+	return cid if cid != "" else ("knight" if i == 0 else "mage")
+
+
+func _member_label(i: int) -> String:
+	var nm := FieldState.member_name(i)
+	if nm != "":
+		return nm
+	return "Wyr" if i == 0 else "Estar"
+
+
+func _target_member_for(id: String) -> int:
+	var req := String(Equipment.item(id).get("class", ""))
+	if req == "":
+		return member_index if _customizable_members().has(member_index) else 0
+	if _member_class(member_index) == req:
+		return member_index
+	for idx in _customizable_members():
+		if _member_class(idx) == req:
+			return idx
+	return member_index
+
+
+func _accepted_slots() -> Array:
+	if shop.has("slots"):
+		return shop["slots"]
+	var s := String(shop.get("slot", ""))
+	return [s] if s != "" else []
+
+
 # --- What's on offer ------------------------------------------------------------
 
 func stock() -> Array:
 	return shop.get("stock", [])
 
 
-## What Wyr could sell here: owned, this shop's kind, priced, not worn.
+## What the party could sell here: owned, this shop's kind(s), priced, not worn.
 func sellable() -> Array:
+	var accepted := _accepted_slots()
 	return FieldState.owned.filter(func(id):
 		var it := Equipment.item(String(id))
-		return String(it.get("slot", "")) == String(shop.get("slot", "")) and Equipment.price(id) > 0 and not worn(id))
+		return accepted.has(String(it.get("slot", ""))) and Equipment.price(id) > 0 and not worn(id))
 
 
 func worn(id: String) -> bool:
 	return FieldState.worn_by(id) >= 0
 
 
-## The list in the middle for the tab (Buy: the stock; Sell: Wyr's).
+## The list in the middle for the tab (Buy: the stock; Sell: owned).
 func list() -> Array:
 	return sellable() if (mode == "sell" or (mode == "tabs" and tab == 1)) else stock()
 
 
 ## Where an item would go: its slot, and for an accessory the first empty
 ## accessory slot (else the first).
-func slot_for(id: String) -> int:
+func slot_for(id: String, for_member := -1) -> int:
+	var m := for_member if for_member >= 0 else _target_member_for(id)
 	if String(Equipment.item(id).get("slot", "")) != "accessory":
 		return 0
-	var acc: Array = FieldState.equipped.get("accessory", [])
-	for k in FieldState.accessory_slots():
+	var cid := _member_class(m)
+	var eq := FieldState.equipped_of(m, cid)
+	var acc: Array = eq.get("accessory", [])
+	for k in FieldState.accessory_slots(m, cid):
 		if k >= acc.size() or String(acc[k]) == "":
 			return k
 	return 0
 
 
-## Wyr's stats with an item on, without changing anything (owned or not).
-func stats_with(id: String) -> Dictionary:
-	var saved := FieldState.equipped.duplicate(true)
+## Member `for_member`'s stats with an item on, without changing anything.
+func stats_with(id: String, for_member := -1) -> Dictionary:
+	var m := for_member if for_member >= 0 else _target_member_for(id)
+	var cid := _member_class(m)
+	var saved_wyr := FieldState.equipped.duplicate(true)
+	var saved_mem := FieldState.member_equipped.duplicate(true)
 	var had := FieldState.owned.has(id)
 	if not had:
 		FieldState.owned.append(id)
-	FieldState.equip(id, slot_for(id))
-	var st := FieldState.stats_of(0, "knight")
-	FieldState.equipped = saved
+	FieldState.equip(id, slot_for(id, m), m)
+	var st := FieldState.stats_of(m, cid)
+	FieldState.equipped = saved_wyr
+	FieldState.member_equipped = saved_mem
 	if not had:
 		FieldState.owned.erase(id)
 	return st
@@ -124,6 +188,7 @@ func buy(k: int) -> bool:
 	FieldState.marks -= Equipment.price(id)
 	FieldState.gain_item(id)
 	bought = id
+	member_index = _target_member_for(id)
 	_say("Bought the %s" % Equipment.item_name(id), false)
 	Sfx.play("item_get", -4.0)
 	mode = "equip"
@@ -150,8 +215,9 @@ func sell(k: int) -> bool:
 ## Bought: put it on now (or not).
 func answer_equip(yes: bool) -> void:
 	if yes and bought != "":
-		FieldState.equip(bought, slot_for(bought))
-		_say("%s on" % Equipment.item_name(bought), false)
+		var m := _target_member_for(bought)
+		FieldState.equip(bought, slot_for(bought, m), m)
+		_say("%s on (%s)" % [Equipment.item_name(bought), _member_label(m)], false)
 		Sfx.play("equip")
 	mode = "buy"
 
@@ -161,15 +227,30 @@ func answer_equip(yes: bool) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		for i in _tab_rects.size():
+			if _tab_rects[i].has_point(event.position):
+				var members := _customizable_members()
+				if i < members.size() and members[i] != member_index:
+					get_viewport().set_input_as_handled()
+					member_index = members[i]
+					Sfx.play("menu_move")
+					return
 	var up: bool = event.is_action_pressed("move_forward") or event.is_action_pressed("ui_up")
 	var down: bool = event.is_action_pressed("move_back") or event.is_action_pressed("ui_down")
+	var left: bool = event.is_action_pressed("move_left") or event.is_action_pressed("ui_left")
+	var right: bool = event.is_action_pressed("move_right") or event.is_action_pressed("ui_right")
+	var swap: bool = event.is_action_pressed("switch_tool") or (event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_Q, KEY_E])
 	var ok: bool = event.is_action_pressed("confirm") or event.is_action_pressed("ui_accept")
 	var back: bool = event.is_action_pressed("menu") or event.is_action_pressed("cancel") or event.is_action_pressed("ui_cancel")
-	if not (up or down or ok or back):
+	if not (up or down or left or right or swap or ok or back):
 		return
 	get_viewport().set_input_as_handled()
 	if not ok:
 		message = ""
+	if left or right or swap:
+		_cycle_member(-1 if left else 1)
+		return
 	match mode:
 		"tabs":
 			if up or down:
@@ -266,7 +347,7 @@ func _draw() -> void:
 	var mw := col_w * 1.25
 	var items := list()
 	var selling := mode == "sell" or (mode == "tabs" and tab == 1)
-	_text(font, "WYR'S, TO SELL" if selling else "FOR SALE", Vector2(mx, p.position.y + 96), 14, GOLD.darkened(0.1))
+	_text(font, "PARTY GEAR, TO SELL" if selling else "FOR SALE", Vector2(mx, p.position.y + 96), 14, GOLD.darkened(0.1))
 	var my := p.position.y + 110.0
 	for k in items.size():
 		var id: String = items[k]
@@ -277,25 +358,44 @@ func _draw() -> void:
 		var have := FieldState.owned.has(id) and not selling
 		var cost := Equipment.sell_price(id) if selling else Equipment.price(id)
 		var afford := selling or FieldState.marks >= cost
-		_text(font, Equipment.item_name(id), r.position + Vector2(12, 22), 19, DIM if have else (Color.WHITE if on else SOFT))
+		var req := String(Equipment.item(id).get("class", ""))
+		var who_tag := "  [Wyr]" if req == "knight" else ("  [Estar]" if req == "mage" else "")
+		_text(font, Equipment.item_name(id) + who_tag, r.position + Vector2(12, 22), 19, DIM if have else (Color.WHITE if on else SOFT))
 		_text(font, Equipment.stats_text(id), r.position + Vector2(12, 42), 13, Color(0.6, 0.62, 0.7))
 		_text_right(font, "Owned" if have else "%d" % cost, Vector2(r.end.x - 12, r.position.y + 22), 18,
 				DIM if have else (GOLD if afford else DOWN))
 		my += 56.0
 	if items.is_empty():
 		_text(font, "Nothing %s will buy." % String(shop.get("keeper", "they")) if selling else "Sold out.", Vector2(mx, my + 20), 16, DIM)
-	# Right: Wyr's stats now and with the highlighted item on.
+	# Right: active character stats now and with the highlighted item on.
 	var rx := mx + mw + 24.0
 	var rw := p.end.x - rx - 24.0
-	var now_st := FieldState.stats_of(0, "knight")
-	var with_st := now_st
+	var preview_m := member_index
 	var desc := ""
+	var passive_line := ""
 	if not items.is_empty():
 		var id: String = items[clampi(index if mode != "tabs" else 0, 0, items.size() - 1)]
-		if not selling:
-			with_st = stats_with(id)
+		preview_m = _target_member_for(id)
 		desc = String(Equipment.item(id).get("desc", ""))
-	_text(font, "WYR", Vector2(rx, p.position.y + 96), 14, GOLD.darkened(0.1))
+		passive_line = Equipment.passive_text(id)
+	var cid := _member_class(preview_m)
+	var now_st := FieldState.stats_of(preview_m, cid)
+	var with_st := now_st
+	if not items.is_empty() and not selling:
+		var id: String = items[clampi(index if mode != "tabs" else 0, 0, items.size() - 1)]
+		with_st = stats_with(id, preview_m)
+	_tab_rects.clear()
+	var members := _customizable_members()
+	var tx := rx
+	for m_idx in members:
+		var lbl := _member_label(m_idx).to_upper()
+		var tw := font.get_string_size(lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 18.0
+		var tr := Rect2(tx, p.position.y + 78, tw, 24)
+		_tab_rects.append(tr)
+		if m_idx == preview_m:
+			HudStyle.draw_selection(self, tr, GOLD)
+		_text(font, lbl, tr.position + Vector2(9, 17), 15, GOLD if m_idx == preview_m else SOFT)
+		tx += tw + 6.0
 	var ry := p.position.y + 130.0
 	for key in EquipmentWindow.STATS:
 		var a = now_st.get(key, 0)
@@ -307,8 +407,12 @@ func _draw() -> void:
 		if not is_equal_approx(float(a), float(b)):
 			_text(font, "->  " + fmt % b, Vector2(vx + 50, ry), 17, UP if float(b) > float(a) else DOWN)
 		ry += 30.0
+	var text_y := ry + 12.0
+	if passive_line != "":
+		var plines := _wrapped(font, passive_line, Vector2(rx, text_y), rw, 15, Color(0.45, 0.88, 0.82))
+		text_y += plines * 20 + 6.0
 	if desc != "":
-		_wrapped(font, desc, Vector2(rx, ry + 16), rw, 15, Color(0.72, 0.74, 0.8))
+		_wrapped(font, desc, Vector2(rx, text_y), rw, 15, Color(0.72, 0.74, 0.8))
 	# Bought: put it on now?
 	if mode == "equip":
 		var bx := Rect2(lx - 8, p.position.y + 290, col_w * 0.6 + 8, 120)

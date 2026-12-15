@@ -179,7 +179,7 @@ func _process(d) -> bool:
 			check(all_ok, "every stat has what it does, a formula and examples")
 			var dd := m.stat_detail(0, "def")
 			var wyr_def := int(m.member_stats(0)["def"])
-			check(String(dd["examples"][0]).ends_with("= %d." % ceili(20 * 50.0 / (50.0 + wyr_def))), "Defence's example uses the fight's maths (%s)" % dd["examples"][0])
+			check(String(dd["examples"][0]).ends_with("= %d." % ceili(20 * 65.0 / (65.0 + wyr_def))), "Defence's example uses the fight's maths (%s)" % dd["examples"][0])
 			var heal: Array = m.stat_detail(2, "mag")["examples"]
 			var cleric_mag := int(m.member_stats(2)["mag"])
 			check(String(heal[0]).begins_with("Healing on") and String(heal[0]).ends_with("= %d." % ceili(m.member_max_hp(0) * 0.25 + cleric_mag)), "Merlowe's Magic: her Healing worked out (%s)" % heal[0])

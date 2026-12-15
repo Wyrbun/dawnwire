@@ -205,6 +205,7 @@ func _ready() -> void:
 		walker.idle_ok = func(): return not in_scene and not changing
 		if i == 0:
 			wyr_gear(walker.figure)
+		apply_member_weapon(walker.figure, i)
 		party.append(walker)
 	leader = party[0]
 	for i in range(1, party.size()):
@@ -682,6 +683,46 @@ func part_ways(keep: int) -> void:
 		w.queue_free()
 	FieldState.keep_party(keep)
 
+## Replaces the live follower FieldWalkers on the field to match a new party
+## lineup (used by the Debug Combat Sandbox Roster Clerk), preserving Wyr on spot.
+func rebuild_party(members: Array, member_names: Array, member_looks: Array) -> void:
+	var at := leader.global_position if leader != null else Vector3.ZERO
+	var face := leader.facing if leader != null else 0.0
+	while party.size() > 1:
+		var old_w: FieldWalker = party.pop_back()
+		old_w.queue_free()
+	FieldState.party = members.duplicate()
+	FieldState.names = member_names.duplicate()
+	FieldState.looks = member_looks.duplicate()
+	FieldState.hp = []
+	FieldState.ap = []
+	for _m in FieldState.party:
+		FieldState.hp.append(-1)
+		FieldState.ap.append(-1)
+	if leader != null and leader.figure != null:
+		apply_member_weapon(leader.figure, 0)
+	for i in range(1, FieldState.party.size()):
+		var walker := FieldWalker.make(load(FieldState.party[i]), false)
+		add_child(walker)
+		if walker.figure and i < FieldState.names.size() and String(FieldState.names[i]) != "":
+			walker.figure.display_name = String(FieldState.names[i])
+		if not FieldState.look(i).is_empty():
+			Npc.restyle(walker.figure, FieldState.look(i))
+		Face.attach(walker.figure, walker.figure.class_id == "knight", false)
+		walker.idle_ok = func(): return not in_scene and not changing
+		walker.leader = leader
+		walker.follow_distance = SPACING * i
+		walker.slot = i - 1
+		if walker.figure:
+			apply_member_weapon(walker.figure, i)
+			if room != null:
+				Actor.sheathe(walker.figure, not room.dungeon)
+		party.append(walker)
+	if leader != null:
+		leader.followers = party.size() - 1
+		place_party(at, face)
+
+
 
 ## The entry the party last came in by (a Quick Save loads the room by it,
 ## then puts the party back on their spot).
@@ -727,6 +768,9 @@ func begin_solo_pov(scene_path: String, at: Vector3, face: float, on_caught: Cal
 	if _solo_walker.figure:
 		if solo_name != "":
 			_solo_walker.figure.display_name = solo_name
+			var s_idx := FieldState.names.find(solo_name)
+			if s_idx >= 0:
+				apply_member_weapon(_solo_walker.figure, s_idx)
 		Actor.sheathe(_solo_walker.figure, true)
 	leader = _solo_walker
 	camera.target = _solo_walker
@@ -789,6 +833,7 @@ func add_party_member(scene_path: String, member_name: String, look := {}) -> Fi
 	walker.slot = i - 1
 	walker.frozen = in_scene or changing
 	if walker.figure:
+		apply_member_weapon(walker.figure, i)
 		Actor.sheathe(walker.figure, true)
 	party.append(walker)
 	leader.followers = party.size() - 1
@@ -1779,6 +1824,27 @@ static func wyr_gear(fig: Combatant) -> void:
 		WyrGear.remove_helmet(fig)
 	if FieldState.flag("aurora"):
 		WyrGear.aurora_arm(fig)
+
+
+## Applies party slot `i`'s equipped 3D weapon model (guests without custom
+## equipment stay on their own restyled weapon, e.g. Albert's spellbook).
+static func apply_member_weapon(fig: Combatant, i: int) -> void:
+	if fig == null:
+		return
+	var eq := FieldState.equipped_of(i, fig.class_id)
+	var weapon_id := String(eq.get("weapon", ""))
+	if weapon_id != "":
+		Figure.apply_weapon(fig, weapon_id)
+
+
+## Refreshes live 3D weapon models on every field walker and menu card after
+## equipping gear in EquipmentWindow or a town ShopWindow.
+func refresh_party_weapons() -> void:
+	for i in party.size():
+		if party[i] != null and is_instance_valid(party[i]):
+			apply_member_weapon(party[i].figure, i)
+	if field_menu != null and is_instance_valid(field_menu):
+		field_menu.refresh_card_weapons()
 
 
 ## Back from a fight: the party's HP and pouch, the beaten enemies, and

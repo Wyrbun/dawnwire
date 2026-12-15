@@ -69,12 +69,12 @@ func _initialize():
 	var fire := move("mage", "Fire")
 	check(BattleArena.hit_damage(albert, foe, fire, 1.5) == foe.mitigate(ceili(albert.magic * 1.5), true), "a spell: Magic, cut by Resistance (as before)")
 	var smite := move("cleric", "Smite")
-	var want := maxi(ceili(merlowe.strength * 2.0 * 0.5 * 50.0 / 60.0 + merlowe.magic * 2.0 * 0.5 * 50.0 / 80.0), 1)
+	var want := maxi(ceili(merlowe.strength * 2.0 * 0.5 * 65.0 / 75.0 + merlowe.magic * 2.0 * 0.5 * 65.0 / 95.0), 1)
 	check(BattleArena.hit_damage(merlowe, foe, smite, 2.0) == want, "Smite: half Strength cut by Defence, half Magic cut by Resistance (%d)" % want)
 	var enchanted := slash.duplicate()
 	enchanted["_enchanter"] = albert
 	enchanted["_enchant_share"] = BattleArena.ENCHANT_SHARE
-	var ench_want := maxi(ceili(wyr.strength * 0.7 * 50.0 / 60.0 + albert.magic * 0.3 * 50.0 / 80.0), 1)
+	var ench_want := maxi(ceili(wyr.strength * 0.7 * 65.0 / 75.0 + albert.magic * 0.3 * 65.0 / 95.0), 1)
 	check(BattleArena.ENCHANT_SHARE == 0.3 and BattleArena.hit_damage(wyr, foe, enchanted, 1.0) == ench_want,
 		"Enchant: 30%% of Wyr's Slash turns magic, with Albert's Magic (%d: %d x 0.7 vs Defence + %d x 0.3 vs Resistance)" % [ench_want, wyr.strength, albert.magic])
 	var ench_fire := fire.duplicate()
@@ -83,7 +83,7 @@ func _initialize():
 	check(BattleArena.hit_damage(albert, foe, ench_fire, 1.0) == BattleArena.hit_damage(albert, foe, fire, 1.0), "a spell is already all magic: Enchant adds nothing to it")
 	# Enemy to party.
 	check(wyr.mitigate_share(40, 0.0) == wyr.mitigate(40, false) and wyr.mitigate_share(40, 1.0) == wyr.mitigate(40, true)
-		and wyr.mitigate_share(40, 0.5) == ceili(20.0 * 50.0 / (50.0 + wyr.defence) + 20.0 * 50.0 / (50.0 + wyr.resistance)),
+		and wyr.mitigate_share(40, 0.5) == ceili(20.0 * 65.0 / (65.0 + wyr.defence) + 20.0 * 65.0 / (65.0 + wyr.resistance)),
 		"an enemy's mixed hit: each half cut by its own guard (Steam Burst on Wyr: %d of 40)" % wyr.mitigate_share(40, 0.5))
 	# The Boss Rush: no stats, the same damage as before.
 	var bw := fighter("res://scenes/characters/knight.tscn")

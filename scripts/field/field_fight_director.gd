@@ -216,13 +216,26 @@ func after_ready() -> void:
 		member.max_hp = FieldState.max_hp(member, i)
 		# (Strength, Magic, Defence...; the leader's with the Skill Paths)
 		PartyStats.apply(member, PartyLevels.now(), FieldState.stats_of(i, member.class_id))
+		if member.class_id == "knight":
+			member.set_meta("extra_attacks", FieldState.wyr_extra_attacks())
 		if SkillPaths.has_paths(member.class_id):
 			SkillPaths.equip(member, FieldState.skills_of(i, member.class_id))
+		Equipment.equip_passives(member, FieldState.equipped_of(i, member.class_id))
+		FieldScene.apply_member_weapon(member, i)
 		member.hp = member.max_hp
 		if not member.climbs():
 			member.combo_limit = FieldState.ap_per_turn(i, member)
+		var start_focus := 0
 		if member.focus_max > 0 and SkillPaths.has(member, "sparking_conduit"):
-			member.set_focus(1)
+			start_focus += 1
+		if member.focus_max > 0 and Equipment.has_passive(member, "focus_keeper"):
+			start_focus += 1
+		if start_focus > 0:
+			member.set_focus(mini(start_focus, member.focus_max))
+		if Equipment.has_passive(member, "ward_weave"):
+			member.add_shield(ceili(member.max_hp * 0.12), member)
+		if Equipment.has_passive(member, "swift_opener"):
+			member.timeline_pos = maxf(member.timeline_pos, BattleArena.TIMELINE_LENGTH * 0.15)
 		var hp := int(fight.party[i].get("hp", -1))
 		if hp >= 0:
 			member.hp = clampi(hp, 1, member.max_hp)

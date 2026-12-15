@@ -136,8 +136,8 @@ func _process(d):
 	wyr.statuses.erase("brace")
 	# Unshaken.
 	SkillPaths.equip(wyr, ["unshaken"])
-	check(a.defend_share(wyr, true) == 0.25 and a.defend_share(wyr, false) == a.defend_share_vs_attack and a.defend_share(albert, true) == a.defend_share_vs_smash,
-		"Unshaken: Wyr's Defend lets 25% of a Smash through (60% before); Attacks and others unchanged")
+	check(a.defend_share(wyr, true) == 0.45 and a.defend_share(wyr, false) == a.defend_share_vs_attack and a.defend_share(albert, true) == a.defend_share_vs_smash,
+		"Unshaken: Wyr's Defend lets 45% of a Smash through (65% before); Attacks and others unchanged")
 	# Keen Edge.
 	SkillPaths.equip(wyr, ["keen_edge"])
 	check(is_equal_approx(BattleArena.luck_perfect_bonus(wyr), wyr.luck * 0.01 + 0.10), "Keen Edge: Perfects +10% on top of Luck")

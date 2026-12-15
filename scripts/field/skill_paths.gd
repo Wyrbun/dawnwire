@@ -70,7 +70,7 @@ const NODES := {
 			{"id": "retaliate", "name": "Retaliate", "desc": "A Parry while Braced makes Wyr's next Slash cost 0 AP (once per turn)."},
 			{"id": "shield_wall_plus", "name": "Shield Wall+", "desc": "Shield Wall's barrier goes from 10% to 20% of max HP."},
 		]},
-		{"id": "guardians_poise", "path": "defense", "name": "Guardian's Poise", "cost": 1, "desc": "Brace costs 10 AP instead of 20."},
+		{"id": "guardians_poise", "path": "defense", "name": "Guardian's Poise", "cost": 1, "desc": "Brace costs 10 AP instead of 20, and 35% of damage taken while Defending becomes recoverable HP on your next turn."},
 		{"id": "defense_slot", "path": "defense", "name": "Accessory Slot", "cost": 1, "accessory_slot": true,
 			"desc": "One more accessory slot. (Every path has one; two of them count at most.)"},
 		{"id": "hold_the_line_3", "path": "defense", "name": "Hold the Line III", "cost": 1, "desc": "AP per turn +5.", "ap": 5},
@@ -101,7 +101,7 @@ const NODES := {
 		{"id": "honed_2", "path": "damage", "name": "Honed II", "cost": 1, "desc": "Strength +3.", "stats": {"str": 3}},
 		{"id": "damage_fork_2", "path": "damage", "name": "Finish or break", "cost": 1, "options": [
 			{"id": "executioner", "name": "Executioner", "desc": "30% more damage to enemies under 30% HP."},
-			{"id": "sunder", "name": "Sunder", "desc": "Smash and Crusader's Edge also fill 25% of a Stagger bar."},
+			{"id": "sunder", "name": "Sunder", "desc": "Smash-type moves and Crusader's Edge also fill 25% of a Stagger bar."},
 		]},
 		{"id": "swift_feet", "path": "damage", "name": "Swift Feet", "cost": 1, "desc": "Speed +0.5.", "stats": {"spd": 0.5}},
 		{"id": "damage_slot", "path": "damage", "name": "Accessory Slot", "cost": 1, "accessory_slot": true,
@@ -112,7 +112,7 @@ const NODES := {
 		{"id": "unbroken_line", "path": "damage", "name": "Unbroken Line", "cost": 1,
 			"desc": "If every hit of Crusader's Edge is Perfect, 20 AP comes back (once per turn)."},
 		{"id": "damage_fork_3", "path": "damage", "name": "Weight or speed", "cost": 1, "options": [
-			{"id": "heavy_hand", "name": "Heavy Hand", "desc": "Smash always knocks back, 6 m instead of 4."},
+			{"id": "heavy_hand", "name": "Heavy Hand", "desc": "Smash-type moves always knock back, 2 m further (Smash: 6 m)."},
 			{"id": "clean_cuts", "name": "Clean Cuts", "desc": "Double Slash gets a third, lighter hit (0.6x)."},
 		]},
 		{"id": "honed_3", "path": "damage", "name": "Honed III", "cost": 1, "desc": "Strength +3, Luck +1.", "stats": {"str": 3, "luck": 1}},

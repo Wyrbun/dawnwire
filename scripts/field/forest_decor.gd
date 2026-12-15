@@ -656,15 +656,15 @@ func _build_trailhead(rng: RandomNumberGenerator) -> void:
 	Props.box(self, Vector3(1.6, 0.04, 1.6), Vector3(-10.2, 2.41, -3.4), Color(0.06, 0.07, 0.08))
 	FieldLedge.make(self, Vector3(-10.2, 2.4, -2.6), Vector3(-10.2, 0.0, -3.4), false)
 	FieldLedge.make(self, Vector3(-8.2, 2.4, 1.2), Vector3(-5.8, 0.0, 1.2), false)
-	_chest("forest_trailhead_balcony_chest", Vector3(-12.6, 2.4, -2.6), 90.0, {"marks": 160, "pouch": {"Potion": 1}})
+	_chest("forest_trailhead_balcony_chest", Vector3(-12.6, 2.4, -2.6), 90.0, {"item": "crawler_compass", "marks": 80})
 	_overlook_relay(Vector3(-12.8, 2.4, 0.8), "forest_relay_1", "Trailhead Relay (1/3)", 10.5)
 
 	# --- Path Lock-Down: Seal Dead Perimeter Corners to Enforce Tight S-Curve Pacing ---
-	# SW dead corner (keeps south approach road X=-5..+12.5 open, guides player east into Block 4B).
-	_rubble_lockdown(Vector3(-13.8, 2.2, 13.8), Vector3(16.4, 4.4, 16.4), C_CONCRETE_DARK)
+	# SW dead corner (extends flush to Z = 2.3 against the West Building & collapsed facade so no pocket forms).
+	_rubble_lockdown(Vector3(-13.8, 2.2, 12.15), Vector3(16.4, 4.4, 19.7), C_CONCRETE_DARK)
 	# SE dead corner behind Block 4B's south-east facade (cannot squeeze around outside of Block 4B).
 	_rubble_lockdown(Vector3(17.8, 2.2, 16.4), Vector3(8.4, 4.4, 11.2), C_CONCRETE_DARK)
-	_rubble_lockdown(Vector3(20.6, 2.2, 2.2), Vector3(3.2, 4.4, 17.6), C_CONCRETE_DARK)
+	_rubble_lockdown(Vector3(20.4, 2.2, 2.2), Vector3(3.6, 4.4, 17.6), C_CONCRETE_DARK)
 	# NE dead corner behind Block 4B's north wall (frames north roadblock corridor cleanly at X=-4.8..+4.8).
 	_rubble_lockdown(Vector3(13.6, 2.2, -14.2), Vector3(16.8, 4.4, 15.6), C_CONCRETE_DARK)
 	# NW dead corner behind West Building's north wall (keeps barred utility room & balcony intact).
@@ -841,7 +841,7 @@ func _build_courtyard(rng: RandomNumberGenerator) -> void:
 	_winch_anchor(Vector3(14.3, 3.05, 0.0), "zip", Vector3(16.2, 2.6, 0.0), Callable(), 12.0)
 	FieldLedge.make(self, Vector3(14.6, 2.6, 4.2), Vector3(12.2, 0.0, 4.2), false)
 	_overlook_relay(Vector3(19.0, 2.6, -2.4), "forest_relay_2", "Courtyard Relay (2/3)", 10.5)
-	_chest("forest_courtyard_east_balcony_chest", Vector3(18.6, 2.6, 3.2), -90.0, {"marks": 180, "pouch": {"Potion": 1}})
+	_chest("forest_courtyard_east_balcony_chest", Vector3(18.6, 2.6, 3.2), -90.0, {"item": "ironwood_cuirass"})
 	# Ground-floor ruined SE supply alcove beneath the leaning tower.
 	Props.tbox(self, Vector3(4.2, 2.8, 0.45), Vector3(11.6, 1.4, 14.2), C_CONCRETE_DARK, "concrete", Vector3.ZERO, true)
 	_solid_box(Vector3(4.2, 2.8, 0.55), Vector3(11.6, 1.4, 14.2))
@@ -930,7 +930,7 @@ func _build_pipes() -> void:
 	var log_use := Props.node(self, Vector3(-16.2, 0.0, -10.0))
 	_examine(log_use, "Inspect", func(f: FieldScene):
 		await f.say("Estar", "An old water-works maintenance locker! Someone hid spare seals and a lantern down here before the towers came down.", "estar", f.party[1].figure if f.party.size() > 1 else null, "happy"))
-	_chest("forest_pipes_secret_culvert_chest", Vector3(-16.8, 0.0, -14.2), 45.0, {"marks": 220, "pouch": {"Ether": 1, "Revive": 1}})
+	_chest("forest_pipes_secret_culvert_chest", Vector3(-16.8, 0.0, -14.2), 45.0, {"item": "resonance_scepter"})
 
 	# West & South-West retaining walls so no bare dark test-grid margin shows around the drain.
 	_solid_box(Vector3(1.2, 4.4, 24.0), Vector3(-21.2, 2.2, 6.0))
@@ -1104,7 +1104,7 @@ func _build_junction(rng: RandomNumberGenerator) -> void:
 	_winch_anchor(Vector3(5.1, 2.85, -11.8), "zip", Vector3(6.8, 2.4, -11.8), Callable(), 14.0)
 	_winch_anchor(Vector3(-7.2, 2.85, -11.8), "zip", Vector3(-8.8, 2.4, -11.8), Callable(), 14.0)
 	FieldLedge.make(self, Vector3(8.5, 2.4, -8.8), Vector3(8.5, 0.0, -6.6), false)
-	_chest("forest_junction_ne_chest", Vector3(9.8, 2.4, -13.6), -45.0, {"marks": 220, "pouch": {"Potion": 1}})
+	_chest("forest_junction_ne_chest", Vector3(9.8, 2.4, -13.6), -45.0, {"item": "rust_forged_ring", "marks": 100})
 	_overlook_relay(Vector3(10.4, 2.4, -10.2), "forest_relay_3", "Parking Deck Relay (3/3)", 10.5)
 
 	# --- North Cistern Tunnel Blockade (Winch-Hook Pull Test to Reach the Sub-Cellar Cistern!) ---
@@ -1226,7 +1226,7 @@ func _build_lift_room() -> void:
 	if FieldState.flag("forest_lift_shutter_open"):
 		_open_lift_shutter(false)
 		pull_anchor.set_meta("disabled", true)
-	_chest("forest_lift_alcove_chest", Vector3(4.4, 0.0, -12.6), -90.0, {"marks": 250, "pouch": {"Revive": 1}})
+	_chest("forest_lift_alcove_chest", Vector3(4.4, 0.0, -12.6), -90.0, {"item": "warden_cleaver"})
 
 	# --- South Workshop Storage Mezzanine (Micro-Test #2: Zip Anchor + Spare Parts Cache) ---
 	_platform(Vector3(3.5, 2.22, 9.2), Vector3(9.5, 0.36, 5.8), C_CONCRETE_PALE)
@@ -1398,7 +1398,7 @@ func _build_cistern() -> void:
 		baffle_anchor.set_meta("disabled", true)
 
 	# High-value cistern treasure cache perched on the NW Balcony!
-	_chest("forest_cistern_nw_chest", Vector3(-14.6, 2.0, -12.4), 45.0, {"marks": 320, "pouch": {"Ether": 1, "Revive": 1}})
+	_chest("forest_cistern_nw_chest", Vector3(-14.6, 2.0, -12.4), 45.0, {"item": "aether_silk_mantle", "marks": 120})
 
 	# STEP 3: Marble Plate behind the grate — opens the East Shortcut Bulkhead back to Collapsed Courtyard!
 	var plate_pos := Vector3(0.0, 0.02, -11.6)

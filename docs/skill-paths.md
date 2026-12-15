@@ -42,7 +42,7 @@ Thiago's design, as built in the Prologue. Names are placeholders for now. The s
 | 6 | Hold the Line II | 1 | AP per turn +5. |
 | 7 | Sturdy | 1 | Max HP +8%. |
 | 8 | **Fork** | 1 | **Retaliate:** A Parry while Braced makes Wyr's next Slash cost 0 AP (once per turn). **or** **Shield Wall+:** Shield Wall's barrier goes from 10% to 20% of max HP. |
-| 9 | Guardian's Poise | 1 | Brace costs 10 AP instead of 20. |
+| 9 | Guardian's Poise | 1 | Brace costs 10 AP instead of 20, and 35% of damage taken while Defending becomes recoverable HP on your next turn. |
 | 10 | **Accessory Slot** | 1 | One more accessory slot. (Every path has one; two of them count at most.) |
 | 11 | Hold the Line III | 1 | AP per turn +5. |
 | 12 | Martyr's Call | 2 | While Taunt is up, each strike Wyr takes raises the party's max AP by 3 (at most +30 per Taunt). |
@@ -66,13 +66,13 @@ Total: 23 points.
 | 5 | Quick Hands II | 1 | AP per turn +5. |
 | 6 | Momentum | 2 | Each Perfect in a combo adds 5% damage to the rest of that combo (at most +40%). |
 | 7 | Honed II | 1 | Strength +3. |
-| 8 | **Fork** | 1 | **Executioner:** 30% more damage to enemies under 30% HP. **or** **Sunder:** Smash and Crusader's Edge also fill 25% of a Stagger bar. |
+| 8 | **Fork** | 1 | **Executioner:** 30% more damage to enemies under 30% HP. **or** **Sunder:** Smash-type moves and Crusader's Edge also fill 25% of a Stagger bar. |
 | 9 | Swift Feet | 1 | Speed +0.5. |
 | 10 | **Accessory Slot** | 1 | One more accessory slot. (Every path has one; two of them count at most.) |
 | 11 | Quick Hands III | 1 | AP per turn +5. |
 | 12 | **Blade Oath** (new Ability) | 2 | 30 AP: the next Art Wyr plays this turn costs 10 AP less and can't be Countered. |
 | 13 | Unbroken Line | 1 | If every hit of Crusader's Edge is Perfect, 20 AP comes back (once per turn). |
-| 14 | **Fork** | 1 | **Heavy Hand:** Smash always knocks back, 6 m instead of 4. **or** **Clean Cuts:** Double Slash gets a third, lighter hit (0.6x). |
+| 14 | **Fork** | 1 | **Heavy Hand:** Smash-type moves always knock back, 2 m further (Smash: 6 m). **or** **Clean Cuts:** Double Slash gets a third, lighter hit (0.6x). |
 | 15 | Honed III | 1 | Strength +3, Luck +1. |
 | 16 | Quick Hands IV | 1 | AP per turn +5. |
 | 17 | Battle Rhythm | 2 | A Parry makes the first hit of Wyr's next combo Perfect by itself (once per turn). |

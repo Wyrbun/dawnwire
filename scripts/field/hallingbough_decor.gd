@@ -8,6 +8,25 @@ extends Node3D
 const INN_PRICE := 25
 const INN_ENTRY := "from_inn"
 
+const SHOPS := {
+	"torin": {
+		"name": "Torin's Forge & Outfitters",
+		"keeper": "Torin",
+		"slots": ["weapon", "armour"],
+		"mood": "happy",
+		"line": "Salvaged springsteel and copper-threaded wards—forged right here in Hallingbough. Take a look.",
+		"stock": ["serrated_broadsword", "conductor_rod", "brigandine_coat", "woven_ward_robe"],
+	},
+	"sera": {
+		"name": "Sera's Curio Cart",
+		"keeper": "Sera",
+		"slot": "accessory",
+		"mood": "happy",
+		"line": "Trinkets pulled from the old road towers and tuned for travelers. Every piece carries a little edge.",
+		"stock": ["vanguards_vambrace", "parry_buckler_pin", "kindling_lens", "bottle_cap_charm"],
+	},
+}
+
 const C_GRASS := Color(0.32, 0.40, 0.25)
 const C_DIRT := Color(0.43, 0.35, 0.25)
 const C_PLASTER := Color(0.76, 0.72, 0.64)
@@ -25,6 +44,7 @@ var _quest_busy := false
 var _inn_gate_busy := false
 var _transport_spawned := false
 var _transport_stop: Dictionary = {}
+var shop_window: ShopWindow = null
 
 
 func _ready() -> void:
@@ -37,6 +57,8 @@ func _ready() -> void:
 	_village_well()
 	_inn()
 	_provisioner_stall()
+	_smithy_stall()
+	_accessory_cart()
 	_windmill()
 	_cottages(rng)
 	_perimeter(rng)
@@ -229,6 +251,50 @@ func _provisioner_stall() -> void:
 	Props.tcyl(st, 0.34, 0.34, 0.92, Vector3(-1.7, 0.52, -0.7), Props.RUST, "rust", Vector3.ZERO, 8, true)
 	Props.lantern(self, at + Vector3(-3.2, 0.0, -2.1), 1.9)
 	_solid(Vector3(5.8, 2.4, 3.8), at + Vector3(0, 1.2, 0))
+
+
+
+
+func _smithy_stall() -> void:
+	# Torin's Forge & Outfitters (East-North market lane, (11.2, 0, -4.0), facing west toward square).
+	var at := Vector3(11.2, 0.0, -4.0)
+	var st := Props.node(self, at, 90.0)
+	st.name = "HallingboughSmithy"
+	Props.tbox(st, Vector3(5.6, 0.14, 3.8), Vector3(0, 0.07, 0), C_STONE.darkened(0.12), "stone")
+	Props.tbox(st, Vector3(4.8, 0.96, 0.85), Vector3(0, 0.54, 1.35), C_WOOD_DARK, "wood")
+	for px: float in [-2.55, 2.55]:
+		for pz: float in [-1.65, 1.65]:
+			Props.tbox(st, Vector3(0.20, 2.65, 0.20), Vector3(px, 1.38, pz), Props.STEEL_DARK, "metal")
+	# Sloped corrugated iron smithy awning.
+	Props.tbox(st, Vector3(5.8, 0.10, 4.4), Vector3(0, 2.78, 0.1), Props.RUST.lerp(C_ROOF, 0.35), "corrugated", Vector3(12, 0, 0))
+	# Stone forge hearth, glowing embers, anvil & display weapon/armour rack.
+	Props.tbox(st, Vector3(1.3, 0.95, 1.1), Vector3(1.65, 0.52, -0.75), C_STONE, "stone")
+	Props.glow(st, Vector3(0.75, 0.16, 0.65), Vector3(1.65, 1.02, -0.75), Color(1.0, 0.45, 0.12))
+	Props.tbox(st, Vector3(0.75, 0.55, 0.38), Vector3(-1.45, 0.34, -0.55), Props.STEEL_DARK, "metal")
+	Props.box(st, Vector3(1.15, 0.12, 0.08), Vector3(-0.9, 1.08, 1.35), Color(0.62, 0.66, 0.72), Vector3(0, 12, 0))
+	Props.box(st, Vector3(0.95, 0.14, 0.14), Vector3(0.8, 1.08, 1.35), Color(0.35, 0.68, 0.86), Vector3(0, -10, 0))
+	Props.lantern(self, at + Vector3(-2.3, 0.0, -2.6), 2.0)
+	_solid(Vector3(3.8, 2.5, 5.8), at + Vector3(0, 1.25, 0))
+
+
+func _accessory_cart() -> void:
+	# Sera's Curio Cart (East-South market lane, (10.4, 0, 7.6), facing west toward square).
+	var at := Vector3(10.4, 0.0, 7.6)
+	var ct := Props.node(self, at, 90.0)
+	ct.name = "HallingboughCurioCart"
+	Props.tbox(ct, Vector3(4.6, 0.32, 2.6), Vector3(0, 0.56, 0), C_WOOD, "wood")
+	for wx: float in [-1.55, 1.55]:
+		Props.tcyl(ct, 0.44, 0.44, 0.16, Vector3(wx, 0.44, 1.38), C_WOOD_DARK, "wood", Vector3(90, 0, 0), 10)
+		Props.tcyl(ct, 0.44, 0.44, 0.16, Vector3(wx, 0.44, -1.38), C_WOOD_DARK, "wood", Vector3(90, 0, 0), 10)
+	for px: float in [-2.1, 2.1]:
+		for pz: float in [-1.15, 1.15]:
+			Props.tbox(ct, Vector3(0.14, 2.15, 0.14), Vector3(px, 1.75, pz), C_WOOD_DARK, "wood")
+	# Warm striped market canopy & glowing curio display trays.
+	Props.tbox(ct, Vector3(4.9, 0.10, 3.1), Vector3(0, 2.86, 0.05), Color(0.56, 0.34, 0.52), "cloth", Vector3(10, 0, 0))
+	Props.glow(ct, Vector3(0.45, 0.10, 0.35), Vector3(-0.9, 0.78, 0.65), Color(0.95, 0.78, 0.35))
+	Props.glow(ct, Vector3(0.45, 0.10, 0.35), Vector3(0.75, 0.78, 0.65), Color(0.45, 0.85, 0.92))
+	Props.lantern(self, at + Vector3(-2.1, 0.0, 2.2), 1.95)
+	_solid(Vector3(3.0, 2.4, 4.8), at + Vector3(0, 1.2, 0))
 
 
 func _windmill() -> void:
@@ -430,6 +496,18 @@ func _people() -> void:
 		"cloth": Color(0.62, 0.34, 0.26), "cloth2": Color(0.84, 0.78, 0.68),
 		"fur": Color(0.88, 0.85, 0.78),
 	}, "Oona")
+	# Blacksmith Torin (badger) at Torin's Forge & Outfitters, facing west toward the square.
+	people["torin"] = _person(Vector3(8.6, 0.0, -4.0), 90.0, {
+		"species": "badger", "outfit": "apron", "build": "stout", "height": 0.98, "hat": "none",
+		"cloth": Color(0.44, 0.28, 0.20), "cloth2": Color(0.28, 0.26, 0.28),
+		"fur": Color(0.36, 0.36, 0.38), "light": Color(0.86, 0.84, 0.80),
+	}, "Torin")
+	# Curio Merchant Sera (fennec) at Sera's Curio Cart, facing west toward the square.
+	people["sera"] = _person(Vector3(8.2, 0.0, 7.6), 90.0, {
+		"species": "fennec", "outfit": "tunic", "build": "slim", "height": 0.90, "hat": "headscarf",
+		"cloth": Color(0.52, 0.30, 0.48), "cloth2": Color(0.78, 0.66, 0.44),
+		"fur": Color(0.82, 0.68, 0.48), "light": Color(0.94, 0.88, 0.78),
+	}, "Sera")
 	# Provisioner Doran (otter) at the South-West supply stall, facing north toward the road.
 	people["doran"] = _person(Vector3(-10.5, 0.0, 9.2), 0.0, {
 		"species": "otter", "outfit": "vest", "build": "slim", "height": 0.95, "hat": "goggles",
@@ -490,6 +568,12 @@ func _set_lines() -> void:
 	var doran: Combatant = people["doran"]
 	doran.set_meta("on_talk", func(f: FieldScene):
 		await _at_provisioner(f, doran))
+	for k in SHOPS:
+		var shop: Dictionary = SHOPS[k]
+		var keeper: Combatant = people[k]
+		keeper.set_meta("on_talk", func(f: FieldScene):
+			await f.say(String(shop["keeper"]), String(shop["line"]), "quartermaster" if k == "torin" else "mirelle", keeper, String(shop["mood"]))
+			await open_shop(f, shop))
 
 	if people.has("hal"):
 		var hal: Combatant = people["hal"]
@@ -716,6 +800,17 @@ func _sign_book(f: FieldScene) -> void:
 		else:
 			f.show_message("Couldn't save.")
 		return
+
+
+
+
+func open_shop(f: FieldScene, shop: Dictionary) -> void:
+	if shop_window == null:
+		shop_window = ShopWindow.new()
+		f.talk_ui.get_parent().add_child(shop_window)
+	shop_window.open(shop)
+	await shop_window.closed
+	f.refresh_party_weapons()
 
 
 func _at_provisioner(f: FieldScene, doran: Combatant) -> void:

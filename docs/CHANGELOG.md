@@ -5,6 +5,49 @@ Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
 
+## Debug Combat Sandbox Room (15 Dec)
+
+- **Debug Combat Sandbox (`scenes/field/rooms/debug_arena.tscn`, `scripts/field/debug_arena_decor.gd`, `scripts/field/field_scene.gd`, `scripts/field/prologue_chapters.gd`, `tests/_debug_arena.gd`):**
+  - Added **`[DEBUG] Combat Sandbox Room`** at the top of Debug Chapter Select (`New Game -> Jump to a chapter (testing)` with Options > Debug On), starting at Lv 8 with 2,000 Marks, Wyr + Estar, all tools, and sandbox respawn.
+  - Built an open `22 x 22 m` sparring courtyard surrounded by 5 interactive stations: **Combat Director** (spawn any of 24 story or Boss Rush encounters + Normal/Ambush/Caught start & Escape toggles), **Drill Master** (free +1/+5/preset level ups, Marks, toggle Wyr's learned attacks `Cleave`/`Feint`/`Aurora Pulse`, discover/reset Arts Book, grant all equipment, boss SP & story flags), **Master Trader** (access all 5 Geldast/Hallingbough shops + an All-Passive & Chest Gear boutique + free max pouch refill), **Roster Clerk** (live 1- to 4-member party switcher via `FieldScene.rebuild_party()` + steering toggle), and **Sandbox Terminal** (instant full heal/restock, tools, and quick-warp to Geldast, Hallingbough, Bandit Camp, Forest Trailhead, or Tahba's High Overlook).
+
+
+## Custom procedural 3D weapon models & live equip swaps (15 Dec)
+
+- **Custom 3D weapon models (`figure.gd`):** added `Figure.weapon_parts()` and `Figure.apply_weapon()` building distinct low-poly PS1-style weapon models under `WeapR` for all 5 of Wyr's swords (**Guard's Sword**, **Rebar Blade** with diagonal rebar ribs, **Serrated Broadsword** with back-edge sawteeth, **Springsteel Sword** with curved sabre blade & knuckle-bow, **Warden's Cleaver** with heavy dark-steel spine) and all 4 of Estar's staffs (**Apprentice's Staff**, **Copper-Coiled Staff**, **Conductor Rod** with tuning-fork prongs & amber core, **Resonance Scepter** with Architect halo ring & floating diamond crystal), preserving `TrailBase`/`TrailTip` markers and `WeaponTrail` references across live swaps.
+- **Live visual updates everywhere (`field_scene.gd`, `field_fight_director.gd`, `field_menu.gd`, `hallingbough_decor.gd`, `geldast_decor.gd`, `tests/_weapon_models.gd`):** wired `FieldScene.apply_member_weapon()` and `refresh_party_weapons()` across field spawns, Estar's solo PoV, field battles, rotating `FieldMenu` party cards, `CommandList` previews, `EquipmentWindow`, and town `ShopWindow` purchases (and fixed a 1-tab indentation slip on `field_menu.gd` card instantiation).
+
+
+## Defend/Parry rebalance, item passives, Hallingbough shops & equipment chests (15 Dec)
+
+- **Defend, Recoverable Chip Damage & Parry rebalance (`battle_arena.gd`, `combatant.gd`, `skill_paths.gd`, `docs/skill-paths.md`):**
+  - Baseline **Defend (`Q`)** now takes `45%` of Attack damage (`65%` of Smash; `45%` with *Unshaken*) with **0% baseline HP refund**, making chip damage real and giving **Light Heal** and **Potions** clear value.
+  - Moved recoverable chip damage ("grey health") onto **Guardian's Poise** (Bulwark Skill Path: `35%` recoverable) and the new **Vanguard's Vambrace** accessory (`35%` recoverable, stacking to `70%` when both are equipped).
+  - Pressing **Parry (`E`)** too early no longer wipes the party's shared AP pool to `0`; instead it resets bonus Max AP, pushes the fighter back on the timeline, and deals `+25%` Counter-Hit (`"OPEN!"`) damage.
+  - Added party-size scaling to `turn_start_ap` (`30 AP` for 1–2 members, `25 AP` for 3, `20 AP` for 4).
+- **Weapons, armour & accessories with small passives (`equipment.gd`, `field_fight_director.gd`, `battle_arena.gd`, `equipment_window.gd`, `shop_window.gd`):** added 14 new pieces of equipment for Wyr and Estar with distinct combat passives (**Serrated Broadsword**, **Conductor Rod**, **Brigandine Coat**, **Woven Ward Robe**, **Vanguard's Vambrace**, **Duelist's Pin**, **Kindling Lens**, **Outlaw's Lead Charm**, **Crawler's Gyro-Charm**, **Rust-Forged Band**, **Warden's Cleaver**, **Resonance Scepter**, **Ironwood Cuirass**, and **Aether-Silk Mantle**), surfaced passive descriptions in `EquipmentWindow` and `ShopWindow`, and upgraded `ShopWindow` to support multi-slot shops and multi-member tabs.
+- **Hallingbough Village shops & dungeon equipment chests (`hallingbough_decor.gd`, `fields_decor.gd`, `forest_decor.gd`, `tests/_hallingbough_shops_and_defend.gd`):** added **Torin's Forge & Outfitters** (weapons & armour for both Wyr and Estar) and **Sera's Curio Cart** (accessories) to Hallingbough Village, and upgraded 7 chests across the Bandit Camp and Eremerth Stone Forest to award passive-bearing weapons, armour, and accessories alongside Marks.
+
+
+## Enemy damage & mitigation rebalance (15 Dec)
+
+- **Softened Defence/Resistance curve (`combatant.gd`, `battle_arena.gd`, `field_menu.gd`, `party_stats.gd`):** changed the mitigation formula from `50 / (50 + guard)` to `65 / (65 + guard)` (`Combatant.MITIGATION_DENOM = 65.0`), raising physical damage taken by high-Defence Wyr (`~31%` cut at `29 DEF` vs. `~37%` before) while barely changing low-Defence Estar (`~11%` cut at `8 DEF`).
+- **Stone Forest & Late-Act-1 enemy damage pass (`scenes/characters/*.tscn`):** raised raw skill damage by `~25–30%` across Eremerth Stone Forest (`Vine Stalker`, `Relay Sentinel`, `Concrete Brute`, `Tahba`) and late Act 1 (`Ogre Warrior`, `Bandit Arcanist`, `Ratkin Fighter`, `Ironback Ram`, `Stray Relay Drone`, `Brush Stalker`) so unparried hits take `~11–16%` of Lv 8 Wyr's HP and make **Light Heal** and **Potions** meaningful.
+- **35% stacked guard floor (`battle_arena.gd`, `combatant.gd`, `tests/_enemy_damage_rebalance.gd`):** added `BattleArena.MIN_STACKED_GUARD_SHARE = 0.35` so stacking multiple percentage reductions (`Brace` + `Defend` + Skill Path guard auras) floors at `35%` of post-mitigation damage on non-parried hits while keeping single-action `Brace` (`50%`) and `Defend` unchanged.
+
+
+## Arts rebalance: damage-per-AP curve, repeat-Art fatigue & finisher bonus (15 Dec)
+
+- **Opener vs. finisher damage curve (`moves.gd`, `battle_arena.gd`, `skill_paths.gd`, `docs/skill-paths.md`):** tuned **Double Slash** (`20 AP`) from `[1.25, 1.25]` (`2.50x`, `0.125x/AP`) to `[1.10, 1.10]` (`2.20x`, `0.110x/AP`) and reshaped Edge's **Clean Cuts** into 3 fast lighter hits (`[0.85, 0.85, 0.70]`, `2.40x` total) so 20-AP openers build Momentum and Max AP without out-damaging committed finishers; buffed 3- and 4-move Arts (**Smash** `4.2x -> 4.8x`, **Sundering Cleave** `3.4x -> 3.7x`, **Phalanx Breaker** `4.2x -> 4.8x`, **Earthsplitter** `4.6x -> 5.2x`, **Mirage Sever** `4.7x -> 5.2x`, **Oathblade** `5.4x -> 6.0x`, and **Crusader's Edge** `6.0x -> 6.6x`).
+- **Repeat-Art fatigue & single-hit finisher bonus (`battle_arena.gd`, `move_info.gd`, `tests/_wyr_rework.gd`):** repeating the exact same Art more than once in a single combo bar now deals `-15%` damage on the duplicate copy (`REPEAT_ART_PENALTY = 0.15`), while single-hit Arts (**Smash**, **Lunge**, **Sundering Cleave**, **Counter-Cleaver**, etc.) gain `+15%` damage (`COMBO_FINISHER_BONUS = 0.15`) when preceded by at least one earlier move on the bar.
+
+
+## Wyr 4+3 attack & 17-Art story rework (15 Dec)
+
+- **Story-only 4+3 attack progression (`moves.gd`, `field_state.gd`, `field_fight_director.gd`, `field_menu.gd`, `command_list.gd`):** added `Moves.attacks_of()` and `Moves.arts_of()` so Boss Rush and the Tutorial remain untouched while story Wyr starts with 4 base attacks (**Slash** 10 AP, **Sweep** 10 AP wide arc with inward pull, **Thrust** 15 AP, **Guard Strike** 15 AP) and unlocks 3 learned attacks across Acts 1–3 (**Cleave** 20 AP, **Feint** 15 AP, **Aurora Pulse** 20 AP) via `FieldState.wyr_extra_attacks()`; unlearned attacks and any Arts requiring them stay completely invisible until unlocked.
+- **17 story Knight Arts & `"LEARNED"` menu divider (`moves.gd`, `battle_menu.gd`, `battle_arena.gd`, `move_info.gd`, `move_anims.gd`):** expanded Wyr's story Arts from 6 to 17—adding **Counter-Cleaver** (`Guard Strike + Thrust`, early Counter-stance breaker), **Vanguard Cross**, **Whirlwind Sweep**, **Bulwark Slam** (self-Brace), **Phalanx Breaker**, **Sundering Cleave**, **Earthsplitter**, **Gale Disengage** (backward retreat leap), **Mirage Sever**, **Resonance Nova**, and **Oathblade**—with full `MoveAnims` sequences, a thin `"LEARNED"` divider bar in `BattleMenu`, updated `Sunder` / `Heavy Hand` wording in `skill_paths.gd` and `docs/skill-paths.md`, and `tests/_wyr_rework.gd`.
+
+
 ## Wyr 4+3 attack & Arts rework design brief for Claude (15 Dec)
 
 - **Design & balance brief (`docs/wyr-rework-brief.md`):** documented the proposed Wyr combat rework—4 starting base attacks (*Slash*, *Thrust*, *Shield Bash*, *Sweep*), 3 Act-learned attacks (*Cleave*, *Feint*, *Aurora Pulse*), 14–18 Arts across 4 tactical archetypes, and a two-page attack selection UI in `BattleMenu` once Wyr knows more than 4 attacks—with targeted AP economy, Skill Path remapping, and input-ergonomics questions for Claude to review prior to implementation.

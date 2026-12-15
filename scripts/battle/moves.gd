@@ -97,6 +97,129 @@ const ELEMENT_DIRS := {"Fire": "up", "Ice": "down", "Lightning": "left", "Energy
 enum Area { SINGLE, TARGET_CIRCLE, LINE, SELF_CIRCLE, ALL }
 
 
+## Story-only Knight attack catalog (base Sweep + Act-learned attacks).
+## Unlearned attacks are never returned by attacks_of() so they stay invisible.
+static func _knight_story_catalog() -> Dictionary:
+	return {
+		"Sweep": _attack("Sweep", 10, [0.75], 0.58, 0.16, TEAL,
+				"Wide sweep (2 m): clips nearby foes and nudges them inward",
+				{"area": Area.TARGET_CIRCLE, "area_size": 2.0, "pull_inward": 1.2}),
+		"Cleave": _attack("Cleave", 20, [1.85], 0.85, 0.16, ORANGE,
+				"Heavy overhead cut: Smash type, breaks Defense",
+				{"kind": Skills.Kind.SMASH, "effect": Effect.BREAK, "learned": true}),
+		"Feint": _attack("Feint", 15, [1.15], 0.65, 0.16, VIOLET,
+				"Sidestep slash: shatters Counter stances",
+				{"breaks_counter": true, "learned": true}),
+		"Aurora Pulse": _attack("Aurora Pulse", 20, [1.55], 0.75, 0.16, Color(0.55, 0.88, 1.0),
+				"Bracer resonance strike: 50% physical, 50% magic",
+				{"magic": 0.5, "learned": true}),
+	}
+
+
+## Attacks available to a specific fighter (includes story-only extra_attacks
+## attached to Wyr while leaving Boss Rush and Tutorial unchanged).
+static func attacks_of(fighter: Combatant) -> Array[Dictionary]:
+	if fighter == null:
+		return []
+	var base := attacks(fighter.class_id)
+	var extras: Array = fighter.get_meta("extra_attacks", [])
+	if extras.is_empty() or fighter.class_id != "knight":
+		return base
+	var catalog := _knight_story_catalog()
+	var out: Array[Dictionary] = []
+	for m in base:
+		out.append(m)
+		# Keep Sweep right below Slash (10 -> 10 -> 15 -> 15 -> learned).
+		if String(m["name"]) == "Slash" and extras.has("Sweep") and catalog.has("Sweep"):
+			var sw: Dictionary = (catalog["Sweep"] as Dictionary).duplicate(true)
+			sw["class"] = "knight"
+			out.append(sw)
+	for learn_name in ["Cleave", "Feint", "Aurora Pulse"]:
+		if extras.has(learn_name) and catalog.has(learn_name):
+			var lm: Dictionary = (catalog[learn_name] as Dictionary).duplicate(true)
+			lm["class"] = "knight"
+			out.append(lm)
+	return out
+
+
+## Arts available to a specific fighter: filters by the attacks that fighter
+## currently has so unlearned attacks and their Arts stay completely invisible.
+static func arts_of(fighter: Combatant) -> Array[Dictionary]:
+	if fighter == null:
+		return []
+	var avail_moves := attacks_of(fighter)
+	var extras: Array = fighter.get_meta("extra_attacks", [])
+	if extras.is_empty() or fighter.class_id != "knight":
+		return arts(fighter.class_id)
+	var known_names := {}
+	for m in avail_moves:
+		known_names[String(m["name"])] = true
+	var all_story := _knight_story_arts(avail_moves)
+	var out: Array[Dictionary] = []
+	for art in all_story:
+		var ok := true
+		for part in art["recipe"]:
+			if not known_names.has(String(part)):
+				ok = false
+				break
+		if ok:
+			out.append(art)
+	return out
+
+
+## Expanded Knight Arts pool for story mode (17 Arts total; filtered by
+## arts_of() so only Arts whose moves are known appear).
+static func _knight_story_arts(basics: Array[Dictionary]) -> Array[Dictionary]:
+	var list: Array[Dictionary] = arts("knight")
+	var extra_arts: Array[Dictionary] = [
+		# --- Starter Arts (available from the 4 starting attacks) ---
+		_art(["Guard Strike", "Thrust"], "Counter-Cleaver", [2.4], 0.85, 0.16, VIOLET,
+				"Shatters Counter stances and ignores Defense",
+				{"breaks_counter": true, "effect": Effect.PIERCE}),
+		_art(["Sweep", "Slash"], "Vanguard Cross", [1.1, 1.2], 0.9, 0.16, TEAL,
+				"Wide sweep and cross-cut (2.2 m): pulls nearby foes inward",
+				{"area": Area.TARGET_CIRCLE, "area_size": 2.2, "pull_inward": 1.2}),
+		_art(["Sweep", "Sweep"], "Whirlwind Sweep", [1.6], 0.9, 0.16, BLUE,
+				"360° spin around you (3 m): pulls nearby foes inward",
+				{"area": Area.SELF_CIRCLE, "area_size": 3.0, "reach": 3.0, "pull_inward": 1.5}),
+		_art(["Sweep", "Guard Strike"], "Bulwark Slam", [1.8], 0.95, 0.16, GREEN,
+				"Sweeping shield slam (2.2 m): halts 0.6 s, draws aggro, Braces you 1 turn",
+				{"area": Area.TARGET_CIRCLE, "area_size": 2.2, "freeze": 0.6, "draws_aggro": true, "self_brace": 1}),
+		_art(["Thrust", "Guard Strike", "Sweep"], "Phalanx Breaker", [1.3, 1.3, 2.2], 1.3, 0.17, PURPLE,
+				"Piercing thrust, shield halt and wide cleave (2.4 m): breaks Defense, party max AP +5",
+				{"area": Area.TARGET_CIRCLE, "area_size": 2.4, "effect": Effect.BREAK, "rally": 5.0, "times": [0.28, 0.58, 1.0]}),
+		# --- Act 1 Cleave Arts ---
+		_art(["Slash", "Cleave"], "Sundering Cleave", [3.7], 1.1, 0.17, ORANGE,
+				"Heavy Smash cut: breaks Defense and launches enemies 4.5 m back",
+				{"kind": Skills.Kind.SMASH, "effect": Effect.BREAK, "knockback": 4.5}),
+		_art(["Sweep", "Guard Strike", "Cleave"], "Earthsplitter", [1.2, 1.2, 2.8], 1.4, 0.18, ORANGE,
+				"Ground-shaking shockwave (3.2 m): Smash type, breaks Defense, pushes 3.5 m",
+				{"area": Area.SELF_CIRCLE, "area_size": 3.2, "reach": 3.2, "kind": Skills.Kind.SMASH,
+				"effect": Effect.BREAK, "knockback": 3.5, "times": [0.28, 0.58, 1.0]}),
+		# --- Act 2 Feint Arts ---
+		_art(["Thrust", "Feint"], "Gale Disengage", [1.4, 1.5], 0.95, 0.16, VIOLET,
+				"Piercing lunge and back-vault cut: shatters Counter and leaps 3.5 m back",
+				{"effect": Effect.PIERCE, "breaks_counter": true, "self_knockback": 3.5}),
+		_art(["Feint", "Slash", "Thrust"], "Mirage Sever", [1.4, 1.5, 2.3], 1.35, 0.17, VIOLET,
+				"Shatters Counter and cuts a line through enemies; breaks Defense",
+				{"area": Area.LINE, "area_size": 1.4, "effect": Effect.BREAK, "breaks_counter": true,
+				"times": [0.28, 0.58, 1.0]}),
+		# --- Act 3 Aurora Pulse Arts ---
+		_art(["Sweep", "Aurora Pulse"], "Resonance Nova", [2.8], 1.15, 0.17, Color(0.55, 0.88, 1.0),
+				"3.5 m physical/arcane shockwave around you: 1.5x Stagger fill",
+				{"area": Area.SELF_CIRCLE, "area_size": 3.5, "reach": 3.5, "magic": 0.5, "stagger_mult": 1.5}),
+		_art(["Slash", "Thrust", "Aurora Pulse"], "Oathblade", [1.4, 1.6, 3.0], 1.5, 0.18, GOLD,
+				"Finisher: 50% magic, breaks Defense & Counter; +8% damage per Perfect in combo (up to +24%)",
+				{"magic": 0.5, "effect": Effect.BREAK, "breaks_counter": true, "oathblade_scale": 0.08,
+				"finisher": true, "times": [0.28, 0.58, 1.0]}),
+	]
+	_inherit(extra_arts, basics)
+	for art in extra_arts:
+		art["class"] = "knight"
+	list.append_array(extra_arts)
+	return list
+
+
 ## Whether an attack or Art can hit more than one enemy: an area of any
 ## shape, or a chain (Chain Lightning). The menus show it as an icon.
 static func hits_many(move: Dictionary) -> bool:
@@ -227,7 +350,7 @@ static func arts(class_id: String) -> Array[Dictionary]:
 	match class_id:
 		"knight":
 			list = [
-				_art(["Slash", "Slash"], "Double Slash", [1.25, 1.25], 0.9, 0.16, PURPLE, "Two strong hits"),
+				_art(["Slash", "Slash"], "Double Slash", [1.10, 1.10], 0.9, 0.16, PURPLE, "Two quick hits"),
 				_art(["Slash", "Thrust"], "Lunge", [2.6], 0.8, 0.15, TEAL, "Piercing lunge: ignores Defense",
 						{"effect": Effect.PIERCE}),
 				_art(["Guard Strike", "Slash"], "Shield Rush", [1.2, 1.2], 0.9, 0.16, GREEN, "Two hits; stops its timeline 1 s, draws its aggro",
@@ -236,9 +359,9 @@ static func arts(class_id: String) -> Array[Dictionary]:
 						"Shield sweep around you: stops every enemy hit 0.5 s, draws their aggro, barrier to allies near you",
 						{"area": Area.SELF_CIRCLE, "area_size": 3.0, "reach": 3.0, "draws_aggro": true, "freeze": 0.5,
 						"barrier": 0.10, "barrier_radius": 3.0}),
-				_art(["Thrust", "Thrust", "Slash"], "Smash", [4.2], 1.2, 0.18, ORANGE, "Heavy blow: Smash type. Breaks Defense; knocks back 4 m if it wasn't defending",
+				_art(["Thrust", "Thrust", "Slash"], "Smash", [4.8], 1.2, 0.18, ORANGE, "Heavy blow: Smash type. Breaks Defense; knocks back 4 m if it wasn't defending",
 						{"kind": Skills.Kind.SMASH, "effect": Effect.BREAK, "knockback": 4.0, "knockback_unguarded": true}),
-				_art(["Slash", "Slash", "Thrust", "Guard Strike"], "Crusader's Edge", [1.4, 1.4, 3.2], 1.8, 0.18, GOLD,
+				_art(["Slash", "Slash", "Thrust", "Guard Strike"], "Crusader's Edge", [1.5, 1.5, 3.6], 1.8, 0.18, GOLD,
 						"Finisher: breaks Defense, cancels its turn, knocks it back (you follow), draws its aggro",
 						{"effect": Effect.BREAK, "stun": true, "knockback": 3.0, "follow": true, "times": [0.3, 0.55, 1.0], "finisher": true, "draws_aggro": true}),
 			]
@@ -473,6 +596,10 @@ static func magic_share(class_id: String, move: Dictionary) -> float:
 		var by_name := {}
 		for m in attacks(class_id):
 			by_name[m["name"]] = m
+		if class_id == "knight":
+			var catalog := _knight_story_catalog()
+			for k: String in catalog:
+				by_name[k] = catalog[k]
 		var total := 0.0
 		var parts := 0
 		for part in move["recipe"]:

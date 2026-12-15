@@ -33,8 +33,8 @@ func _initialize():
 	check(wyr.power(false) == 11 and wyr.power(true) == 4 and albert.power(true) == 12, "weapon hits use Strength, spells Magic")
 	check(BattleArena.spell_move(albert, {"name": "Strike"}) and BattleArena.spell_move(wyr, {"element": "fire"}) and not BattleArena.spell_move(wyr, {"name": "Slash"}),
 		"a spell: the Mage's attacks and anything with an element")
-	check(wyr.mitigate(20, false) == ceili(20 * 50.0 / 64.0) and wyr.mitigate(20, true) == ceili(20 * 50.0 / 56.0) and wyr.mitigate(1, false) == 1,
-		"Defence and Resistance: x 50 / (50 + it) (Wyr takes 16 of 20 from a weapon, 18 from a spell)")
+	check(wyr.mitigate(20, false) == ceili(20 * 65.0 / 79.0) and wyr.mitigate(20, true) == ceili(20 * 65.0 / 71.0) and wyr.mitigate(1, false) == 1,
+		"Defence and Resistance: x 65 / (65 + it) (Wyr takes 17 of 20 from a weapon, 19 from a spell)")
 	check(sentry.mitigate(20, false) == 20 and sentry.power(false) == sentry.attack_power, "enemies: no Defence, their attack power")
 	# Heals: the share of max HP plus the healer's Magic x share x 4.
 	check(BattleArena.heal_amount(merlowe, wyr, 0.25) == ceili(140 * 0.25 + 10 * 0.25 * 4.0), "Merlowe's Healing (25%%) on Wyr: 35 + 10 = %d" % BattleArena.heal_amount(merlowe, wyr, 0.25))

@@ -149,7 +149,9 @@ static func _attack_lines(move: Dictionary) -> PackedStringArray:
 			out.append("Hits every enemy, at any distance.")
 	if reach > 0.0 and reach < Moves.UNLIMITED and int(move.get("area", Moves.Area.SINGLE)) != Moves.Area.SELF_CIRCLE:
 		out.append("Reach: %s m." % _num(reach))
-	# Against Defense / Smash
+	# Against Counter / Defense / Smash
+	if move.get("breaks_counter", false):
+		out.append("Breaks Counter: shatters an enemy's Counter stance without triggering its counter-swing.")
 	match int(move.get("effect", Moves.Effect.NONE)):
 		Moves.Effect.PIERCE:
 			out.append("Ignores Defense.")
@@ -170,6 +172,14 @@ static func _attack_lines(move: Dictionary) -> PackedStringArray:
 	if float(move.get("knockback", 0.0)) > 0.0:
 		var unguarded := " if it wasn't defending" if move.get("knockback_unguarded", false) else ""
 		out.append("Pushes enemies %s m away%s (edges can make them fall)." % [_num(float(move["knockback"])), unguarded])
+	if float(move.get("pull_inward", 0.0)) > 0.0:
+		out.append("Pulls nearby enemies %s m inward toward the center." % _num(float(move["pull_inward"])))
+	if float(move.get("self_knockback", 0.0)) > 0.0:
+		out.append("Disengage: leaps you %s m backward after striking." % _num(float(move["self_knockback"])))
+	if int(move.get("self_brace", 0)) > 0:
+		out.append("Leaves you Braced (half damage taken) for %d turn." % int(move["self_brace"]))
+	if float(move.get("oathblade_scale", 0.0)) > 0.0:
+		out.append("Gains +%d%% damage per Perfect hit earlier in the combo (up to +24%%)." % roundi(float(move["oathblade_scale"]) * 100.0))
 	if move.get("draws_aggro", false):
 		out.append("Draws aggro: the enemy targets you for one of your turns (each more adds a turn, up to 3).")
 	if move.get("pin", false):
@@ -242,6 +252,10 @@ static func _attack_lines(move: Dictionary) -> PackedStringArray:
 		out.append("%sx damage at bar %d." % [_num(float(step[1])), int(step[0])])
 	if move.get("bar_reset", false):
 		out.append("Moves after it start a fresh bar.")
+	if move.has("recipe"):
+		if (move["hits"] as Array).size() == 1:
+			out.append("Single-hit Art: deals +15% damage when preceded by another move on the bar.")
+		out.append("Repeating the exact same Art twice in one bar deals 15% less on the duplicate.")
 	if move.get("finisher", false):
 		out.append("Finisher: the end of a long recipe.")
 	return out

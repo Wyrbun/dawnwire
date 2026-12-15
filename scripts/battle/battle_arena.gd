@@ -133,10 +133,12 @@ var max_ap_limit_bonus := 0.0
 ## AP spent to Defend.
 @export var defend_cost: float = 10.0
 ## Share of the damage you still take when defending against an Attack.
-@export_range(0.0, 1.0) var defend_share_vs_attack: float = 0.25
+@export_range(0.0, 1.0) var defend_share_vs_attack: float = 0.45
 ## Share of the damage you still take when defending against a Smash
 ## (Smash breaks the guard, so it's higher).
-@export_range(0.0, 1.0) var defend_share_vs_smash: float = 0.6
+@export_range(0.0, 1.0) var defend_share_vs_smash: float = 0.65
+## Extra damage multiplier taken when pressing Parry too early ("OPEN!").
+@export var parry_miss_damage_mult: float = 1.25
 
 @export_group("Attacks")
 ## AP added when a party member's turn starts, on top of what's there.
@@ -1603,14 +1605,28 @@ func _turn_upkeep(fighter: Combatant) -> void:
 
 
 ## A party member's turn starts: it recovers HP, and the party gets AP.
+func _turn_start_ap_now() -> float:
+	if not is_equal_approx(turn_start_ap, 30.0):
+		return turn_start_ap
+	var n := party.size()
+	if n <= 2:
+		return 30.0
+	if n == 3:
+		return 25.0
+	return 20.0
+
+
 func _party_turn_gains(fighter: Combatant) -> void:
 	var recovered := fighter.recover_hp()
 	if recovered > 0:
 		_flash("%s recovers %d HP" % [fighter.display_name, recovered])
-	# Every turn starts with enough AP for a few attacks.
+	# Every turn starts with enough AP to act, scaled gently by party size.
 	var before := ap
-	ap = minf(ap + turn_start_ap, current_max_ap)
+	ap = minf(ap + _turn_start_ap_now(), current_max_ap)
 	fighter.remove_meta("counter_ward_used")
+	if Equipment.has_passive(fighter, "aether_regen") and fighter.focus >= 2:
+		ap = minf(ap + 4.0, current_max_ap)
+		_popup(fighter, "AETHER +4 AP", Color(0.55, 0.85, 1.0))
 	if fighter.has_meta("rallied"):
 		var rally_gain := float(fighter.get_meta("rallied_ap", RALLY_AP))
 		fighter.remove_meta("rallied")
@@ -1818,10 +1834,10 @@ func _ai_pick_target(fighter: Combatant) -> Combatant:
 
 
 func _ai_has_push(fighter: Combatant) -> bool:
-	for move in Moves.attacks(fighter.class_id):
+	for move in Moves.attacks_of(fighter):
 		if float(move.get("knockback", 0.0)) > 0.0:
 			return true
-	for art in Moves.arts(fighter.class_id):
+	for art in Moves.arts_of(fighter):
 		if float(art.get("knockback", 0.0)) > 0.0:
 			return true  # found or not: the AI may use it
 	return false
@@ -2034,7 +2050,7 @@ func _ai_choose_moves(fighter: Combatant, target: Combatant, budget: float) -> A
 	for i in _moves.size():
 		if battle_menu.move_usable[i]:
 			options.append([[i], float(_moves[i]["cost"]), _moves[i]])
-	for art in Moves.arts(fighter.class_id):
+	for art in Moves.arts_of(fighter):
 		if art.has("needs_token") and not fighter.tokens.has(art["needs_token"]):
 			continue
 		if int(art.get("needs_marks", 0)) > target.marks:
@@ -5644,34 +5660,46 @@ func _resolve_strike() -> void:
 		elif (s.reaction == Reaction.DEFEND or (s.parry_defends and not can_parry)) and can_block:
 			_count("defends")
 			var share := defend_share(target, s.skill == Skills.Kind.SMASH)
-			var taken := _hurt(target, ceili(damage * share), true, "%s: %s" % [s.enemy.display_name, skill_name], s.enemy, skill_name)
+			var rec_share := 0.0
+			if SkillPaths.has(target, "guardians_poise"):
+				rec_share += 0.35
+			if Equipment.has_passive(target, "defend_rally"):
+				rec_share += 0.35
+			rec_share = minf(rec_share, 0.70)
+			var taken := _hurt(target, damage, rec_share > 0.0, "%s: %s" % [s.enemy.display_name, skill_name], s.enemy, skill_name, share, rec_share)
 			if playtest:
 				playtest.defended(s.enemy, skill_name)
 			_popup(target, str(taken), Color(0.6, 0.8, 1.0))
 			target.animate("defend")
 			SpellFx.enemy_hit(self, s.enemy, target, s.def.color(), heavy_blow, "defend")
 			BattleSounds.party_hit(s.enemy, s.def, heavy_blow, "defend")
+			_apply_thorn_plate(target, s.enemy, lines)
 			var guard_note := " Guard broken!" if s.skill == Skills.Kind.SMASH else ""
-			lines.append("%s defended:%s -%d HP (recoverable)" % [target.display_name, guard_note, taken])
+			var rec_note := " (%d%% recoverable)" % roundi(rec_share * 100.0) if rec_share > 0.0 else ""
+			lines.append("%s defended:%s -%d HP%s" % [target.display_name, guard_note, taken, rec_note])
 		else:
-			var taken := _hurt(target, damage, false, "%s: %s" % [s.enemy.display_name, skill_name], s.enemy, skill_name)
-			_popup(target, str(taken), Color(1.0, 0.4, 0.3))
+			var missed_parry_here := s.reaction == Reaction.PARRY_MISSED and can_parry
+			var hit_amt := ceili(damage * parry_miss_damage_mult) if missed_parry_here else damage
+			var taken := _hurt(target, hit_amt, false, "%s: %s" % [s.enemy.display_name, skill_name], s.enemy, skill_name)
+			_popup(target, "OPEN! %d" % taken if missed_parry_here else str(taken), Color(1.0, 0.3, 0.25) if missed_parry_here else Color(1.0, 0.4, 0.3))
 			if taken > 0:
 				SpellFx.enemy_hit(self, s.enemy, target, s.def.color(), heavy_blow, "hit")
 				BattleSounds.party_hit(s.enemy, s.def, heavy_blow, "hit")
 			if _avoidable_hit(s.enemy, s.def, s.mods, target, s.targets):
 				avoidable.append(target)
-			if s.reaction == Reaction.PARRY_MISSED and can_parry:
+			if missed_parry_here:
 				parry_missed = true
 				_count("parries_too_early")
 				_push_back(target, parry_miss_push)
 			var extra := ""
-			if float(mod.get("mult", 1.0)) > 1.0:
+			if missed_parry_here:
+				extra = " (open guard!)"
+			elif float(mod.get("mult", 1.0)) > 1.0:
 				extra = " (overlap: double damage)"
 			elif float(mod.get("mult", 1.0)) < 1.0:
 				extra = " (shared)"
 			lines.append("%s's %s hits %s for %d!%s%s" % [s.enemy.display_name, skill_name, target.display_name, taken,
-					extra, _absorb_note(damage, taken)])
+					extra, _absorb_note(hit_amt, taken)])
 		if final_hit and s.def.launch > 0.0 and not target.is_down:
 			thrown.append(target)
 		if final_hit and s.def.pull > 0.0 and not target.is_down:
@@ -5724,14 +5752,19 @@ func _resolve_strike() -> void:
 			s.enemy.timeline_penalty += stagger_push
 			lines.append("%s is knocked back" % s.enemy.display_name)
 		lines.append(_grow_max_ap(parry_max_ap_gain, s.targets[0]))
+		var spark_paid := false
 		for target in s.targets:
 			_path_parry(target)
+			_apply_thorn_plate(target, s.enemy, lines)
+			if not spark_paid and Equipment.has_passive(target, "parry_spark"):
+				spark_paid = true
+				ap = minf(ap + 6.0, current_max_ap)
+				_popup(target, "PARRY +6 AP", Color(0.95, 0.82, 0.35))
 		for target in s.targets:
 			if target.climbs() and target.statuses.has("provoking") and not target.is_down:
 				lines.append(_give_token(target, "Rush", "Provoke Parry"))
 	if parry_missed:
-		ap = 0.0
-		lines.append("Parry too early! Turn delayed, AP lost")
+		lines.append("Parry too early! Open guard, turn delayed")
 		for target in s.targets:
 			if target.climbs() and target.can_parry:
 				var slip := _monk_slip(target)
@@ -5863,7 +5896,7 @@ static func luck_perfect_bonus(attacker: Combatant) -> float:
 const KEEN_EDGE_BONUS := 0.10
 const IRON_BRACE_RADIUS := 3.0
 const IRON_BRACE_SHARE := 0.75
-const UNSHAKEN_SMASH_SHARE := 0.25
+const UNSHAKEN_SMASH_SHARE := 0.45
 const RAMPART_SHARE := 0.7
 const RAMPART_HALF_ANGLE := 60.0
 const RENT_BONUS := 0.05
@@ -5883,6 +5916,10 @@ const UNYIELDING_ABOVE := 0.25
 const LAST_BASTION_SHARE := 0.5
 const MOMENTUM_STEP := 0.05
 const MOMENTUM_MAX := 0.40
+## Repeating the exact same Art more than once in one combo bar deals 15% less;
+## chaining a single-hit Art after an earlier move deals 15% more.
+const REPEAT_ART_PENALTY := 0.15
+const COMBO_FINISHER_BONUS := 0.15
 const EXECUTIONER_BELOW := 0.30
 const EXECUTIONER_BONUS := 0.30
 const SUNDER_SHARE := 0.25
@@ -5934,15 +5971,30 @@ static func hit_damage(attacker: Combatant, target: Combatant, move: Dictionary,
 	# (No stats on the enchanter (the Boss Rush): the hit's own power.)
 	var ench_power := enchanter.power(true) if enchanter != null and enchanter.magic >= 0 else attacker.power(true)
 	var ench_magic := ench_power * mult * ench
-	var phys_after := phys * 50.0 / (50.0 + target.defence) if target.defence > 0 else phys
-	var mag_after := (own_magic + ench_magic) * 50.0 / (50.0 + target.resistance) if target.resistance > 0 else own_magic + ench_magic
+	var denom := Combatant.MITIGATION_DENOM
+	var phys_after := phys * denom / (denom + target.defence) if target.defence > 0 else phys
+	var mag_after := (own_magic + ench_magic) * denom / (denom + target.resistance) if target.resistance > 0 else own_magic + ench_magic
 	return maxi(ceili(phys_after + mag_after), 1)
 
 
 ## A party member loses HP, recorded for the play-test report.
 ## Returns the HP actually lost (after barriers and shields).
+func _apply_thorn_plate(target: Combatant, enemy: Combatant, lines: PackedStringArray) -> void:
+	if target == null or enemy == null or enemy.is_down or target.is_down:
+		return
+	if not Equipment.has_passive(target, "thorn_plate") or target.defence <= 0:
+		return
+	if enemy.gap_to(target) > 3.8:
+		return
+	var thorn := maxi(ceili(target.defence * 0.25), 1)
+	var dealt := enemy.take_damage(thorn, false)
+	if dealt > 0:
+		_popup(enemy, "THORN %d" % dealt, Color(0.85, 0.72, 0.45))
+		lines.append("%s's Ironwood Cuirass reflects %d damage!" % [target.display_name, dealt])
+
+
 func _hurt(member: Combatant, amount: int, recoverable: bool, source: String,
-		enemy: Combatant = null, skill_name: String = "") -> int:
+		enemy: Combatant = null, skill_name: String = "", defend_mult: float = 1.0, recoverable_share: float = -1.0) -> int:
 	var was_down := member.is_down
 	if enemy != null and enemy.boss and boss_damage_mult != 1.0:
 		amount = ceili(amount * boss_damage_mult)
@@ -5950,11 +6002,23 @@ func _hurt(member: Combatant, amount: int, recoverable: bool, source: String,
 		amount = maxi(ceili(amount * 0.85), 1)
 	# Defence / Resistance (the Prologue party; 0 elsewhere).
 	var skill: EnemySkill = enemy.loaded_def if enemy != null else null
-	amount = member.mitigate_share(amount, skill.share() if skill != null else 0.0)
-	amount = _path_guard(member, amount)
-	amount = _path_last_stands(member, amount)
+	var post_mit := member.mitigate_share(amount, skill.share() if skill != null else 0.0)
+	if post_mit > 0 and Equipment.has_passive(member, "first_guard") and not member.has_meta("first_guard_used"):
+		member.set_meta("first_guard_used", true)
+		post_mit = maxi(ceili(post_mit * 0.85), 1)
+		_popup(member, "FIRST GUARD", Color(0.65, 0.85, 1.0))
+	# Combine percentage guard layers (Defend, Brace, Skill Path auras) and floor
+	# stacked reductions at 35% of post-mitigation damage so Wyr can't stack to near-0.
+	var p_share := _path_guard_share(member)
+	var b_share := 0.5 if member.statuses.has("brace") else 1.0
+	var layers := (1 if defend_mult < 0.999 else 0) + (1 if p_share < 0.999 else 0) + (1 if b_share < 0.999 else 0)
+	var combined_share := defend_mult * p_share * b_share
+	if layers >= 2:
+		combined_share = maxf(combined_share, MIN_STACKED_GUARD_SHARE)
+	amount = maxi(ceili(post_mit * combined_share), 1) if (combined_share < 0.999 and post_mit > 0) else post_mit
+	amount = _path_last_stands(member, amount, true)
 	var had_barrier := member.statuses.has("arcane_barrier")
-	var taken := member.take_damage(amount, recoverable)
+	var taken := member.take_damage(amount, recoverable, false, recoverable_share)
 	if member.has_meta("failsafe_barrier_pending"):
 		member.remove_meta("failsafe_barrier_pending")
 		if not member.is_down:
@@ -6006,9 +6070,12 @@ func defend_share(target: Combatant, smash: bool) -> float:
 ## Skill Paths: a guard's protection on an ally being hit. Iron Brace: a
 ## Braced guard cuts it 25% for allies within 3 m. Rampart: allies in the
 ## 120° cone behind the planted shield take 30% less.
-func _path_guard(member: Combatant, amount: int) -> int:
-	if member.team != Combatant.Team.PARTY or amount <= 0:
-		return amount
+const MIN_STACKED_GUARD_SHARE := 0.35
+
+
+func _path_guard_share(member: Combatant) -> float:
+	if member.team != Combatant.Team.PARTY:
+		return 1.0
 	var share := 1.0
 	if SkillPaths.has(member, "rooted_focus") and member.focus >= 3:
 		share *= 0.85
@@ -6027,6 +6094,13 @@ func _path_guard(member: Combatant, amount: int) -> int:
 			share *= SWORN_SHIELD_SHARE  # (Sworn Shield: always)
 	if has_harmony and _has_enchant(member):
 		share *= SWORN_SHIELD_SHARE  # (Old Mind Harmony: global while Enchanted)
+	return share
+
+
+func _path_guard(member: Combatant, amount: int) -> int:
+	if member.team != Combatant.Team.PARTY or amount <= 0:
+		return amount
+	var share := _path_guard_share(member)
 	return maxi(ceili(amount * share), 1) if share < 1.0 else amount
 
 
@@ -6034,10 +6108,10 @@ func _path_guard(member: Combatant, amount: int) -> int:
 ## Wyr, above 25% HP, is left at 1 HP instead (once a fight). Last Bastion:
 ## Wyr steps in for an ally and takes the hit at half damage (once a
 ## fight). Returns what the one hit now takes.
-func _path_last_stands(member: Combatant, amount: int) -> int:
+func _path_last_stands(member: Combatant, amount: int, already_braced: bool = false) -> int:
 	if member.team != Combatant.Team.PARTY or member.is_down or member.cannot_fall or member.statuses.has("arcane_barrier"):
 		return amount
-	var braced := member.statuses.has("brace")
+	var braced := (not already_braced) and member.statuses.has("brace")
 	var effective := ceili(amount * 0.5) if braced else amount
 	if effective < member.hp + member.shield:
 		return amount
@@ -6957,7 +7031,7 @@ func _open_commands() -> void:
 		# (Holy Light reaches far, but costs 30 AP)?
 		var reachable := false
 		for enemy in _standing(enemies):
-			for move in Moves.attacks(controlled.class_id):
+			for move in Moves.attacks_of(controlled):
 				if _can_target(controlled, enemy, move):
 					reachable = true
 		note = "not enough AP" if reachable else "no enemy in reach"
@@ -7119,7 +7193,7 @@ func _windup_on() -> bool:
 
 ## True if any of the fighter's attacks reaches this enemy from where it stands.
 func _windup_reaches(fighter: Combatant, target: Combatant) -> bool:
-	for move in Moves.attacks(fighter.class_id):
+	for move in Moves.attacks_of(fighter):
 		if _can_target(fighter, target, move):
 			return true
 	return false
@@ -7138,7 +7212,7 @@ func _can_lock_pose(member: Combatant) -> bool:
 
 
 func _windup_lock_in_range(fighter: Combatant, target: Combatant, margin := 0.0) -> bool:
-	for move in Moves.attacks(fighter.class_id):
+	for move in Moves.attacks_of(fighter):
 		if move.get("marked_any_range", false) and target.marks > 0:
 			return true
 		var move_reach := _move_reach(fighter, move)
@@ -7293,7 +7367,7 @@ func _choose_attack_target() -> void:
 	var first := _attack_target()
 	var choices: Array[Combatant] = []
 	for enemy in _standing(enemies):
-		for move in Moves.attacks(controlled.class_id).filter(_affordable):
+		for move in Moves.attacks_of(controlled).filter(_affordable):
 			if _can_target(controlled, enemy, move):
 				choices.append(enemy)
 				break
@@ -7317,7 +7391,7 @@ func _choose_attack_target() -> void:
 
 func _open_combo_bar(target: Combatant = null) -> void:
 	_combo_target = target if target != null else _attack_target()
-	_moves = Moves.attacks(controlled.class_id)
+	_moves = Moves.attacks_of(controlled)
 	var doubled := controlled.statuses.has("arcane_cost")
 	var usable: Array[bool] = []
 	var notes: PackedStringArray = []
@@ -7431,7 +7505,7 @@ func _update_answer_tags() -> void:
 
 
 func _art_named(art_name: String) -> Dictionary:
-	for art in Moves.arts(controlled.class_id):
+	for art in Moves.arts_of(controlled):
 		if art["name"] == art_name:
 			return art
 	return {}
@@ -7447,6 +7521,8 @@ func _move_answer(move: Dictionary, target: Combatant) -> Array:
 	var pierces := effect == Moves.Effect.PIERCE or int(last.get("effect", Moves.Effect.NONE)) == Moves.Effect.PIERCE
 	var who := target.display_name
 	if target.stance == Skills.Kind.COUNTER:
+		if move.get("breaks_counter", false) or move.get("_blade_oath", false):
+			return ["BREAKS COUNTER", Answer.GOOD, "Shatters %s's Counter stance without triggering its counter-swing." % who]
 		return ["COUNTER: PARRY IT", Answer.WARN, "%s is in Counter stance: your first hit is caught and it swings back. Press the hit key as it swings to break the stance (+%d%% for the rest of the combo); miss and you're countered, combo over. Or Wait it out." % [who, roundi(counter_broken_bonus * 100.0)]]
 	if target.stance == Skills.Kind.DEFENSE and not _guard_breaks_in_bar:
 		if effect == Moves.Effect.BREAK:
@@ -7766,13 +7842,14 @@ func _refresh_next_costs() -> void:
 ## plays, so they can reveal themselves); otherwise only known ones merge,
 ## and undiscovered recipes stay a surprise.
 func _parse_combo(with_unknown: bool) -> Array:
-	var arts: Array = Moves.arts(controlled.class_id).filter(
+	var arts: Array = Moves.arts_of(controlled).filter(
 			func(art): return (with_unknown or ArtsBook.known(controlled.class_id, art["name"])) \
 					and (not art.has("needs_token") or controlled.tokens.has(art["needs_token"])))
 	arts.sort_custom(func(x, y): return (x["recipe"] as Array).size() > (y["recipe"] as Array).size())
 	var names: Array = battle_menu.combo.map(func(k): return _moves[k]["name"])
 	var groups: Array = []
 	var i := 0
+	var seen_arts := {}
 	# Marks on the target that Arts in this bar can still spend (Thousand
 	# Cuts needs 2 and spends them, so 2 Marks allow only one).
 	var marks_left := _combo_target.marks if _combo_target != null else 0
@@ -7794,6 +7871,13 @@ func _parse_combo(with_unknown: bool) -> Array:
 				length = recipe.size()
 				marks_left -= int(art.get("needs_marks", 0))
 				break
+		if length > 1:
+			var art_key := String(move["name"])
+			if seen_arts.has(art_key):
+				move["_repeat_art"] = true
+			seen_arts[art_key] = int(seen_arts.get(art_key, 0)) + 1
+			if i > 0 and (move["hits"] as Array).size() == 1:
+				move["_combo_finisher_bonus"] = true
 		if length > 1 and int(move.get("timing", 0)) == Moves.TimingType.CODE:
 			move["code"] = Moves.spell_code(names.slice(i, i + length))  # the bar's order
 		groups.append({"start": i, "length": length, "move": move})
@@ -7972,7 +8056,7 @@ func _crosses_lock(start: int, length: int) -> bool:
 
 
 func _art_length(art_name: String) -> int:
-	for art in Moves.arts(controlled.class_id):
+	for art in Moves.arts_of(controlled):
 		if art["name"] == art_name:
 			return (art["recipe"] as Array).size()
 	return 1
@@ -7984,7 +8068,7 @@ func _remove_last_move() -> void:
 	battle_menu.combo.pop_back()
 	for lock in _combo_locks.keys():
 		var art_len := 0
-		for art in Moves.arts(controlled.class_id):
+		for art in Moves.arts_of(controlled):
 			if art["name"] == _combo_locks[lock]:
 				art_len = (art["recipe"] as Array).size()
 		if lock + art_len > battle_menu.combo.size():
@@ -8038,7 +8122,7 @@ func _arts_list_input(up: bool, down: bool, confirm: bool, back: bool, toggle: b
 
 
 func _add_art(row: int) -> void:
-	var art: Dictionary = Moves.arts(controlled.class_id)[int(battle_menu.arts[row]["index"])]
+	var art: Dictionary = Moves.arts_of(controlled)[int(battle_menu.arts[row]["index"])]
 	var indices: Array = []
 	var cost := 0.0
 	for move_name in art["recipe"]:
@@ -8074,7 +8158,7 @@ func _add_art(row: int) -> void:
 func _update_arts_list() -> void:
 	var rows: Array = []
 	var names: Array = battle_menu.combo.map(func(k): return _moves[k]["name"])
-	var all := Moves.arts(controlled.class_id)
+	var all := Moves.arts_of(controlled)
 	var hidden := 0
 	var hidden_sizes := {}  # recipe length -> how many hidden
 	var hidden_notes: PackedStringArray = []  # "four-move, 35 AP (needs bar 50)"
@@ -8147,11 +8231,11 @@ func _update_arts_list() -> void:
 ## The recipe of a pushing Art this fighter hasn't discovered, if it has no
 ## push it already knows (a basic move or a known Art); "" otherwise.
 func _push_recipe(fighter: Combatant) -> String:
-	for move in Moves.attacks(fighter.class_id):
+	for move in Moves.attacks_of(fighter):
 		if float(move.get("knockback", 0.0)) > 0.0:
 			return ""
 	var unknown := ""
-	for art in Moves.arts(fighter.class_id):
+	for art in Moves.arts_of(fighter):
 		if float(art.get("knockback", 0.0)) <= 0.0:
 			continue
 		if ArtsBook.known(fighter.class_id, art["name"]):
@@ -8167,7 +8251,7 @@ func _hidden_note(art: Dictionary) -> String:
 	var words := {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven"}
 	var recipe: Array = art["recipe"]
 	var cost := 0
-	var basics := Moves.attacks(controlled.class_id)
+	var basics := Moves.attacks_of(controlled)
 	for move_name in recipe:
 		for m in basics:
 			if m["name"] == move_name:
@@ -8196,7 +8280,7 @@ func _built_from_known(art: Dictionary) -> String:
 	if not art.has("recipe_text"):
 		return ""
 	var parts := String(art["recipe_text"]).split(" + ")
-	var art_names := Moves.arts(controlled.class_id).map(func(x): return x["name"])
+	var art_names := Moves.arts_of(controlled).map(func(x): return x["name"])
 	var has_art := false
 	for part in parts:
 		if art_names.has(part):
@@ -8216,7 +8300,7 @@ const HINT_MIN_RIGHT := 2
 func _learn_art_hints(names: Array) -> void:
 	var cls := _exec_attacker.class_id
 	var best_news := ""
-	for art in Moves.arts(cls):
+	for art in Moves.arts_of(_exec_attacker):
 		var recipe: Array = art["recipe"]
 		var n := recipe.size()
 		if n < 2 or ArtsBook.known(cls, art["name"]):
@@ -8329,7 +8413,7 @@ func _plan_slot(move: Dictionary) -> Dictionary:
 			hits.insert(hits.size() - 1, float(hits[0]) * agility_hit_share)
 			times.insert(times.size() - 1, (before + last) / 2.0)
 	if String(move["name"]) == "Double Slash" and times.is_empty() and SkillPaths.has(controlled, "clean_cuts"):
-		hits.append(CLEAN_CUTS_HIT)  # (Clean Cuts: a third, lighter hit)
+		hits = [0.85, 0.85, 0.70]  # (Clean Cuts: 3 fast lighter hits for Momentum & Max AP)
 	if move.get("random_timing", false) and hits.size() == 1:
 		# Assassin: the hit comes at a random moment. The first move of a
 		# combo always lands in the middle or late part, so the opener is
@@ -8716,6 +8800,7 @@ func _update_combo(delta: float) -> void:
 		elif not untimed:
 			_slot_flawless = false
 		if _exec_hits_done == hits.size():
+			_exec_attacker.set_meta("first_turn_done", true)
 			for el_tag in _move_elements(entry["move"]):
 				_combo_elements[el_tag] = true
 			if SkillPaths.has(_exec_attacker, "spellweave") and not _exec_attacker.get_meta("spellweave_used", false) and entry["move"].has("recipe"):
@@ -8742,6 +8827,11 @@ func _update_combo(delta: float) -> void:
 					entry["timing"] if _special_hit(entry, _exec_hits_done - 1) else -1, "")
 			if kind_name != "":
 				_count(kind_name)
+			if int(entry["timing"]) == Moves.TimingType.CODE and Equipment.has_passive(_exec_attacker, "spark_conductor"):
+				var sc_before := ap
+				ap = minf(ap + 3.0, current_max_ap)
+				if ap - sc_before >= 0.5:
+					_popup(_exec_attacker, "+%d AP" % roundi(ap - sc_before), Color(0.55, 0.85, 1.0))
 			if int(entry["timing"]) == Moves.TimingType.CODE and SkillPaths.has(_exec_attacker, "quick_cast") \
 					and not _exec_attacker.get_meta("quick_cast_used", false) and (entry["move"].get("recipe", []) as Array).size() >= 3:
 				_exec_attacker.set_meta("quick_cast_used", true)
@@ -8977,7 +9067,7 @@ func _token_plan(fighter: Combatant, move: Dictionary) -> Dictionary:
 	if not fighter.climbs() or not (move.has("grants") or move.has("consumes") or move.has("contains") or move.get("climb", false)):
 		return {}
 	var arts := {}
-	for art in Moves.arts(fighter.class_id):
+	for art in Moves.arts_of(fighter):
 		arts[art["name"]] = art
 	var held: Dictionary = fighter.tokens.duplicate()
 	var used := [0]
@@ -9157,6 +9247,8 @@ func _tick_focus(world_delta: float) -> void:
 			member.focus_clock = 0.0
 			member.focus_walked += moved
 			var walk_lim := 3.5 if SkillPaths.has(member, "rooted_focus") else focus_walk_meters
+			if Equipment.has_passive(member, "focus_keeper"):
+				walk_lim *= 2.0
 			while member.focus_walked >= walk_lim:
 				member.focus_walked -= walk_lim
 				if member.focus > 0:
@@ -9275,9 +9367,9 @@ func _path_move(attacker: Combatant, move: Dictionary) -> Dictionary:
 	if attacker.team != Combatant.Team.PARTY:
 		return move
 	var name := String(move["name"])
-	if name == "Smash" and SkillPaths.has(attacker, "heavy_hand"):
+	if SkillPaths.has(attacker, "heavy_hand") and (name == "Smash" or (int(move.get("kind", Skills.Kind.ATTACK)) == Skills.Kind.SMASH and float(move.get("knockback", 0.0)) > 0.0)):
 		move = move.duplicate()
-		move["knockback"] = HEAVY_HAND_PUSH
+		move["knockback"] = maxf(HEAVY_HAND_PUSH, float(move.get("knockback", 0.0)) + 2.0)
 		move["knockback_unguarded"] = false
 	elif name == "Guard Strike" and SkillPaths.has(attacker, "holdfast"):
 		move = move.duplicate()
@@ -10079,7 +10171,11 @@ func _resolve_combo_hit(attacker: Combatant, target: Combatant, move: Dictionary
 	target.set_meta("hit_power", 1.5 + float(move.get("knockback", 0.0)) + (3.0 if move.get("finisher", false) else 0.0))
 	var move_name: String = move["name"]
 
-	if target.stance == Skills.Kind.COUNTER and _menu_mode == BattleMenu.Mode.EXECUTING \
+	if target.stance == Skills.Kind.COUNTER and move.get("breaks_counter", false):
+		target.stance = Skills.NONE
+		_popup(target, "COUNTER BROKEN!", Color(1.0, 0.85, 0.4))
+		_count("counter_breaks")
+	elif target.stance == Skills.Kind.COUNTER and _menu_mode == BattleMenu.Mode.EXECUTING \
 			and attacker == _exec_attacker and _counter_from == null and move.get("_blade_oath", false):
 		_popup(target, "NO COUNTER (BLADE OATH)", Color(1.0, 0.85, 0.4))
 		_count("blade_oath_uncountered")
@@ -10179,6 +10275,22 @@ func _resolve_combo_hit(attacker: Combatant, target: Combatant, move: Dictionary
 		multiplier *= 1.0 + staggered_bonus
 	if target.statuses.has("rent"):
 		multiplier *= 1.0 + RENT_BONUS * int(target.get_meta("rent_stacks", 0))  # (Rending Thrust)
+	if Equipment.has_passive(attacker, "bleed_edge") and (target.statuses.has("rent") or target.burn_turns > 0 or target.statuses.has("chilled")):
+		multiplier *= 1.10
+	if Equipment.has_passive(attacker, "heavy_cleave") and int(move.get("kind", Skills.Kind.ATTACK)) == Skills.Kind.SMASH:
+		multiplier *= 1.12
+	if Equipment.has_passive(attacker, "finisher_grit") and move.has("recipe") and (move["hits"] as Array).size() == 1:
+		multiplier *= 1.10
+	if Equipment.has_passive(attacker, "ambush_edge") and not attacker.get_meta("first_turn_done", false):
+		multiplier *= 1.12
+	if Equipment.has_passive(attacker, "spark_conductor") and int(move.get("timing", 0)) == Moves.TimingType.CODE:
+		multiplier *= 1.10
+	if float(move.get("oathblade_scale", 0.0)) > 0.0 and _combo_perfects > 0:
+		multiplier *= 1.0 + minf(float(move["oathblade_scale"]) * float(_combo_perfects), 0.24)
+	if move.get("_combo_finisher_bonus", false):
+		multiplier *= 1.0 + COMBO_FINISHER_BONUS
+	if move.get("_repeat_art", false):
+		multiplier *= 1.0 - REPEAT_ART_PENALTY
 	if SkillPaths.has(attacker, "executioner") and target.team == Combatant.Team.ENEMY \
 			and target.hp < target.max_hp * EXECUTIONER_BELOW:
 		multiplier *= 1.0 + EXECUTIONER_BONUS  # (Executioner)
@@ -10198,7 +10310,7 @@ func _resolve_combo_hit(attacker: Combatant, target: Combatant, move: Dictionary
 	_add_threat(target, attacker, dealt)
 	if _fill_stagger(attacker, target, dealt, move):
 		note = "Staggered!"
-	elif SkillPaths.has(attacker, "sunder") and String(move["name"]) in ["Smash", "Crusader's Edge"] \
+	elif SkillPaths.has(attacker, "sunder") and (String(move["name"]) in ["Smash", "Crusader's Edge"] or int(move.get("kind", Skills.Kind.ATTACK)) == Skills.Kind.SMASH) \
 			and not move.get("_not_last", false) and _sunder(target):
 		note = "Staggered!"
 	if playtest:
@@ -10260,6 +10372,24 @@ func _resolve_combo_hit(attacker: Combatant, target: Combatant, move: Dictionary
 			moved.y = 0.0
 			attacker.global_position += moved
 			_keep_in_arena(attacker)
+	if float(move.get("pull_inward", 0.0)) > 0.0 and not target.is_down and not target.anchored \
+			and _combo_target != null and target != _combo_target and not _combo_target.is_down:
+		var to_center := _combo_target.global_position - target.global_position
+		to_center.y = 0.0
+		var dist := to_center.length()
+		if dist > 1.35:
+			var step_in := minf(float(move["pull_inward"]) * target.knockback_taken, dist - 1.25)
+			var pull_dir := to_center / dist
+			for _pi in 4:
+				target.global_position += pull_dir * (step_in / 4.0)
+				_keep_in_arena(target)
+	if not move.get("_not_last", false) and not attacker.is_down:
+		if int(move.get("self_brace", 0)) > 0:
+			if not attacker.statuses.has("brace"):
+				attacker.add_status("brace", int(move["self_brace"]), attacker)
+				_popup(attacker, "BRACED", Moves.TEAL)
+		if float(move.get("self_knockback", 0.0)) > 0.0:
+			_knock_away(attacker, target.global_position, float(move["self_knockback"]))
 	if move.get("pin", false) and not target.is_down and target.team == Combatant.Team.ENEMY:
 		# Arrow Rain: rooted until its own next turn starts.
 		if not target.statuses.has("pinned"):
@@ -10278,7 +10408,8 @@ func _resolve_combo_hit(attacker: Combatant, target: Combatant, move: Dictionary
 		if stacks > 1:
 			_popup(target, "BURN x%d" % target.burn_stacks, Color(1.0, 0.5, 0.2))
 		var echo_burn := 1 if (SkillPaths.has(attacker, "elemental_echo") and _move_elements(move).size() >= 2) else 0
-		target.burn_turns = int(move.get("burn_turns", 2)) + echo_burn
+		var lens_burn := 1 if Equipment.has_passive(attacker, "ember_extension") else 0
+		target.burn_turns = int(move.get("burn_turns", 2)) + echo_burn + lens_burn
 		_count("burns")
 	if float(move.get("expose", 0.0)) > 0.0 and not target.is_down and target.team == Combatant.Team.ENEMY:
 		# Exposing Shot: everyone hits it harder until its own next turn starts.
@@ -10290,7 +10421,8 @@ func _resolve_combo_hit(attacker: Combatant, target: Combatant, move: Dictionary
 		# Frost / Blizzard: half walking speed until its own next turn starts.
 		if not target.statuses.has("chilled"):
 			_popup(target, "CHILLED", Color(0.6, 0.85, 1.0))
-		target.add_status("chilled", 1, target)
+		var chill_turns := 1 + (1 if Equipment.has_passive(attacker, "ember_extension") else 0)
+		target.add_status("chilled", chill_turns, target)
 		if SkillPaths.has(attacker, "permafrost_chill"):
 			target.set_meta("permafrost", true)
 		_count("chills")
@@ -10368,7 +10500,8 @@ func _fill_stagger(attacker: Combatant, target: Combatant, dealt: int, move: Dic
 			_popup(target, "NOT HEAD-ON", Color(0.7, 0.7, 0.75))
 		return false
 	var voltaic := 1.25 if (SkillPaths.has(attacker, "voltaic_surge") and _move_elements(move).has("lightning")) else 1.0
-	target.stagger_fill += dealt * (stagger_heavy_mult if heavy_move(move) else 1.0) * float(move.get("stagger_mult", 1.0)) * voltaic
+	var cleave_stagger := 1.20 if (Equipment.has_passive(attacker, "heavy_cleave") and int(move.get("kind", Skills.Kind.ATTACK)) == Skills.Kind.SMASH) else 1.0
+	target.stagger_fill += dealt * (stagger_heavy_mult if heavy_move(move) else 1.0) * float(move.get("stagger_mult", 1.0)) * voltaic * cleave_stagger
 	if target.stagger_fill < target.stagger_need(def):
 		return false
 	_stagger(target)
@@ -10494,7 +10627,7 @@ func _can_target(fighter: Combatant, enemy: Combatant, move: Dictionary) -> bool
 ## check_cost: only count attacks the party can pay for right now (off
 ## mid-combo, when the moves are already paid).
 func _attack_target(check_cost: bool = true) -> Combatant:
-	var attacks: Array[Dictionary] = Moves.attacks(controlled.class_id)
+	var attacks: Array[Dictionary] = Moves.attacks_of(controlled)
 	if check_cost:
 		attacks = attacks.filter(_affordable)
 	var normal: Array[Dictionary] = attacks.filter(func(m): return float(m["reach"]) < 0.0)
@@ -10522,7 +10655,7 @@ func _attack_target(check_cost: bool = true) -> Combatant:
 func _can_play_on(fighter: Combatant, target: Combatant) -> bool:
 	if target == null or target.is_down:
 		return false
-	for move in Moves.attacks(fighter.class_id).filter(_affordable):
+	for move in Moves.attacks_of(fighter).filter(_affordable):
 		if _can_target(fighter, target, move):
 			return true
 	return false
@@ -11578,7 +11711,7 @@ func _controls_hint() -> String:
 		BattleMenu.Mode.COMBO:
 			if battle_menu.arts_focus:
 				return Keybinds.fill("{up} / {down}: choose Art     {confirm} / Enter: add it     {swap} / {cancel}: back to moves")
-			var arts_hint := Keybinds.fill("     {swap}: Arts list") if not Moves.arts(controlled.class_id).is_empty() else ""
+			var arts_hint := Keybinds.fill("     {swap}: Arts list") if not Moves.arts_of(controlled).is_empty() else ""
 			return Keybinds.fill("{up} / {down}: choose move     {confirm} / Enter: add     {cancel} / Backspace: remove last     {begin}: begin") + arts_hint
 		BattleMenu.Mode.SKILLS:
 			var what := "item" if not _skills.is_empty() and _skills[0].get("item", false) else "Ability"

@@ -310,12 +310,15 @@ func _draw() -> void:
 	var now_st := FieldState.stats_of(member_index, class_id)
 	var with_st := now_st
 	var desc := ""
+	var passive_line := ""
 	if mode == "items" and not list.is_empty():
 		var id: String = list[item_index]
 		with_st = stats_with(row_now, id)
 		desc = String(Equipment.item(id).get("desc", "")) if id != "" else ""
+		passive_line = Equipment.passive_text(id) if id != "" else ""
 	elif in_slot(row_now) != "":
 		desc = String(Equipment.item(in_slot(row_now)).get("desc", ""))
+		passive_line = Equipment.passive_text(in_slot(row_now))
 	var active_label := String(names[member_index]).to_upper() if member_index < names.size() else "WYR"
 	_text(font, active_label, Vector2(rx, p.position.y + 116), 14, GOLD.darkened(0.1))
 	var ry := p.position.y + 150.0
@@ -329,8 +332,12 @@ func _draw() -> void:
 		if not is_equal_approx(float(a), float(b)):
 			_text(font, "->  " + fmt % b, Vector2(vx + 50, ry), 17, UP if float(b) > float(a) else DOWN)
 		ry += 30.0
+	var text_y := ry + 16
+	if passive_line != "":
+		var used_lines := _wrapped(font, passive_line, Vector2(rx, text_y), col_w - 20, 15, Color(0.45, 0.88, 0.82))
+		text_y += used_lines * 20 + 8
 	if desc != "":
-		_wrapped(font, desc, Vector2(rx, ry + 20), col_w - 20, 15, Color(0.72, 0.74, 0.8))
+		_wrapped(font, desc, Vector2(rx, text_y), col_w - 20, 15, Color(0.72, 0.74, 0.8))
 	if message != "":
 		var mc := DOWN if message_bad else UP
 		if message_bad and _flash > 0.0 and int(_flash * 12.0) % 2 == 0:

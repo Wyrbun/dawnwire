@@ -2350,7 +2350,7 @@ func _build_bandit_camp() -> void:
 	# Bandit Chief's Pavilion Tent & Captain's Strongbox in the SW corner (-20.8, 0, 9.2).
 	_bandit_tent(Vector3(-20.8, 0.0, 9.2), 90.0, Color(0.48, 0.16, 0.16), 1.35)
 	Props.lantern(self, Vector3(-17.8, 0.0, 6.4), 1.9)
-	_chest("fields_bandit_chief_chest", Vector3(-18.6, 0.0, 12.8), 90.0, {"marks": 180, "pouch": {"Ether": 1}})
+	_chest("fields_bandit_chief_chest", Vector3(-18.6, 0.0, 12.8), 90.0, {"item": "outlaw_talisman", "marks": 90})
 
 	# --- Perimeter Framing: Grounded Rocky Hollow Bluffs (leaving East Z = -2.5..+6.5 clear) ---
 	for r_edge: Array in [

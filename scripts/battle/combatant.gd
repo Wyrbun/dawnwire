@@ -58,7 +58,7 @@ var cancels_taken := 0
 @export var attack_power: int = 12
 ## (Thiago, 5 Dec) Strength powers weapon hits and Magic spells; -1: the
 ## attack power (enemies, the Boss Rush). Defence and Resistance cut weapon
-## and spell damage taken (x 50 / (50 + it)); Luck adds to Perfect hits.
+## and spell damage taken (x 65 / (65 + it)); Luck adds to Perfect hits.
 ## The Prologue party's come from PartyStats.
 @export var strength: int = -1
 @export var magic: int = -1
@@ -403,12 +403,15 @@ func power(magical: bool) -> int:
 	return own if own >= 0 else attack_power
 
 
+const MITIGATION_DENOM := 65.0
+
+
 ## Damage after Defence (weapons) or Resistance (spells).
 func mitigate(amount: int, magical: bool) -> int:
 	var guard := resistance if magical else defence
 	if guard <= 0 or amount <= 0:
 		return amount
-	return maxi(ceili(amount * 50.0 / (50.0 + guard)), 1)
+	return maxi(ceili(amount * MITIGATION_DENOM / (MITIGATION_DENOM + guard)), 1)
 
 
 ## Damage after Defence and Resistance for a hit `share` magic (the rest
@@ -420,12 +423,12 @@ func mitigate_share(amount: int, share: float) -> int:
 		return mitigate(amount, true)
 	if amount <= 0 or (defence <= 0 and resistance <= 0):
 		return amount
-	var phys := amount * (1.0 - share) * 50.0 / (50.0 + maxf(defence, 0))
-	var mag := amount * share * 50.0 / (50.0 + maxf(resistance, 0))
+	var phys := amount * (1.0 - share) * MITIGATION_DENOM / (MITIGATION_DENOM + maxf(defence, 0))
+	var mag := amount * share * MITIGATION_DENOM / (MITIGATION_DENOM + maxf(resistance, 0))
 	return maxi(ceili(phys + mag), 1)
 
 
-func take_damage(amount: int, recoverable_hit: bool) -> int:
+func take_damage(amount: int, recoverable_hit: bool, apply_brace: bool = true, recoverable_share: float = -1.0) -> int:
 	if statuses.has("arcane_barrier"):
 		var left := int(get_meta("arcane_barrier_hits", 1)) - 1
 		if left > 0:
@@ -436,7 +439,7 @@ func take_damage(amount: int, recoverable_hit: bool) -> int:
 		return 0
 	if damage_taken_share < 1.0:
 		amount = maxi(ceili(amount * damage_taken_share), 1)  # Gust Sprites shrug most of it off
-	if statuses.has("brace"):
+	if apply_brace and statuses.has("brace"):
 		amount = ceili(amount * 0.5)
 	# Shields soak it up, oldest first.
 	while amount > 0 and not shield_stacks.is_empty():
@@ -462,7 +465,10 @@ func take_damage(amount: int, recoverable_hit: bool) -> int:
 	if hp <= 0:
 		_go_down()
 	elif recoverable_hit:
-		recoverable = lost
+		if recoverable_share >= 0.0:
+			recoverable = ceili(lost * recoverable_share) if (lost > 0 and recoverable_share > 0.0) else 0
+		else:
+			recoverable = lost
 	if lost > 0:
 		animate("hit")  # the arena may swap in a heavier stagger (party)
 	return lost

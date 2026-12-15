@@ -189,7 +189,9 @@ func stat_detail(i: int, key: String) -> Dictionary:
 	var lv := PartyLevels.now()
 	var st := member_stats(i)
 	var base: Dictionary = PartyStats.BASE.get(cid, {})
-	var first: Dictionary = Moves.attacks(cid)[0] if not Moves.attacks(cid).is_empty() else {}
+	var member_node: Combatant = cards[i]["base"]
+	var m_attacks := Moves.attacks_of(member_node)
+	var first: Dictionary = m_attacks[0] if not m_attacks.is_empty() else {}
 	var first_name := String(first.get("name", "an attack"))
 	var first_mult := float((first.get("hits", [1.0]) as Array)[0]) if not first.is_empty() else 1.0
 	var spells := cid == "mage"  # her attacks are all spells
@@ -219,7 +221,7 @@ func stat_detail(i: int, key: String) -> Dictionary:
 			out["what"] = "How much AP they can spend in one turn, on attacks and Arts (an ability or item comes on top). It doesn't grow with levels: the Skill Paths raise it."
 			out["formula"] = "Each attack costs its AP; an Art costs what its moves cost."
 			var ex: Array = []
-			for move in Moves.attacks(cid):
+			for move in m_attacks:
 				var c := int(move["cost"])
 				if c > 0:
 					ex.append("%s (%d AP): %d in a turn." % [move["name"], c, ap / c])
@@ -254,11 +256,12 @@ func stat_detail(i: int, key: String) -> Dictionary:
 			var v := int(st.get(key, 0))
 			var weapon := key == "def"
 			out["what"] = "Cuts the physical part of hits taken (weapons, claws, bodies, rocks)." if weapon else "Cuts the magic part of hits taken (spells, energy, elements; half of a mixed hit like steam)."
-			out["formula"] = "Damage taken = damage x 50 / (50 + %s), rounded up, at least 1." % ("Defence" if weapon else "Resistance")
+			var denom := roundi(Combatant.MITIGATION_DENOM)
+			out["formula"] = "Damage taken = damage x %d / (%d + %s), rounded up, at least 1." % [denom, denom, "Defence" if weapon else "Resistance"]
 			var ex: Array = []
 			for hit in [20, 40]:
-				ex.append("A %d-damage %s: %d x 50 / %d = %d." % [hit, "hit" if weapon else "spell", hit, 50 + v, maxi(ceili(hit * 50.0 / (50.0 + v)), 1)])
-			ex.append("%s %d cuts about %d%% of every %s." % [out["title"], v, roundi(100.0 * v / (50.0 + v)), "hit" if weapon else "spell"])
+				ex.append("A %d-damage %s: %d x %d / %d = %d." % [hit, "hit" if weapon else "spell", hit, denom, denom + v, maxi(ceili(hit * float(denom) / (float(denom) + v)), 1)])
+			ex.append("%s %d cuts about %d%% of every %s." % [out["title"], v, roundi(100.0 * v / (float(denom) + v)), "hit" if weapon else "spell"])
 			if weapon:
 				ex.append("Piercing moves (like Thrust) ignore it.")
 			out["examples"] = ex
@@ -408,10 +411,13 @@ func _build_cards() -> void:
 		# arm and the blue eyes, as the story's gone (Thiago, 5 Dec).
 		if i == 0:
 			FieldScene.wyr_gear(fighter)
+		FieldScene.apply_member_weapon(fighter, i)
 		# Each at its own angle, all turning slowly the same way.
 		fighter.rotation.y = [0.7, -0.6, 2.3, -2.2, 1.4, -1.4][i % 6]
 		# A plain copy for the numbers (the scene's own max HP and AP).
 		var base := (load(FieldState.party[i]) as PackedScene).instantiate() as Combatant
+		if base.class_id == "knight":
+			base.set_meta("extra_attacks", FieldState.wyr_extra_attacks())
 		cards.append({"box": box, "view": view, "fighter": fighter, "base": base, "cheering": false})
 	_layout()
 
@@ -801,9 +807,19 @@ func open_skills() -> void:
 	skill_window.open(party_names, party_classes)
 
 
+func refresh_card_weapons() -> void:
+	for k in cards.size():
+		var fig: Combatant = cards[k].get("fighter", null)
+		if fig != null and is_instance_valid(fig):
+			FieldScene.apply_member_weapon(fig, k)
+
+
 func _skills_closed() -> void:
 	if _closing:
 		return
+	refresh_card_weapons()
+	if field != null and is_instance_valid(field):
+		field.refresh_party_weapons()
 	mode = "list"
 	# The stats may have changed: the cards' numbers are read when drawn.
 	back_from_pause()
@@ -850,6 +866,7 @@ func _dress(fighter: Combatant, i: int) -> void:
 		Npc.restyle(fighter, FieldState.look(i))
 	if i == 0:
 		FieldScene.wyr_gear(fighter)
+	FieldScene.apply_member_weapon(fighter, i)
 
 
 func _arts_closed() -> void:
@@ -861,11 +878,12 @@ func _arts_closed() -> void:
 
 ## A member's attacks, and their Arts: [name, recipe text or "", found].
 func arts_of(i: int) -> Array:
-	var class_id: String = cards[i]["base"].class_id
+	var member_node: Combatant = cards[i]["base"]
+	var class_id: String = member_node.class_id
 	var was := ArtsBook.book
 	ArtsBook.book = "prologue."
 	var out: Array = []
-	for art in Moves.arts(class_id):
+	for art in Moves.arts_of(member_node):
 		var found := ArtsBook.known(class_id, art["name"])
 		out.append([art["name"], " - ".join(PackedStringArray(art["recipe"])) if found else "", found])
 	ArtsBook.book = was
@@ -874,7 +892,7 @@ func arts_of(i: int) -> Array:
 
 func attacks_of(i: int) -> Array:
 	var names: Array = []
-	for move in Moves.attacks(cards[i]["base"].class_id):
+	for move in Moves.attacks_of(cards[i]["base"]):
 		names.append("%s (%d AP)" % [move["name"], int(move["cost"])])
 	return names
 

@@ -1,0 +1,70 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/field/field_room.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/field/debug_arena_decor.gd" id="2_decor"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_floor"]
+albedo_color = Color(0.30, 0.32, 0.36, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_wall"]
+albedo_color = Color(0.36, 0.38, 0.42, 1)
+
+[node name="DebugArena" type="Node3D"]
+script = ExtResource("1_room")
+room_name = "Debug Combat Sandbox"
+sub_name = "Training & Testing Yard"
+battle_area = Rect2(-11, -11, 22, 22)
+ambient = Color(0.76, 0.78, 0.84, 1)
+ambient_energy = 0.88
+dungeon = false
+music = "round_select"
+ground = "stone"
+camera_yaw = 0
+camera_pitch = 42
+camera_distance = 13.0
+background = Color(0.10, 0.12, 0.17, 1)
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="Entries" type="Node3D" parent="."]
+
+[node name="Doors" type="Node3D" parent="."]
+
+[node name="Enemies" type="Node3D" parent="."]
+
+[node name="Decor" type="Node3D" parent="."]
+script = ExtResource("2_decor")
+
+[node name="Floor" type="CSGBox3D" parent="Geometry"]
+position = Vector3(0, -0.25, 0)
+use_collision = true
+size = Vector3(26, 0.5, 26)
+material = SubResource("Mat_floor")
+
+[node name="Wall_N" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(0, 1.8, -13.3)
+use_collision = true
+size = Vector3(27.2, 3.6, 0.6)
+material = SubResource("Mat_wall")
+
+[node name="Wall_S" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(0, 1.8, 13.3)
+use_collision = true
+size = Vector3(27.2, 3.6, 0.6)
+material = SubResource("Mat_wall")
+
+[node name="Wall_E" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(13.3, 1.8, 0)
+use_collision = true
+size = Vector3(0.6, 3.6, 26.0)
+material = SubResource("Mat_wall")
+
+[node name="Wall_W" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(-13.3, 1.8, 0)
+use_collision = true
+size = Vector3(0.6, 3.6, 26.0)
+material = SubResource("Mat_wall")
+
+[node name="start" type="Marker3D" parent="Entries"]
+position = Vector3(0, 0, 2.5)
+rotation = Vector3(0, 0, 0)

@@ -278,7 +278,14 @@ func _draw_ability_chip(font: Font, row: Rect2, ability: Dictionary) -> void:
 func _draw_move_list(font: Font) -> void:
 	var width := 720.0
 	var row_height := 36.0
-	var height := 16 + moves.size() * row_height
+	var learned_idx := -1
+	if mode == Mode.COMBO:
+		for k in moves.size():
+			if moves[k].get("learned", false):
+				learned_idx = k
+				break
+	var div_h := 22.0 if learned_idx > 0 else 0.0
+	var height := 16 + moves.size() * row_height + div_h
 	# In the combo bar, the list ends just above the bar's header line.
 	var top := size.y - 264 - height if mode == Mode.COMBO else size.y - 340
 	var panel := Rect2((size.x - width) / 2.0, top, width, height)
@@ -286,7 +293,16 @@ func _draw_move_list(font: Font) -> void:
 	var room := minf(combo_limit, segment_available) - (combo_cost() - segment_start if mode == Mode.COMBO else 0.0)
 	for i in moves.size():
 		var move := moves[i]
-		var row := Rect2(panel.position + Vector2(8, 8 + i * row_height), Vector2(width - 16, row_height - 2))
+		var extra_y := div_h if (learned_idx > 0 and i >= learned_idx) else 0.0
+		if learned_idx > 0 and i == learned_idx:
+			var dy := panel.position.y + 8.0 + i * row_height + 2.0
+			draw_line(Vector2(panel.position.x + 16.0, dy + 9.0), Vector2(panel.end.x - 16.0, dy + 9.0), Color(0.55, 0.65, 0.85, 0.35), 1.0)
+			var lbl := " LEARNED "
+			var lw := font.get_string_size(lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+			var lx := panel.position.x + (width - lw) * 0.5
+			draw_rect(Rect2(lx - 4.0, dy + 1.0, lw + 8.0, 16.0), Color(0.06, 0.09, 0.16, 0.95))
+			_text(font, Vector2(lx, dy + 14.0), lbl, 13, GOLD)
+		var row := Rect2(panel.position + Vector2(8, 8 + i * row_height + extra_y), Vector2(width - 16, row_height - 2))
 		var usable := i >= move_usable.size() or move_usable[i]
 		var shown_cost := float(move.get("shown_cost", move["cost"]))  # Bash: its cost if added next
 		var fits := shown_cost <= room and usable
