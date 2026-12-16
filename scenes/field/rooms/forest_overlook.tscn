@@ -73,7 +73,7 @@ size = Vector3(34, 6, 1)
 position = Vector3(0, 0, 16.0)
 
 [node name="from_transport" type="Marker3D" parent="Entries"]
-position = Vector3(-8.5, 0, 10.5)
+position = Vector3(-8.5, 0, 13.5)
 
 [node name="Door_skyway" type="Area3D" parent="Doors"]
 position = Vector3(0, 1.5, 18.4)

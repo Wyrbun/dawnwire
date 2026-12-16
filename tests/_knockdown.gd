@@ -14,6 +14,7 @@ var ar
 var g
 var pos0
 var tl0
+var kd_before_turn := 0.0
 var peak := 0.0
 var h0 := 0.0
 func check(c, l):
@@ -83,11 +84,27 @@ func _process(d):
 			check(Vector2(kn.global_position.x - pos0.x, kn.global_position.z - pos0.z).length() < 0.05, "locked in place")
 			check(is_equal_approx(kn.timeline_pos, tl0), "its timeline paused while knocked down (%.1f -> %.1f)" % [tl0, kn.timeline_pos])
 			check(not a._covered(kn, "parry") and not a._covered(kn, "block"), "knocked down: cannot Parry or Defend")
+			# Open another party member's turn menu: battle hard-freezes & knockdown stops ticking!
+			kd_before_turn = float(kn.get_meta("knocked", 0.0))
+			a._start_turn(ar)
+			a._begin_active_turn()
+			step = 25; t = 0
+		25:
+			if t < 0.6: return false
+			check(a._world_frozen(), "party turn menu hard-freezes the battle")
+			check(g.anim == null or not g.anim.is_processing(), "enemy animation is frozen during turn menu")
+			var limp_frozen = kn.get_node_or_null("Limp")
+			check(limp_frozen == null or not limp_frozen.is_processing(), "knocked ragdoll is frozen during turn menu")
+			check(is_equal_approx(float(kn.get_meta("knocked", 0.0)), kd_before_turn),
+					"knockdown timer did not tick during menu freeze (%.2f -> %.2f)" % [kd_before_turn, float(kn.get_meta("knocked", 0.0))])
+			a._end_turn()
 			step = 3; t = 0
 		3:
 			frame(d, "c")
-			if t < 0.6: return false
-			check(not kn.has_meta("knocked"), "up again after knockdown_seconds")
+			var need_wait: float = (a.knockdown_seconds / maxf(a.battle_speed, 0.1)) - 0.8 + 0.4
+			if t < need_wait: return false
+			check(not a._world_frozen(), "battle unfroze cleanly after turn ended")
+			check(not kn.has_meta("knocked"), "up again after knockdown_seconds (%.1f world s)" % a.knockdown_seconds)
 			check(kn.get_node_or_null("Limp") == null, "body no longer limp")
 			check(float(kn.get_meta("windup_grace", 0.0)) < 0.0, "extra grace to walk back in (%.1f s)" % -float(kn.get_meta("windup_grace", 0.0)))
 			check(kn.current_move_speed() > 0.0, "can walk again")
@@ -115,9 +132,26 @@ func _process(d):
 			a._start_follow_up(g, dbl, false, [kn])
 			var forced: Array = g.get_meta("forced_targets", [])
 			check(forced.has(kn) and kn.has_meta("stunned_by"), "2-step knockdown pins victim and locks them into forced_targets")
+			# Hitting an already-floored fighter must not refresh a full knockdown timer.
+			kn.set_meta("knocked", 0.5)
+			a._knock_down(kn, g)
+			check(float(kn.get_meta("knocked", 0.0)) < a.knockdown_seconds,
+					"re-hit while knocked does not reset full knockdown_seconds (%.2f < %.2f)" % [float(kn.get_meta("knocked", 0.0)), a.knockdown_seconds])
+			var pin_rig = kn.get_node_or_null("Limp") as Ragdoll
+			check(pin_rig != null and not pin_rig.blending(), "grounded victim stays physically on the floor (not blending upright)")
 			kn.global_position = Vector3(12, 0, 12)  # far outside the AoE
 			var hit_mods: Dictionary = a._targets_of(g)
 			check(hit_mods.has(kn), "grounded victim is still guaranteed to be hit by the 2nd step")
+			# Re-launching a blending ragdoll must sync bodies & never detach parts like Legos!
+			if pin_rig != null:
+				pin_rig.blend_to_stand(0.4)
+				pin_rig._process(0.25)
+				pin_rig.launch(Vector3(0, 2.0, 0), Vector3.ZERO)
+				var max_off := 0.0
+				for entry in pin_rig._moved:
+					var pnode: Node3D = entry[0]
+					max_off = maxf(max_off, pnode.position.length())
+				check(max_off < 0.02, "re-launching mid-getup syncs bodies cleanly (max part offset %.3f m)" % max_off)
 			kn.remove_meta("stunned_by"); kn.remove_meta("knocked"); kn.unlimp()
 			a._finish_enemy_skill(g, false)
 			# Pushed far: knocked down too.

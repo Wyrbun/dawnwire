@@ -89,7 +89,8 @@ func _process(d):
 			step = 3; t = 0
 		3:
 			frame(d, "c")
-			if t < 2.2: return false
+			var need_wait: float = (a.knockdown_seconds / maxf(a.battle_speed, 0.1)) + 0.2
+			if t < need_wait: return false
 			check(not kn.has_meta("knocked") and kn.get_node_or_null("Limp") == null, "back up")
 			# Parried: no throw, no knockdown, whatever the blow.
 			for c in a.combatants: c.hold = true; c.timeline_pos = 0.0

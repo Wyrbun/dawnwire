@@ -100,11 +100,11 @@ label = "down to Floor 4"
 shape = SubResource("Shape_door")
 
 [node name="MessPatrolSouth" type="CharacterBody3D" parent="Enemies"]
-position = Vector3(-5.5, 0, 3.2)
+position = Vector3(-5.6, 0, 3.4)
 script = ExtResource("4_enemy")
 fighter_scene = ExtResource("5_fighter")
-sight_range = 6.2
-sight_angle = 70.0
+sight_range = 6.4
+sight_angle = 74.0
 hear_radius = 1.7
 patrol_loop = false
 pause_at_points = 2.0
@@ -116,23 +116,34 @@ sweep_at_points = true
 position = Vector3(0, 0, 0)
 
 [node name="P1" type="Marker3D" parent="Enemies/MessPatrolSouth/Patrol"]
-position = Vector3(11.0, 0, 0)
+position = Vector3(11.2, 0, 0)
 
 [node name="MessPatrolNorth" type="CharacterBody3D" parent="Enemies"]
-position = Vector3(1.5, 0, -3.4)
+position = Vector3(5.4, 0, -3.2)
 script = ExtResource("4_enemy")
 fighter_scene = ExtResource("6_arcanist")
-sight_range = 6.2
-sight_angle = 70.0
+sight_range = 6.4
+sight_angle = 74.0
 hear_radius = 1.7
 patrol_loop = false
-pause_at_points = 2.6
+pause_at_points = 2.2
 sweep_at_points = true
 
 [node name="Patrol" type="Node3D" parent="Enemies/MessPatrolNorth"]
 
 [node name="P0" type="Marker3D" parent="Enemies/MessPatrolNorth/Patrol"]
-position = Vector3(-7.0, 0, 0)
+position = Vector3(0, 0, 0)
 
 [node name="P1" type="Marker3D" parent="Enemies/MessPatrolNorth/Patrol"]
-position = Vector3(5.0, 0, 0)
+position = Vector3(-10.8, 0, 0)
+
+[node name="MessStairGuard" type="CharacterBody3D" parent="Enemies"]
+position = Vector3(0.0, 0, -7.4)
+rotation = Vector3(0, 3.14159, 0)
+script = ExtResource("4_enemy")
+fighter_scene = ExtResource("5_fighter")
+sight_range = 6.0
+sight_angle = 72.0
+hear_radius = 1.7
+look_angles = PackedFloat32Array(0, 24, 0, -24)
+look_seconds = 2.0

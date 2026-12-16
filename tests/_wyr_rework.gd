@@ -114,6 +114,25 @@ func _run_checks() -> void:
 			and arena._plan[1]["move"].get("_combo_finisher_bonus", false),
 			"Single-hit Lunge after Double Slash gets +15% combo finisher bonus")
 
+	# 6. Verify Sweep, Vanguard Cross, Bulwark Slam & Shield Wall are SELF_CIRCLE centered on Wyr.
+	var sweep_m: Dictionary = Moves.attacks_of(bwyr).filter(func(m): return m["name"] == "Sweep")[0]
+	var vc_m: Dictionary = Moves.arts_of(bwyr).filter(func(a): return a["name"] == "Vanguard Cross")[0]
+	var bs_m: Dictionary = Moves.arts_of(bwyr).filter(func(a): return a["name"] == "Bulwark Slam")[0]
+	var sw_m: Dictionary = Moves.arts_of(bwyr).filter(func(a): return a["name"] == "Shield Wall")[0]
+	check(int(sweep_m["area"]) == Moves.Area.SELF_CIRCLE and int(vc_m["area"]) == Moves.Area.SELF_CIRCLE
+			and int(bs_m["area"]) == Moves.Area.SELF_CIRCLE and int(sw_m["area"]) == Moves.Area.SELF_CIRCLE,
+			"Sweep, Vanguard Cross, Bulwark Slam & Shield Wall all use SELF_CIRCLE centered on Wyr")
+	# Sweep pulls an enemy within radius inward toward Wyr (attacker).
+	var before_gap := bwyr.global_position.distance_to(golem.global_position)
+	var pull_pos := bwyr.global_position + Vector3(0, 0, -(bwyr.body_radius + golem.body_radius + 1.8))
+	golem.global_position = pull_pos
+	var d0 := bwyr.global_position.distance_to(golem.global_position)
+	arena._combo_target = golem
+	arena._resolve_combo_hit(bwyr, golem, sweep_m, 1.0)
+	var d1 := bwyr.global_position.distance_to(golem.global_position)
+	check(d1 < d0 - 0.1, "Sweep pulls hit foe inward toward Wyr (%.2f -> %.2f m)" % [d0, d1])
+	var _unused_gap := before_gap
+
 	arena.queue_free()
 	wyr.queue_free()
 	print("FAILS: ", _fails)

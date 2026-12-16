@@ -241,6 +241,7 @@ func after_ready() -> void:
 			member.hp = clampi(hp, 1, member.max_hp)
 	battle.pouch = fight.pouch.duplicate()
 	battle.ap = AMBUSH_AP if fight.how == FieldFight.AMBUSH else 0.0
+	battle.set_meta("is_ambush", fight.how == FieldFight.AMBUSH)
 	battle._cam_yaw = fight.camera_yaw
 	battle._cam_pitch = clampf(fight.camera_pitch, battle.camera_min_pitch, battle.camera_max_pitch)
 	match fight.how:
@@ -1436,18 +1437,44 @@ var _tahba_prompt: Label = null
 var _tahba_circuit: ArchitectCircuit = null
 var _tahba_hang_pos := Vector3.ZERO
 var _tahba_edge_pos := Vector3.ZERO
+var _tahba_spectator_estar: Combatant = null
 
 
 func _tahba_setup() -> void:
 	if battle.enemies.is_empty():
 		return
+	# Match the ring-out radius to the physical circular rooftop stage (8.6m).
+	fight.circle_radius = 8.4
+	battle.arena.size = Vector2(fight.circle_radius * 2.0, fight.circle_radius * 2.0)
+	battle.arena.lethal_rim = true
+	if _ring != null and is_instance_valid(_ring):
+		_ring.queue_free()
+		_ring = null
+	_build_ring()
 	var tahba: Combatant = battle.enemies[0]
+	tahba.display_name = "Tahba"
+	var t_lbl := tahba.get_node_or_null("NameLabel") as Label3D
+	if t_lbl:
+		t_lbl.text = "Tahba"
 	# Tahba is heavy: light hits barely budge him; Smash, Guard Strike & timed Parries shove him!
 	tahba.knockback_taken = 0.35
-	battle._intro_message = "RING-OUT DUEL! Shove Tahba off the rooftop edge with Smash, Guard Strike, or timed Parries!"
-	battle._intro_left = 5.0
+	battle._intro_message = "RING-OUT DUEL! Shove Tahba off the rooftop brink!"
+	battle._intro_left = 4.2
 	if _ring != null and _ring.material_override is StandardMaterial3D:
 		(_ring.material_override as StandardMaterial3D).albedo_color = Color(0.98, 0.76, 0.24, 0.85)
+	# Spawn Estar watching from the south-east rooftop parapet edge.
+	var mage_scn := load("res://scenes/characters/mage.tscn") as PackedScene
+	if mage_scn != null:
+		_tahba_spectator_estar = mage_scn.instantiate() as Combatant
+		_tahba_spectator_estar.display_name = "Estar"
+		_tahba_spectator_estar.team = Combatant.Team.PARTY
+		_tahba_spectator_estar.set_meta("look", FieldState.look(1) if FieldState.party.size() > 1 else {})
+		battle.add_child(_tahba_spectator_estar)
+		_tahba_spectator_estar.global_position = Vector3(5.6, 0.0, 6.4)
+		_tahba_spectator_estar.rotation.y = deg_to_rad(35.0)
+		var slbl := _tahba_spectator_estar.get_node_or_null("NameLabel") as Label3D
+		if slbl:
+			slbl.visible = false
 
 
 func on_parry(target: Combatant, enemy: Combatant) -> void:
@@ -1523,9 +1550,15 @@ func _wyr_ring_out_rescue(wyr: Combatant) -> void:
 	var tw := create_tween()
 	tw.tween_property(wyr, "global_position", _tahba_hang_pos, 0.36).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_show_winch_hang_cable(_tahba_edge_pos + Vector3(0.0, 0.05, 0.0), _tahba_hang_pos + Vector3(0.0, 1.15, 0.0))
-	_show_tahba_banner("Wyr caught the rim with the Winch-Hook! Tahba waits — switch to Estar below!")
+	_show_tahba_banner("Wyr caught the rim with the Winch-Hook! Estar bolts for the access stairs below!")
+	if _tahba_spectator_estar != null and is_instance_valid(_tahba_spectator_estar):
+		var run_tw := create_tween()
+		_tahba_spectator_estar.rotation.y = deg_to_rad(145.0)
+		run_tw.tween_property(_tahba_spectator_estar, "global_position", Vector3(6.8, -1.6, 11.2), 0.72).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await tw.finished
 	await get_tree().create_timer(0.85).timeout
+	if _tahba_spectator_estar != null and is_instance_valid(_tahba_spectator_estar):
+		_tahba_spectator_estar.visible = false
 	_ensure_estar_bay()
 	_tahba_estar.global_position = Vector3(0.0, -5.5, 2.2)
 	_tahba_bay_cam.current = true
@@ -1634,9 +1667,13 @@ func _on_tahba_circuit_solved() -> void:
 	var step_tw := create_tween()
 	step_tw.tween_property(wyr, "global_position", safe_spot, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	await step_tw.finished
-	# Platform resets once Wyr steps off it.
+	# Platform resets once Wyr steps off it, and Estar returns to the rooftop sideline.
 	if is_instance_valid(plat):
 		plat.queue_free()
+	if _tahba_spectator_estar != null and is_instance_valid(_tahba_spectator_estar):
+		_tahba_spectator_estar.visible = true
+		_tahba_spectator_estar.global_position = Vector3(5.6, 0.0, 6.4)
+		_tahba_spectator_estar.rotation.y = deg_to_rad(35.0)
 	_hide_tahba_banner()
 	battle.tutorial_pause = false
 	_tahba_event_busy = false

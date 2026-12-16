@@ -90,14 +90,15 @@ label = "up to Floor 4"
 shape = SubResource("Shape_door")
 
 [node name="CellGuard" type="CharacterBody3D" parent="Enemies"]
-position = Vector3(-4.5, 0, -1.8)
+position = Vector3(-6.8, 0, -1.0)
 script = ExtResource("4_enemy")
 fighter_scene = ExtResource("5_fighter")
-sight_range = 5.6
-sight_angle = 65.0
+sight_range = 6.2
+sight_angle = 74.0
 hear_radius = 1.7
 patrol_loop = false
-pause_at_points = 2.4
+pause_at_points = 2.2
+sweep_at_points = true
 
 [node name="Patrol" type="Node3D" parent="Enemies/CellGuard"]
 
@@ -105,4 +106,15 @@ pause_at_points = 2.4
 position = Vector3(0, 0, 0)
 
 [node name="P1" type="Marker3D" parent="Enemies/CellGuard/Patrol"]
-position = Vector3(11.5, 0, 0)
+position = Vector3(10.0, 0, 0)
+
+[node name="StairSentry" type="CharacterBody3D" parent="Enemies"]
+position = Vector3(7.5, 0, -4.5)
+rotation = Vector3(0, 3.14159, 0)
+script = ExtResource("4_enemy")
+fighter_scene = ExtResource("5_fighter")
+sight_range = 6.4
+sight_angle = 74.0
+hear_radius = 1.7
+look_angles = PackedFloat32Array(0, 18, 0, -18)
+look_seconds = 1.8

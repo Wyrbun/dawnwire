@@ -78,6 +78,10 @@ const ITEMS := {
 		"passive_desc": "Passive: Burns and Chills inflicted by the wearer last +1 turn.",
 		"desc": "A ground-glass focusing monocle that keeps elemental sparks smoldering longer."},
 	# Dungeon Chest Equipment Rewards (Bandit Camp & Eremerth Stone Forest).
+	"watchmans_buckle": {"name": "Watchman's Buckle", "slot": "accessory", "class": "",
+		"stats": {"spd": 0.2, "def": 1}, "price": 240, "passive": "ambush_breaker",
+		"passive_desc": "Passive: Deals +15% damage and fills +25% Stagger during Ambush fights.",
+		"desc": "A tarnished bronze belt clasp stamped with the Frontier Watch crest. Rewards catching foes off-guard."},
 	"outlaw_talisman": {"name": "Outlaw's Lead Charm", "slot": "accessory", "class": "",
 		"stats": {"str": 2, "hp": 10}, "price": 240, "passive": "ambush_edge",
 		"passive_desc": "Passive: Deals +12% damage on the wearer's first turn of battle.",

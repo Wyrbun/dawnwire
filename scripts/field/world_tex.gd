@@ -9,7 +9,7 @@ const FOLIAGE_SHADER := preload("res://shaders/ps1_foliage.gdshader")
 
 const SURFACES := [
 	"grass", "dirt", "stone", "fitted_stone", "rock", "wood", "metal", "asphalt",
-	"rust", "hull", "concrete", "corrugated", "cloth",
+	"rust", "hull", "concrete", "corrugated", "cloth", "moss",
 ]
 
 static var _textures: Dictionary = {}
@@ -93,8 +93,8 @@ static func guess_surface(c: Color) -> String:
 
 static func _tex_scale(kind: String) -> float:
 	match kind:
-		"grass", "dirt", "asphalt":
-			return 0.42
+		"grass", "dirt", "asphalt", "moss":
+			return 0.44
 		"stone", "rock", "concrete":
 			return 0.50
 		"fitted_stone":
@@ -340,6 +340,13 @@ static func _build_texture(kind: String) -> ImageTexture:
 					var speck := rng.randf_range(-0.11, 0.11)
 					var patch := -0.05 if ((x / 8 + y / 8) % 2 == 0) else 0.03
 					v = clampf(0.94 + speck + patch, 0.72, 1.12)
+				"moss":
+					# Organic tufted moss & hanging vine dappling (no brick/stone mortar seams).
+					var wave := sin(float(x) * 0.45 + sin(float(y) * 0.35) * 1.6) * 0.09
+					var tuft := 0.10 if ((x * 5 + y * 3) % 11 == 0 or (x + y * 7) % 13 == 0) else 0.0
+					var pore := -0.14 if ((x * 7 + y * 11) % 17 == 0 and rng.randf() < 0.65) else 0.0
+					var grain := rng.randf_range(-0.10, 0.10)
+					v = clampf(0.90 + wave + tuft + pore + grain, 0.62, 1.14)
 			var c := Color(v, v, v)
 			img.set_pixel(x, y, c)
 	return ImageTexture.create_from_image(img)

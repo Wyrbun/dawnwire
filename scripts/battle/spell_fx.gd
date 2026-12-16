@@ -77,7 +77,9 @@ static func impact(parent: Node3D, attacker: Node3D, target: Node3D, move: Dicti
 	var cls := String(attacker.get("class_id"))
 	var from := attacker.global_position + Vector3(0, 1.2, 0)
 	var to := _contact(attacker, target)
+	var home := Vector3(attacker.global_position.x, 0.0, attacker.global_position.z)
 	var ground := Vector3(target.global_position.x, 0.0, target.global_position.z)
+	var self_aoe := int(move.get("area", Moves.Area.SINGLE)) == Moves.Area.SELF_CIRCLE
 	var size := _size(move) * (1.35 if perfect else 1.0)
 	var facing := to - from
 	facing.y = 0.0
@@ -89,10 +91,19 @@ static func impact(parent: Node3D, attacker: Node3D, target: Node3D, move: Dicti
 			burst(parent, to, CLASS_COLORS["archer"], 0.35 * size)
 			sparks(parent, to, CLASS_COLORS["archer"], 10)
 		"knight":
-			slash(parent, to, facing, CLASS_COLORS["knight"], 1.1 * size, -35.0)
-			sparks(parent, to, Color.WHITE, 10)
-			if float(move.get("knockback", 0.0)) > 0.0:
-				ring(parent, ground, CLASS_COLORS["knight"], 2.2 * size)
+			var col: Color = move.get("color", CLASS_COLORS["knight"])
+			if self_aoe:
+				var aoe_r := maxf(float(move.get("area_size", 2.4)), 2.2)
+				ring(parent, home, col, aoe_r * (1.12 if perfect else 1.0))
+				slash(parent, from, facing, col, 1.35 * size, 0.0)
+				sparks(parent, to, Color.WHITE, 10)
+				if float(move.get("barrier", 0.0)) > 0.0:
+					dome(parent, home, HOLY_BLUE, maxf(float(move.get("barrier_radius", 3.0)) * 0.85, 2.2))
+			else:
+				slash(parent, to, facing, CLASS_COLORS["knight"], 1.1 * size, -35.0)
+				sparks(parent, to, Color.WHITE, 10)
+				if float(move.get("knockback", 0.0)) > 0.0:
+					ring(parent, ground, CLASS_COLORS["knight"], 2.2 * size)
 		"assassin":
 			_assassin_impact(parent, attacker, target, move, to, ground, facing, size)
 		"cleric":
@@ -100,7 +111,8 @@ static func impact(parent: Node3D, attacker: Node3D, target: Node3D, move: Dicti
 		"monk":
 			_monk_impact(parent, attacker, target, move, to, ground, facing, size)
 	if perfect:
-		ring(parent, ground, PERFECT, 2.6 * size)
+		var ring_at := home if self_aoe else ground
+		ring(parent, ring_at, PERFECT, maxf(float(move.get("area_size", 2.6)), 2.6 * size) if self_aoe else 2.6 * size)
 		sparks(parent, to + Vector3(0, 0.3, 0), PERFECT, 20)
 		burst(parent, to, PERFECT, 0.35 * size)
 

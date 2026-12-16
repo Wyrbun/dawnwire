@@ -103,6 +103,9 @@ var _ghost_left := 0.0
 # Enchant: a few faint motes in the element's colour at each weapon tip.
 var _enchant_motes: Array[CPUParticles3D] = []
 var _enchant_element := ""
+## Orbiting golden dizzy stars shown above a knocked-down or stunned party member.
+var _dizzy_ring: Node3D = null
+var _dizzy_t := 0.0
 const GHOST_EVERY := 0.05
 ## Rapid punches on top of whatever else plays (Tortoise Special's taps):
 ## each arm's punch time, -1 when it's back in guard.
@@ -401,6 +404,49 @@ func _tick_enchant() -> void:
 			motes.color = Color(colors[element]).lightened(0.25)
 
 
+
+
+## Orbiting golden dizzy stars above a knocked-down or stunned party member's head.
+## Works both while sprawled on the floor (Ragdoll active) and while standing stunned,
+## and automatically pauses during the Grandia II turn freeze because FigureAnim stops.
+func _tick_dizzy_stars(delta: float) -> void:
+	var show_dizzy := fighter.team == Combatant.Team.PARTY and not fighter.is_down and fighter.has_meta("knocked")
+	if not show_dizzy:
+		if _dizzy_ring != null and is_instance_valid(_dizzy_ring):
+			_dizzy_ring.visible = false
+		return
+	if _dizzy_ring == null or not is_instance_valid(_dizzy_ring):
+		_dizzy_ring = Node3D.new()
+		_dizzy_ring.name = "DizzyStars"
+		_dizzy_ring.top_level = true
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color(1.0, 0.88, 0.28)
+		var star_mesh := SphereMesh.new()
+		star_mesh.radius = 0.065
+		star_mesh.height = 0.13
+		star_mesh.radial_segments = 4
+		star_mesh.rings = 2
+		for i in 3:
+			var a := TAU * float(i) / 3.0
+			var star := MeshInstance3D.new()
+			star.mesh = star_mesh
+			star.material_override = mat
+			star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			star.position = Vector3(cos(a) * 0.30, 0.0, sin(a) * 0.30)
+			star.scale = Vector3(1.15, 0.75, 1.15)
+			_dizzy_ring.add_child(star)
+		add_child(_dizzy_ring)
+	_dizzy_ring.visible = true
+	_dizzy_t += delta
+	var anchor := fighter.global_position + Vector3(0.0, 1.85 * body.scale.y, 0.0)
+	var head := joints.get("Head") as Node3D
+	if head != null and is_instance_valid(head):
+		anchor = head.global_position + Vector3(0.0, 0.42, 0.0)
+	_dizzy_ring.global_position = anchor + Vector3(0.0, sin(_dizzy_t * 5.0) * 0.04, 0.0)
+	_dizzy_ring.rotation = Vector3(0.0, _dizzy_t * 3.4, 0.0)
+
+
 ## A fading see-through copy of the figure where it is now.
 func _spawn_ghost() -> void:
 	var holder := fighter.get_parent()
@@ -637,6 +683,7 @@ func _smash_side() -> int:
 
 func _process(delta: float) -> void:
 	_tick_enchant()
+	_tick_dizzy_stars(delta)
 	if fighter.is_down or fighter.get_node_or_null("Limp") != null:
 		_action = ""
 		_seq = {}
@@ -681,11 +728,12 @@ func _process(delta: float) -> void:
 	_turn_yaw = cur_yaw
 	var bank_target := clampf(yaw_vel * 0.22, -1.0, 1.0) * _walk if not (still or charging) else 0.0
 	_turn_bank = lerpf(_turn_bank, bank_target, 1.0 - exp(-10.0 * delta))
+	var is_stunned := fighter.team == Combatant.Team.PARTY and fighter.has_meta("knocked") and not fighter.is_down
 	# Smooth ready-stance blend when holding a drawn weapon (party members).
-	var want_armed := 1.0 if (_is_armed_stance() and not still and _seq.is_empty() and _action == "") else 0.0
+	var want_armed := 1.0 if (_is_armed_stance() and not still and not is_stunned and _seq.is_empty() and _action == "") else 0.0
 	_armed_w = lerpf(_armed_w, want_armed, 1.0 - exp(-9.0 * delta))
 	# Grandia 2-style coiled attack-ready stance when actively choosing attacks on the bar.
-	var want_ready := 1.0 if (attack_ready and not still and _seq.is_empty() and _action == "") else 0.0
+	var want_ready := 1.0 if (attack_ready and not still and not is_stunned and _seq.is_empty() and _action == "") else 0.0
 	_ready_stance_w = lerpf(_ready_stance_w, want_ready, 1.0 - exp(-11.0 * delta))
 	if want_ready == 0.0 and _ready_stance_w < 0.005:
 		_ready_stance_w = 0.0
@@ -965,6 +1013,26 @@ func _base_pose() -> Dictionary:
 			"Head": Vector3(breathe * 1.1, sin(_time * 0.42) * 1.8, 0),
 			"Chest": Vector3(-breathe * 1.0, 0, sin(_time * 0.35) * 0.6),
 			"Tail": Vector3(sin(_time * 1.6) * 3.0, sin(_time * 2.3 + 1.0) * 5.0, 0),
+		}
+	if fighter.team == Combatant.Team.PARTY and fighter.has_meta("knocked") and not fighter.is_down:
+		# Standing stun / reeling dizzy loop (e.g. Shout push-stun): buckled knees,
+		# hunched swaying chest, drooping arms, and head rolling woozily under dizzy stars.
+		var w1 := sin(_time * 4.4)
+		var w2 := cos(_time * 4.4)
+		return {
+			"Head": Vector3(18.0 + w1 * 7.0, w2 * 16.0, w1 * 12.0),
+			"Chest": Vector3(16.0 + w2 * 4.0, w1 * 6.0, w1 * 9.0),
+			"ArmL": Vector3(-18.0 + w1 * 6.0, 0.0, -10.0 + w2 * 5.0),
+			"ArmR": Vector3(-16.0 - w1 * 6.0, 0.0, 10.0 - w2 * 5.0),
+			"ForearmL": Vector3(-34.0, 0.0, 0.0),
+			"ForearmR": Vector3(-30.0, 0.0, 0.0),
+			"LegL": Vector3(-22.0, 0.0, -6.0),
+			"LegR": Vector3(-18.0, 0.0, 6.0),
+			"ShinL": Vector3(36.0, 0.0, 0.0),
+			"ShinR": Vector3(32.0, 0.0, 0.0),
+			"lean": Vector3(4.0, 0.0, w1 * 5.0),
+			"step": Vector3(w1 * 0.04, -0.10, 0.0),
+			"Tail": Vector3(-10.0, w1 * 10.0, 0.0),
 		}
 	var idle_w := 1.0 - _walk
 	var arm_breath := sin(_time * 2.0 - 0.55) * (1.0 - _seq_hands)  # slight phase lag behind chest

@@ -40,9 +40,9 @@ script = ExtResource("3_decor")
 kind = "shaft"
 
 [node name="Floor" type="CSGBox3D" parent="Geometry"]
-position = Vector3(0, -0.25, 0)
+position = Vector3(0, -3.75, 0)
 use_collision = true
-size = Vector3(36, 0.5, 34)
+size = Vector3(44, 0.5, 42)
 material = SubResource("Mat_floor")
 
 [node name="BoundW" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
@@ -72,8 +72,8 @@ size = Vector3(36, 6, 1)
 [node name="from_lift_room" type="Marker3D" parent="Entries"]
 position = Vector3(0, 0, 14.0)
 
-[node name="from_courtyard" type="Marker3D" parent="Entries"]
-position = Vector3(13.5, 2.4, -2.0)
+[node name="from_cistern" type="Marker3D" parent="Entries"]
+position = Vector3(13.5, 2.0, -2.0)
 rotation = Vector3(0, 1.5708, 0)
 
 [node name="Door_lift_room" type="Area3D" parent="Doors"]
@@ -81,18 +81,18 @@ position = Vector3(0, 1.5, 16.4)
 script = ExtResource("2_door")
 to_room = "res://scenes/field/rooms/forest_lift_room.tscn"
 to_entry = "from_shaft"
-label = "south to Lift Maintenance Room"
+label = "south to Abandoned Workshop"
 
 [node name="Shape" type="CollisionShape3D" parent="Doors/Door_lift_room"]
 shape = SubResource("Shape_door")
 
-[node name="Door_courtyard" type="Area3D" parent="Doors"]
-position = Vector3(16.8, 3.8, -2.0)
+[node name="Door_cistern" type="Area3D" parent="Doors"]
+position = Vector3(16.8, 3.4, -2.0)
 rotation = Vector3(0, 1.5708, 0)
 script = ExtResource("2_door")
-to_room = "res://scenes/field/rooms/forest_courtyard.tscn"
+to_room = "res://scenes/field/rooms/forest_cistern.tscn"
 to_entry = "from_shaft"
-label = "east onto Courtyard Balcony"
+label = "east to Sub-Cellar Cistern"
 
 [node name="Shape" type="CollisionShape3D" parent="Doors/Door_courtyard"]
 shape = SubResource("Shape_door")

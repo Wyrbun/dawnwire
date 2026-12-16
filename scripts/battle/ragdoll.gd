@@ -26,7 +26,7 @@ const LIMBS := {
 }
 ## Left out of the collision boxes (long, thin, sticking out): they'd make
 ## the bodies prop up on them.
-const NO_BOX := ["WeapR", "WeapL", "Tail", "TrailBase", "TrailTip", "TrailBase2", "TrailTip2"]
+const NO_BOX := ["WeapR", "WeapL", "Tail", "TrailBase", "TrailTip", "TrailBase2", "TrailTip2", "DizzyStars"]
 
 var fighter: Node3D
 var torso: RigidBody3D
@@ -38,6 +38,10 @@ var land_sound := ""
 var _airborne := false
 
 var _moved: Array = []  # [node, parent, rest local transform, child index]
+var _joint_nodes: Array[Joint3D] = []
+var _joint_specs: Array = []  # [limb_rb, swing_degrees, points]
+var _socket_local: Dictionary = {}  # limb_rb -> socket offset in torso local frame
+var _part_scales: Dictionary = {}  # part -> local scale vector inside its RigidBody3D
 var _blend_t := -1.0
 var _blend_len := 0.35
 var _blend_from: Array = []
@@ -79,7 +83,12 @@ static func build(who: Node3D, body_rest: Vector3) -> Ragdoll:
 	rig.torso.max_contacts_reported = 2
 	rig.torso.body_entered.connect(rig._torso_touched)
 	for limb_name in limb_bodies:
-		rig._join(limb_bodies[limb_name], float(LIMBS[limb_name][0]), int(LIMBS[limb_name][2]))
+		var lrb: RigidBody3D = limb_bodies[limb_name]
+		var swing_deg: float = float(LIMBS[limb_name][0])
+		var pts: int = int(LIMBS[limb_name][2])
+		rig._joint_specs.append([lrb, swing_deg, pts])
+		rig._socket_local[lrb] = rig.torso.global_transform.affine_inverse() * lrb.global_position
+		rig._join(lrb, swing_deg, pts)
 	# One figure doesn't collide with itself (the parts start overlapping).
 	for a in rig.bodies:
 		for b in rig.bodies:
@@ -117,6 +126,7 @@ func _make_body(part: Node3D, mass: float, rest: Transform3D) -> RigidBody3D:
 	part.get_parent().remove_child(part)
 	rb.add_child(part)
 	part.global_transform = at
+	_part_scales[part] = part.transform.basis.get_scale()
 	bodies.append(rb)
 	return rb
 
@@ -155,18 +165,83 @@ func _join(limb: RigidBody3D, swing_degrees: float, points: int) -> void:
 	joint.node_b = joint.get_path_to(limb)
 	joint.set_param(ConeTwistJoint3D.PARAM_SWING_SPAN, deg_to_rad(swing_degrees))
 	joint.set_param(ConeTwistJoint3D.PARAM_TWIST_SPAN, deg_to_rad(25.0))
+	_joint_nodes.append(joint)
+
+
+## Re-aligns every RigidBody3D with its visual part and rebuilds the joints
+## (needed if a knockdown is re-launched mid-blend_to_stand so limbs never
+## detach and spin around stale floor origins like Legos).
+func _sync_bodies_to_parts() -> void:
+	for i in _moved.size():
+		if i >= bodies.size():
+			break
+		var part: Node3D = _moved[i][0]
+		var rb: RigidBody3D = bodies[i]
+		if not is_instance_valid(part) or not is_instance_valid(rb):
+			continue
+		var at := part.global_transform
+		var sc: Vector3 = _part_scales.get(part, Vector3.ONE)
+		rb.global_transform = Transform3D(at.basis.orthonormalized(), at.origin)
+		part.transform = Transform3D(Basis.from_scale(sc), Vector3.ZERO)
+	for jn in _joint_nodes:
+		if is_instance_valid(jn):
+			jn.queue_free()
+	_joint_nodes.clear()
+	for spec in _joint_specs:
+		var lrb: RigidBody3D = spec[0]
+		if is_instance_valid(lrb) and is_instance_valid(torso):
+			_socket_local[lrb] = torso.global_transform.affine_inverse() * lrb.global_position
+			_join(lrb, float(spec[1]), int(spec[2]))
 
 
 ## Thrown: every part takes `velocity`; the torso spins by `spin` (the limbs
 ## a little more, at random, so they flail).
 func launch(velocity: Vector3, spin: Vector3) -> void:
+	var needs_sync := _blend_t >= 0.0
+	if not needs_sync:
+		for entry in _moved:
+			var part: Node3D = entry[0]
+			if is_instance_valid(part) and part.position.length() > 0.01:
+				needs_sync = true
+				break
+	if needs_sync:
+		_sync_bodies_to_parts()
 	for rb in bodies:
+		rb.remove_meta("_freeze_saved")
+		rb.remove_meta("_freeze_was_frozen")
+		rb.remove_meta("_freeze_lin")
+		rb.remove_meta("_freeze_ang")
 		rb.freeze = false
+		rb.sleeping = false
 		rb.linear_velocity = velocity
-		var flail := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 4.0
+		var flail := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 2.4
 		rb.angular_velocity = spin if rb == torso else spin + flail
 	_blend_t = -1.0
 	_airborne = true
+
+
+## Hard tether safety guard: prevents physics solver stretch from ever ripping
+## a limb away from its socket on the torso during violent launches or bounces.
+func _physics_process(_delta: float) -> void:
+	if _blend_t >= 0.0 or torso == null or not is_instance_valid(torso) or torso.freeze:
+		return
+	var torso_tf := torso.global_transform
+	var torso_vel := torso.linear_velocity
+	for rb in bodies:
+		if rb == torso or not is_instance_valid(rb) or rb.freeze:
+			continue
+		if not _socket_local.has(rb):
+			continue
+		var expected: Vector3 = torso_tf * Vector3(_socket_local[rb])
+		var diff := rb.global_position - expected
+		var dist := diff.length()
+		if dist > 0.12:
+			var dir := diff / dist
+			rb.global_position = expected + dir * 0.08
+			var rel_v := rb.linear_velocity - torso_vel
+			var out_spd := rel_v.dot(dir)
+			if out_spd > 0.0:
+				rb.linear_velocity -= dir * out_spd
 
 
 func _torso_touched(other: Node) -> void:

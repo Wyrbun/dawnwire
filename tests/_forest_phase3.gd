@@ -36,7 +36,7 @@ func _run_checks() -> void:
 	]
 	for path in rooms:
 		check(not FieldState.is_map_pre_charted(path), "%s starts under fog of war" % path.get_file())
-		check(FieldState.dungeon_group_of(path) == "northern_forest", "%s maps to northern_forest" % path.get_file())
+		check(FieldState.dungeon_group_of(path).begins_with("northern_forest"), "%s maps to northern_forest zone" % path.get_file())
 		var ps := load(path) as PackedScene
 		check(ps != null, "%s loads" % path.get_file())
 		if ps == null:

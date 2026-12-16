@@ -5,13 +5,100 @@ Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
 
-## Release notes for 1.2.0 (15 Dec)
+## Build fix: Tahba duel arena reference (16 Dec)
 
-- **`docs/RELEASES.md`:** a 1.2.0 section ("Act 1 preview and the Combat Sandbox") covering everything since 1.1.0: the Combat Sandbox and how to reach it, Act 1 so far, Wyr's new moves, the combat balance changes (including the knockdown rework), the new equipment, the data-folder move from the rename to Dawnwire, and where the play-test reports are.
-- **`docs/RELEASES.md`, the full 1.2.0 notes:** the section now covers every change since 1.1.0 (checked against all 34 commits): the Prologue's ending, Geldast, the Journal, the Southern Fields and round open-area arenas, the Bandit Camp, Hallingbough, the Stone Forest (its boss fight described only as a work-in-progress), jumping and climbing, the Winch-Hook, the dither cutaways, the item pouch limits, Marks, Estar's Skill Paths, the Parry window and unparryable attacks, enemy attack chains and stat scaling, look and sound, the main crash fixes, and the Linux play-test report folder.
-- **Linux build:** `Dawnwire-1.2.0-linux.tar.gz` holds a `Dawnwire-1.2.0-linux/` folder with `Dawnwire.x86_64` (already executable, packed on Linux so the permission survives) and `HOW-TO-RUN.txt`.
-- **`README.md`:** the "Current public build" line and both download links point at 1.2.0 (`Dawnwire-1.2.0-windows.zip`, `Dawnwire-1.2.0-linux.tar.gz`); the note that Act 1 needs the source is gone, and the Windows steps say to run `Dawnwire.exe`.
-- **Version 1.2.0 (`project.godot`, `export_presets.cfg`):** `config/version` is 1.2.0; the Windows preset's file and product version are 1.2.0.0, its product name is Dawnwire and it exports `Dawnwire-1.2.0-windows.zip`; the Linux preset exports `Dawnwire.x86_64` (both into `D:/Prototype JRPG Playable Builds`).
+- **`field_fight_director.gd` (`_tahba_setup()`):** the ring-out radius lines used a bare `arena`, which isn't declared in that function, so the script failed to parse and took `battle_arena.gd`, `field_scene.gd`, `title_menu.gd` and the rest down with it. They now set `battle.arena.size` and `battle.arena.lethal_rim`, the arena `build()` hands to the battle. Clean import; every changed script and test passes `--check-only`.
+
+
+## Eremerth Stone Forest 10-room polish, Tahba duel & 3D Tool Ring (16 Dec)
+
+- **Secret of Mana-style 3D Tool Ring (`field_tools.gd`, `field_scene.gd`):**
+  - Quick-tapping `Switch Tool` (`I`) cycles tools immediately; holding `Switch Tool` (`>= 0.18s`) freezes exploration and opens an orbiting 3D model ring around Wyr (`A`/`D` or stick/D-Pad rotates, releasing equips).
+  - Added unobstructed line-of-sight and tighter vertical tolerance (`max_dy`) to `FieldTools.winch_target()` so Winch-Hook anchors and Overlook Relays cannot be sniped through floors or walls.
+- **Procedural Moss Texture (`world_tex.gd`):**
+  - Registered `"moss"` in `WorldTex.SURFACES` with an organic tufted moss/vine texture instead of falling back to green-tinted stone bricks.
+- **Rooms 1–5 Polish & Minimap Split (`forest_decor.gd`, `field_state.gd`, `forest_junction.tscn`):**
+  - **Room 1 (Trailhead):** Added collision to `_apartment_interior()` debris, restricted unbolting the utility bars to inside the room (`X < -7.85`), retracted the bars downward so they never poke through the 2nd-floor balcony, and tightened Relay #1 proximity.
+  - **Room 2 (Collapsed Courtyard):** Split minimap charting between `EREMERTH 01` (Lower/West Wing: Rooms 1–7) and `EREMERTH 02` (Upper Ascent: Rooms 8–10); sealed the missing wall between the two west arches; converted the NE building into a walkable rooftop Winch-Hook route across to the East Balcony.
+  - **Room 3 (Destroyed Storm Drain):** Shifted the east arch rib away from the ramp foot, raised the barred sluice chamber back/side walls above catwalk height to prevent softlocks, and disguised the secret NW culvert outfall with snapped/bent iron bars.
+  - **Room 4 (Old Parking Lot):** Removed the west bypass ramp, lifted the Workshop portal onto the West Upper Deck (`Y = 2.4`), and packed dead perimeter margins with rubble and car wrecks.
+  - **Room 5 (Abandoned Workshop):** Tightened `_claim_winch_hook` dialogue so Estar doesn't point out the room's two micro-tests.
+- **Euclidean West-Wing Rework — Rooms 6 & 7 (`forest_decor.gd`, `forest_shaft.tscn`, `forest_cistern.tscn`):**
+  - **Room 6 (Counterweight Shaft):** Rebuilt as a collapsed multi-story building Winch-Hook climb where Wyr pushes a concrete block off the upper floor into the counterweight cart, opening an Euclidean east exit directly onto Room 7's West Deck.
+  - **Room 7 (Sub-Cellar Cistern):** Removed both patrols, carved bottomless pits with edge curbs between elevated concrete islands so movement relies on the Winch-Hook, and sealed the switch chamber's back and side walls.
+- **Final Ascent & Tahba Duel Fixes — Rooms 8–10 (`forest_decor.gd`, `battle_arena.gd`, `field_fight_director.gd`, `forest_balconies.tscn`, `forest_skyway.tscn`, `forest_overlook.tscn`):**
+  - **Rooms 8 & 9:** Reworked Room 8 into a spiralling rooftop-to-rooftop Winch-Hook climb with open battle drop-offs above a clear ground-level Crawler highway lane, and aligned Room 9's elevation (`Y = 5.4`) flush between Rooms 8 and 10.
+  - **Room 10 & Tahba:** Hid cutscene `Label3D` nodes so `"Monk"` never floats above Tahba's head, disabled circular wall clamping during `tahba_duel` so fighters can be shoved all the way to the rooftop brink, cleaned up the pre-fight dialogue, and added Estar watching on the rooftop sideline before bolting down the access stairs when Wyr catches the rim.
+
+
+## Bandit Camp & Bunker dialogue de-handholding pass (16 Dec)
+
+- **Bandit Camp tent gables (`fields_decor.gd`):** removed the floating black door rectangles on `_bandit_tent()` and closed both ends of the A-frame cleanly with full triangular canvas `PrismMesh` gables tucked behind the tent poles.
+- **Show-don't-tell dialogue & toast cleanup (`bandit_bunker_decor.gd`, `fields_decor.gd`):**
+  - Stripped explicit puzzle/stealth solutions and game-mechanics jargon from Hollow Stockade and Bandit Bunker F5–F1 dialogue: Aurora no longer spells out the scaffolding-to-container route, the ricochet bank shot, or the gong chute; Estar no longer tells the player which copper pipes to shoot, which stealth wings to take, or how to sneak over loose trays; Scholar Hal's "sight cones" line and Floor 1's Varnak notes now read as grounded in-world speech.
+  - Replaced verbose narration banners on Arcane Spark, Copper Conduits, Scrap Bell, and Sound Traps with clean diegetic feedback (just the control prompt `{confirm}: Arcane Spark · Hold {sneak}: Sneak`, `"Checkpoint saved."`, and `"CLATTER!"`).
+
+
+## Hollow Stockade ricochet plate & scrap bell marble fix (16 Dec)
+
+- **Ricochet Plate & Scrap Bell marble triggers (`fields_decor.gd`, `field_tools.gd`, `tests/_bandit_stockade_rework.gd`):**
+  - Added the missing `"marble_groove"` group to `BanditRicochetPlate_Target` and `"marble_plate"` group to `BanditCampBell_Target` so thrown marbles actually trigger the bank shot and bell clang instead of passing through.
+  - Lowered `BanditRicochetPlate` to `Y = 2.20` (matching the marble's parabolic arc off the NE Salvage Pier), corrected its specular mirror yaw from `45°` to **`-7°`** so it visually reflects straight behind the baffle into the shielded switch, widened catch bounds (`radius = 0.90`, `max_dy = 1.60` on the plate; `radius = 1.05` on the bell), and updated `FieldTools.aim_path()` to draw the reflected second leg of the dotted aim line straight into the hidden switch via `bank_node`.
+
+
+## Bandit Bunker (F5–F1) stealth tightening, Copper Conduits & sound traps (16 Dec)
+
+- **Tighter sightline corridors & mandatory Arcane Spark stealth (`bandit_bunker_decor.gd`, `bandit_bunker_f5.tscn`, `bandit_bunker_f4.tscn`, `bandit_bunker_f3.tscn`, `field_enemy.gd`, `tests/_bandit_bunker_stealth.gd`):**
+  - **Arcane Spark & Copper Conduit Resonators:** tuned `FieldEnemy.investigate()` walk pull-off distance (`1.15 m`, `1.15x` speed) and added wall-mounted **Copper Conduit Resonators** across F5–F3 that snap Arcane Sparks fired toward them, ringing louder and luring guards (`5.6 s`, `12 m` reach) cleanly off choked doorways. Lowered Arcane Spark cooldown (`3.5 s -> 2.8 s`).
+  - **Floor 5 (Holding Cells — Tutorial Beat):** sealed the wide-open northern floor into a tight cellblock corridor with 2 recessed cutaway hiding alcoves, tightened `CellGuard`'s patrol sweep, and stationed a doorway-blocking `StairSentry` in front of the stairs up to Floor 4 with a tutorial Copper Conduit on the east wall.
+  - **Floor 4 (Dormitories — Cross-Patrol & Staff Heist):** narrowed the central hallway (`6.4 m -> 4.4 m`) so `DormHallPatrol` sweeps 100% of its width, converted interior partitions to `"wall"` cutaways, added `WestDormGuard` patrolling the west connecting aisle so the west wing is no longer a free bypass, added bunk cover cubbies, and placed West/East Copper Conduits to slip past guards or claim the **Copper-Coiled Staff**.
+  - **Floor 3 (Mess Hall — Sound Traps & Kitchen/Pantry Lanes):** sealed the open east sprint lane with a cutaway East Pantry, opened a walkable cutaway West Kitchen serving-window bypass, added 3 loose metal-tray **Sound Traps** in the central table gaps (`CLATTER!` alerts guards unless holding `Shift` to sneak or flanking), and stationed `MessStairGuard` in the tightened north stair choke flanked by dual Copper Conduits.
+  - **Floors 2 & 1 (Reunion & Pre-Boss Prep):** upgraded Floor 2's cross partitions to cutaways with stolen Geldast convoy tarps, and added an enterable cutaway **Security Booth** (`"canopy"` roof) on Floor 1 holding Varnak's tactical notes and an emergency supply chest (`40 Marks + Potion + Ether`).
+
+
+## Focus rebalance & selectable Skill Paths crest with live traits/formulas (16 Dec)
+
+- **Mage Focus rebalance (`combatant.gd`, `battle_arena.gd`, `skill_paths.gd`, `docs/skill-paths.md`, `tests/_mage4.gd`):**
+  - Reduced `focus_bar_per` from `10.0` to **`5.0` AP per Focus charge** (`+25 AP` max at Focus 5, `+30 AP` with *Deep Focus* at Focus 6) and added a `focus_bar_cap` of **`100 AP`** (`110 AP` with *Deep Focus*) so Skill Path `+5 AP` nodes raise Estar's moving floor without overflowing her combo bar.
+  - Slowed Focus buildup from `2.0 s` to **`2.4 s`** per charge (`1.4 s -> 1.7 s` with *Deep Focus*) and synced *Sparking Conduit*, *Deep Focus*, and *Unshaken* (`45%` vs `65%`) Skill Path descriptions.
+- **Selectable Skill Paths crest — Traits, Passives & Live Formulas (`skill_paths_window.gd`, `tests/_field_menu.gd`):**
+  - Made Wyr's Shield and Estar's Grimoire crest selectable (`col = -1`, via Left from the first node of any path or mouse click), with a pulsing gold cursor ring, a **`TRAITS`** label, and at-a-glance passive indicator pips (`P · G` counts) underneath.
+  - Selecting the crest opens a scrollable **Traits & Formulas** sheet in the right-hand panel showing live-evaluated mitigation math (`65 / (65 + Def/Res)`), Defend/Recoverable HP/Parry or Focus/Ice-discount formulas, all active Skill Path passives, and all active Equipment passives. Also fixed a fork-status bug where Estar's fork nodes checked Wyr's taken list instead of her own.
+
+
+## Knockdown duration tuning & anti-stunlock recovery (16 Dec)
+
+- **Shorter, snappier knockdowns (`battle_arena.gd`, `tests/_knockdown.gd`):**
+  - Tuned base `knockdown_seconds` from `3.2` down to **`1.8` world-seconds** (`~2.6` real seconds of live combat time at `battle_speed = 0.7`, costing roughly one-third of a turn instead of spanning multiple ally turns) and stopped `_knockdown_flight` from stacking extra seconds on top of the base duration.
+  - Stopped follow-up hits (and crushing blows hitting an already-floored or `Shout`-stunned ally) from resetting a brand-new full knockdown timer, and trimmed remaining knockdown time to a crisp recovery beat (`~0.7` world-seconds) as soon as a 2-step `stunned_by` follow-up resolves.
+
+
+## Self-centered Knight sweeps, anti-Lego ragdoll fix & stunned/grounded readability (16 Dec)
+
+- **Wyr sweeps & Shield Wall centered on Wyr (`moves.gd`, `battle_arena.gd`, `spell_fx.gd`, `tests/_wyr_rework.gd`):**
+  - Switched **Sweep** (`2.4 m`), **Vanguard Cross** (`2.6 m`), and **Bulwark Slam** (`2.6 m`) from `TARGET_CIRCLE` to `SELF_CIRCLE` centered on Wyr (matching **Shield Wall**, **Whirlwind Sweep**, **Earthsplitter**, and **Resonance Nova**), updated `pull_inward` to draw hit enemies inward toward Wyr on `SELF_CIRCLE` moves, and updated `BattleArena._update_move_preview()` to show the highlighted Art's floor AoE and barrier ring when browsing the Arts list.
+  - Updated `SpellFx.impact()` so Knight `SELF_CIRCLE` swings, Shield Wall's barrier dome, and golden Perfect rings radiate around Wyr instead of popping on the targeted enemy.
+- **Anti-Lego ragdoll fix (`ragdoll.gd`, `tests/_knockdown.gd`):** fixed visual limbs/head/torso detaching into flying pieces when hit again mid-getup by syncing every `RigidBody3D` to its visual part's current transform and rebuilding `ConeTwistJoint3D` anchors inside `Ragdoll.launch()`, moderating limb flail spin, and adding a `_physics_process()` socket tether guard so limbs can never separate from the torso under heavy launches or bounces.
+- **Grounded floor-stay & reeling stunned animation (`battle_arena.gd`, `figure_anim.gd`, `tests/_knockdown.gd`, `tests/_knocklaunch.gd`):**
+  - Held `stunned_by` knockdown pins above `knockdown_rise` and blocked `blend_to_stand()` while pinned so `GROUNDED!` victims stay physically on the floor until the enemy's 2-step follow-up lands.
+  - Added a dizzy reeling animation in `FigureAnim._base_pose()` for standing stuns (e.g., Ogre `Shout`) and orbiting golden `DizzyStars` above any knocked-down or stunned party member's head (freezing cleanly during party turn menus).
+
+
+## Grandia II-style turn/menu hard freeze & longer knockdowns (16 Dec)
+
+- **Hard freeze during party turns & menus (`battle_arena.gd`, `tests/_knockdown.gd`):** added `_world_frozen()` and `_sync_world_freeze()` so whenever a party member's turn pans in, the Command/Skills/Target/Attack-Combo menu is open, or the `Tab` steer-picker is held, the entire battlefield freezes solid—halting all combatant `FigureAnim`/`Face` loops, `Ragdoll` `RigidBody3D` velocities (saved and restored seamlessly on unfreeze), chasers, enemy ground AoE pulsing, and telegraph animations while keeping camera pans and UI responsive. Casting a skill or using an item grants a brief `0.65 s` visual animation grace window so the cast pose and hit reaction finish cleanly while the timeline and knockdowns remain paused.
+- **World-clock knockdowns & longer floor duration (`battle_arena.gd`, `tests/_knockdown.gd`):** moved `_tick_knockdowns(world_delta)` strictly inside the live `active == null` real-time block so knockdowns no longer bleed away during menus, turns, or strike rings, and raised base `knockdown_seconds` from `1.4` to `3.2` world-seconds (`~4.6` real seconds of active combat time at default `battle_speed = 0.7`, with stand-up blend timing aligned to `battle_speed`).
+
+
+## Hollow Stockade (Bandit Camp) dungeon overhaul (15 Dec)
+
+- **Hollow Stockade verticality, puzzles & cutaway interiors (`fields_decor.gd`, `tests/_bandit_stockade_rework.gd`):**
+  - **High-Road Puzzle 1 (Angled Steel Ricochet Plate):** shielded the first counterweight switch behind a corrugated baffle wall and mounted an angled steel deflector plate (`BanditRicochetPlate`) across the gap so Wyr banks a marble from the NE Salvage Pier into the shielded switch to raise the mid-span catwalk.
+  - **High-Road Puzzle 2 (Timed Drawbridge + Lock-Pin & Shortcut Ladder):** turned the Watchtower drawbridge (`fields_bandit_bridge_2`) into an 8.0-second timed counterweight lift; crossing onto the Smuggler's Container lets Wyr flip a Lock-Pin Lever that locks the drawbridge permanently and drops a ground-to-roof shortcut ladder (`BanditContainerLadder`).
+  - **Enterable Cutaway Structures & Environmental Storytelling:** converted both the **Smuggler's Container** (open double cargo doors, stolen Geldast supply trunks, smuggling ledger, walkable `"canopy"` roof) and **Varnak's Command Shack** (draped Geldast-blue canvas `"canopy"` roof, cutaway walls, frontier war table, Captain's Strongbox) into enterable spaces, and sealed empty SE/NE/SW dead corners while keeping Varnak's ravine arena unobstructed.
+  - **Acoustic Scrap-Bell Distraction:** hung a marble-pingable scrap bell (`BanditCampBell`) near the courtyard patrol lane to turn nearby bandits for clean Ambush strikes.
+- **New Chest Equipment (`equipment.gd`, `field_fight_director.gd`, `battle_arena.gd`):** upgraded the Smuggler's Container roof chest (`fields_bandit_container_chest`) to award the **Watchman's Buckle** accessory (`Spd +0.2, Def +1`, passive `ambush_breaker`: `+15%` damage and `+25%` Stagger fill during Ambush fights) alongside `60 Marks`.
+
 
 ## Knockdown punish rework: paused timeline, guaranteed 2-step follow-ups & reaction lockout (15 Dec)
 

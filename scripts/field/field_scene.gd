@@ -437,6 +437,20 @@ func _unhandled_input(event: InputEvent) -> void:
 			minimap.cycle_mode()
 			get_viewport().set_input_as_handled()
 			return
+	if tools != null and tools.ring_open:
+		if event.is_action_released("switch_tool"):
+			tools.release_switch()
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("move_left") or event.is_action_pressed("ui_left"):
+			tools.ring_step(-1)
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("move_right") or event.is_action_pressed("ui_right"):
+			tools.ring_step(1)
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("confirm") or event.is_action_pressed("ui_accept"):
+			tools.release_switch()
+			get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("menu") and not changing and not in_scene and not get_tree().paused and _solo_walker == null:
 		field_menu.open()
 		get_viewport().set_input_as_handled()
@@ -448,8 +462,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("use_tool"):
 			tools.press_use()  # the bag aims while it's held
 		else:
-			tools.switch()
+			tools.press_switch()  # quick tap cycles; hold opens 3D Tool Ring
 		get_viewport().set_input_as_handled()
+	elif event.is_action_released("switch_tool"):
+		tools.release_switch()
 	elif event.is_action_released("use_tool"):
 		tools.release_use()
 	elif event.is_action_pressed("confirm") and not changing and not in_scene and not get_tree().paused:

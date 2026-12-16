@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/field/bandit_bunker_decor.gd" id="3_decor"]
 [ext_resource type="Script" path="res://scripts/field/field_enemy.gd" id="4_enemy"]
 [ext_resource type="PackedScene" path="res://scenes/characters/bandit_arcanist.tscn" id="5_arcanist"]
+[ext_resource type="PackedScene" path="res://scenes/characters/goblin_fighter.tscn" id="6_fighter"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_floor"]
 albedo_color = Color(0.24, 0.24, 0.26, 1)
@@ -99,14 +100,14 @@ label = "down to Floor 5"
 shape = SubResource("Shape_door")
 
 [node name="DormHallPatrol" type="CharacterBody3D" parent="Enemies"]
-position = Vector3(0.0, 0, -6.0)
+position = Vector3(0.0, 0, -6.2)
 script = ExtResource("4_enemy")
 fighter_scene = ExtResource("5_arcanist")
-sight_range = 5.6
-sight_angle = 68.0
+sight_range = 6.4
+sight_angle = 74.0
 hear_radius = 1.7
 patrol_loop = false
-pause_at_points = 2.6
+pause_at_points = 2.0
 sweep_at_points = true
 
 [node name="Patrol" type="Node3D" parent="Enemies/DormHallPatrol"]
@@ -115,17 +116,36 @@ sweep_at_points = true
 position = Vector3(0, 0, 0)
 
 [node name="P1" type="Marker3D" parent="Enemies/DormHallPatrol/Patrol"]
-position = Vector3(0, 0, 8.2)
+position = Vector3(0, 0, 11.4)
 
-[node name="DormLookout" type="CharacterBody3D" parent="Enemies"]
-position = Vector3(6.6, 0, -4.4)
+[node name="WestDormGuard" type="CharacterBody3D" parent="Enemies"]
+position = Vector3(-9.6, 0, -1.8)
 script = ExtResource("4_enemy")
-fighter_scene = ExtResource("5_arcanist")
-sight_range = 5.2
-sight_angle = 64.0
+fighter_scene = ExtResource("6_fighter")
+sight_range = 5.8
+sight_angle = 72.0
 hear_radius = 1.6
 patrol_loop = false
-pause_at_points = 2.4
+pause_at_points = 2.0
+sweep_at_points = true
+
+[node name="Patrol" type="Node3D" parent="Enemies/WestDormGuard"]
+
+[node name="P0" type="Marker3D" parent="Enemies/WestDormGuard/Patrol"]
+position = Vector3(0, 0, 0)
+
+[node name="P1" type="Marker3D" parent="Enemies/WestDormGuard/Patrol"]
+position = Vector3(5.2, 0, 0)
+
+[node name="DormLookout" type="CharacterBody3D" parent="Enemies"]
+position = Vector3(5.0, 0, -4.6)
+script = ExtResource("4_enemy")
+fighter_scene = ExtResource("5_arcanist")
+sight_range = 6.0
+sight_angle = 72.0
+hear_radius = 1.6
+patrol_loop = false
+pause_at_points = 2.2
 sweep_at_points = true
 
 [node name="Patrol" type="Node3D" parent="Enemies/DormLookout"]
@@ -134,4 +154,4 @@ sweep_at_points = true
 position = Vector3(0, 0, 0)
 
 [node name="P1" type="Marker3D" parent="Enemies/DormLookout/Patrol"]
-position = Vector3(3.8, 0, 0)
+position = Vector3(4.6, 0, 0)

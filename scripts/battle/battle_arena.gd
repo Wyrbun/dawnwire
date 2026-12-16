@@ -365,6 +365,12 @@ var _result_text := ""
 
 ## The command menu / combo bar state (see BattleMenu.Mode).
 var _menu_mode: int = BattleMenu.Mode.HIDDEN
+## Grandia II-style hard freeze: true while a party turn pan, command/skill/target/combo
+## menu, or Tab steer-picker is open (pausing animations, ragdolls, chasers & telegraphs).
+var _world_is_frozen := false
+## Brief animation window after casting a skill/item on a party turn so the cast/item
+## pose and target reaction finish before snapping back to hard freeze.
+var _cast_anim_grace := 0.0
 ## The controlled fighter's attacks (combo bar) or skills (Abilities).
 var _moves: Array[Dictionary] = []
 var _skills: Array[Dictionary] = []
@@ -1052,9 +1058,13 @@ func _process(delta: float) -> void:
 	_tick_slowmo(delta)
 	_tick_finale(delta)
 	_world_moved = false
-	_tick_ragdolls(delta)
-	_tick_knockdowns(delta)
-	_tick_chasers(delta)
+	if _cast_anim_grace > 0.0:
+		_cast_anim_grace = maxf(_cast_anim_grace - delta, 0.0)
+	var frozen := _world_frozen()
+	_sync_world_freeze(frozen)
+	if not frozen:
+		_tick_ragdolls(delta)
+		_tick_chasers(delta)
 	if _charge_orb != null and _menu_mode != BattleMenu.Mode.EXECUTING:
 		_end_charge_orb()
 	if not _game_over and not tutorial_pause:
@@ -1074,6 +1084,7 @@ func _process(delta: float) -> void:
 			for member in party:
 				member.riposte_left = maxf(member.riposte_left - world_delta, 0.0)
 			_free_roam(delta, world_delta)
+			_tick_knockdowns(world_delta)
 			_tick_focus(world_delta)
 			_tick_fuses(world_delta)
 			_tick_hazards(world_delta)
@@ -1089,6 +1100,8 @@ func _process(delta: float) -> void:
 		elif _party_turn() and _menu_mode == BattleMenu.Mode.TARGET:
 			_update_target_marker(delta)
 		# On a party turn the fighter is locked in place until a command is chosen.
+	frozen = _world_frozen()
+	_sync_world_freeze(frozen)
 	_update_answer_tags()
 	_update_cast_areas()
 	_update_mouths()
@@ -1097,7 +1110,8 @@ func _process(delta: float) -> void:
 	_update_name_labels()
 	_update_behind_cones()
 	_fade_areas_during_strike()
-	_animate_telegraphs(delta)
+	if not frozen:
+		_animate_telegraphs(delta)
 	# Checked again: the strike above may have just knocked out the last fighter.
 	if not _game_over:
 		_update_attack_ranges()
@@ -1105,6 +1119,73 @@ func _process(delta: float) -> void:
 		_tick_end_screen(delta)
 	_update_camera(delta)
 	_update_ui(delta)
+
+## True during a party turn pan, command/skill/target/attack menu, or Tab steer-picker:
+## freezes every combatant's animation, ragdoll physics, chasers, and telegraphs solid
+## (Grandia II-style) while the camera and UI remain smooth.
+func _world_frozen() -> bool:
+	if _game_over or tutorial_pause or _cast_anim_grace > 0.0:
+		return false
+	if _picker_open:
+		return true
+	if _party_turn() and _strike == null and _edge_save.is_empty():
+		if _turn_intro_left > 0.0:
+			return true
+		if _menu_mode != BattleMenu.Mode.EXECUTING and _menu_mode != BattleMenu.Mode.HIDDEN:
+			return true
+	return false
+
+
+func _sync_world_freeze(frozen: bool) -> void:
+	var changed := frozen != _world_is_frozen
+	_world_is_frozen = frozen
+	if not changed and not frozen:
+		return
+	for c in combatants:
+		if not is_instance_valid(c):
+			continue
+		if c.anim != null:
+			c.anim.set_process(not frozen)
+			c.anim.set_physics_process(not frozen)
+		var face := c.get_node_or_null("Face")
+		if face != null:
+			face.set_process(not frozen)
+		var rig := c.get_node_or_null("Limp")
+		if rig != null:
+			rig.set_process(not frozen)
+			rig.set_physics_process(not frozen)
+			for child in rig.find_children("*", "RigidBody3D", true, false):
+				var rb := child as RigidBody3D
+				if rb == null:
+					continue
+				if frozen:
+					if not rb.has_meta("_freeze_saved"):
+						rb.set_meta("_freeze_was_frozen", rb.freeze)
+						rb.set_meta("_freeze_lin", rb.linear_velocity)
+						rb.set_meta("_freeze_ang", rb.angular_velocity)
+						rb.set_meta("_freeze_saved", true)
+						rb.freeze = true
+						rb.linear_velocity = Vector3.ZERO
+						rb.angular_velocity = Vector3.ZERO
+				elif rb.has_meta("_freeze_saved"):
+					var was_frozen: bool = bool(rb.get_meta("_freeze_was_frozen", false))
+					var lin: Vector3 = rb.get_meta("_freeze_lin", Vector3.ZERO)
+					var ang: Vector3 = rb.get_meta("_freeze_ang", Vector3.ZERO)
+					rb.remove_meta("_freeze_saved")
+					rb.remove_meta("_freeze_was_frozen")
+					rb.remove_meta("_freeze_lin")
+					rb.remove_meta("_freeze_ang")
+					rb.freeze = was_frozen
+					if not was_frozen:
+						rb.linear_velocity = lin
+						rb.angular_velocity = ang
+						rb.sleeping = false
+	for enemy in enemies:
+		if not is_instance_valid(enemy):
+			continue
+		for area in _enemy_areas(enemy):
+			if is_instance_valid(area):
+				area.set_process(not frozen)
 
 
 # --- End of the fight -------------------------------------------------------
@@ -3282,6 +3363,11 @@ func _resolve_overlaps() -> void:
 func _keep_in_arena(fighter: Combatant, forced: bool = false) -> void:
 	if fighter.anchored:
 		return  # set into the wall on purpose
+	if field_director != null and field_director.fight != null and field_director.fight.kind == "tahba_duel":
+		if field_director.check_ring_out(fighter):
+			return
+		arena.keep_inside(fighter, fighter.body_radius, true)
+		return
 	if forced and field_director != null and field_director.check_ring_out(fighter):
 		return
 	if forced and arena.has_drops() and _can_fall(fighter):
@@ -3297,6 +3383,9 @@ func _keep_in_arena(fighter: Combatant, forced: bool = false) -> void:
 ## The steered fighter walks right up to a lethal edge; once its middle
 ## goes over, it teeters: one Parry-like save per character per fight.
 func _walk_inside(fighter: Combatant) -> void:
+	if field_director != null and field_director.fight != null and field_director.fight.kind == "tahba_duel":
+		_keep_in_arena(fighter)
+		return
 	if not arena.has_drops():
 		_keep_in_arena(fighter)
 		return
@@ -4262,7 +4351,7 @@ func _push_out(enemy: Combatant, reset_timeline: bool) -> void:
 			# them into Sword Spin's ring, but they could walk straight back
 			# out). Same as a knockdown without falling: no walking, and a
 			# turn that comes up waits.
-			var stun := def.follow_up_delay + push_out_stun_extra
+			var stun := maxf(def.follow_up_delay + push_out_stun_extra, knockdown_rise + 0.35)
 			member.set_meta("knocked", maxf(float(member.get_meta("knocked", 0.0)), stun))
 			# Held until the follow-up has really struck (a party turn can stop
 			# the clock in between): see _tick_knockdowns.
@@ -4332,7 +4421,7 @@ func _start_follow_up(enemy: Combatant, def: EnemySkill, reset_timeline: bool, k
 	_add_telegraphs(enemy)
 	if not knocked_targets.is_empty() and next.is_offensive():
 		var marked: Array = []
-		var hold_stun := def.follow_up_delay + push_out_stun_extra
+		var hold_stun := maxf(def.follow_up_delay + push_out_stun_extra, knockdown_rise + 0.35)
 		for member in knocked_targets:
 			if is_instance_valid(member) and not member.is_down and member.has_meta("knocked"):
 				marked.append(member)
@@ -6276,7 +6365,7 @@ var _ragdolls: Array[Dictionary] = []
 ## knockdown_seconds, then gets up. Meanwhile it can't walk, Parry, or Defend,
 ## and its Command Bar / timeline progress pauses until it's back on its feet;
 ## an attack it was about to make gets knockdown_grace extra seconds to walk back in.
-@export var knockdown_seconds: float = 1.4
+@export var knockdown_seconds: float = 1.8
 @export var knockdown_push: float = 2.5
 @export var knockdown_grace: float = 1.5
 ## The last part of a knockdown: the body eases back up onto its feet.
@@ -6289,10 +6378,19 @@ func _knock_down(member: Combatant, enemy: Combatant) -> void:
 	if enemy != null and enemy.anchored and enemy.loaded_def != null and enemy.loaded_def.fills_arena:
 		return  # a wall boss's whole-arena breath (Inhale, Exhale) shoves, never floors
 	if member.has_meta("knocked"):
-		member.set_meta("knocked", maxf(float(member.get_meta("knocked")), knockdown_seconds))
+		# Already knocked down or stunned (e.g., 2nd step of a follow-up or Sword Spin
+		# after Shout): never refresh a full knockdown stunlock—only hold a brief
+		# recovery beat after the follow-up lands.
 		var rig := member.get_node_or_null("Limp") as Ragdoll
-		if rig != null and rig.blending():
-			rig.launch(Vector3.UP * 2.0, Vector3.ZERO)  # floored again as it got up
+		var recover_hold := knockdown_rise + 0.35
+		if rig == null:
+			# Coming out of a standing stun (Shout) into a crushing blow: flop briefly.
+			member.set_meta("knocked", minf(maxf(float(member.get_meta("knocked")), recover_hold + 0.15), 0.95))
+			_start_ragdoll(member, enemy, true)
+		else:
+			member.set_meta("knocked", maxf(float(member.get_meta("knocked")), recover_hold))
+			if rig.blending():
+				rig.launch(Vector3.UP * 2.0, Vector3.ZERO)  # briefly floored again
 		return
 	member.set_meta("knocked", knockdown_seconds)
 	member.remove_meta("attack_locked_in_range")
@@ -6327,7 +6425,8 @@ func _knockdown_flight(member: Combatant, from: Vector3) -> void:
 	rig.launch(across + Vector3.UP * gravity * seconds * 0.5, Vector3.UP.cross(away) * randf_range(5.0, 8.0))
 	if meters >= 2.0:
 		rig.land_sound = "land_thrown"  # sent far
-	member.set_meta("knocked", float(member.get_meta("knocked")) + seconds)
+	var min_with_flight := seconds * maxf(battle_speed, 0.1) + 0.85
+	member.set_meta("knocked", maxf(float(member.get_meta("knocked")), min_with_flight))
 
 
 func _tick_knockdowns(delta: float) -> void:
@@ -6342,9 +6441,10 @@ func _tick_knockdowns(delta: float) -> void:
 			var by: Array = member.get_meta("stunned_by")
 			var enemy: Combatant = by[0] if is_instance_valid(by[0]) else null
 			if enemy != null and not enemy.is_down and enemy.loaded_def == by[1]:
-				left = maxf(left, push_out_stun_extra)  # its follow-up hasn't struck yet
+				left = maxf(left, knockdown_rise + 0.35)  # stay flat on floor until the follow-up strikes
 			else:
 				member.remove_meta("stunned_by")
+				left = minf(left, knockdown_rise + 0.30)  # follow-up resolved: recover cleanly right after
 		if left > 0.0:
 			member.set_meta("knocked", left)
 			continue
@@ -6424,8 +6524,8 @@ func _tick_ragdolls(delta: float) -> void:
 				continue
 			else:
 				var left := float(member.get_meta("knocked"))
-				if left <= knockdown_rise and not rig.blending():
-					rig.blend_to_stand(left)
+				if left <= knockdown_rise and not rig.blending() and not member.has_meta("stunned_by"):
+					rig.blend_to_stand(left / maxf(battle_speed, 0.1))
 				continue
 		if not member.is_down:
 			_ragdolls.erase(rag)  # revived
@@ -9929,18 +10029,30 @@ func _hit_victims(attacker: Combatant, move: Dictionary) -> Array:
 func _update_move_preview() -> void:
 	var showing := _menu_mode == BattleMenu.Mode.COMBO and _party_turn() and controlled != null \
 			and _combo_target != null and not _moves.is_empty()
+	var art_focus := showing and battle_menu.arts_focus and battle_menu.arts_index >= 0 \
+			and battle_menu.arts_index < battle_menu.arts.size() \
+			and bool(battle_menu.arts[battle_menu.arts_index].get("known", false))
 	var key := ""
 	if showing:
-		key = "%d|%s|%s" % [battle_menu.move_index, controlled.get_instance_id(), _combo_target.get_instance_id()]
+		key = "%s|%d|%s|%s" % ["A" if art_focus else "M", battle_menu.arts_index if art_focus else battle_menu.move_index,
+				controlled.get_instance_id(), _combo_target.get_instance_id()]
 	if key == _preview_key:
 		return
 	_preview_key = key
 	_clear_move_preview()
 	if not showing:
 		return
-	var move: Dictionary = _moves[clampi(battle_menu.move_index, 0, _moves.size() - 1)]
+	var move: Dictionary
+	var usable := true
+	if art_focus:
+		var arts_pool := Moves.arts_of(controlled)
+		var art_idx := int(battle_menu.arts[battle_menu.arts_index].get("index", 0))
+		move = arts_pool[clampi(art_idx, 0, arts_pool.size() - 1)]
+		usable = _can_target(controlled, _combo_target, move)
+	else:
+		move = _moves[clampi(battle_menu.move_index, 0, _moves.size() - 1)]
+		usable = battle_menu.move_index < battle_menu.move_usable.size() and battle_menu.move_usable[battle_menu.move_index]
 	var color: Color = move["color"]
-	var usable := battle_menu.move_index < battle_menu.move_usable.size() and battle_menu.move_usable[battle_menu.move_index]
 	var size: float = move["area_size"]
 	var shape_def: EnemySkill = null
 	var place := Vector3.ZERO
@@ -10315,6 +10427,8 @@ func _resolve_combo_hit(attacker: Combatant, target: Combatant, move: Dictionary
 		multiplier *= 1.10
 	if Equipment.has_passive(attacker, "ambush_edge") and not attacker.get_meta("first_turn_done", false):
 		multiplier *= 1.12
+	if Equipment.has_passive(attacker, "ambush_breaker") and bool(get_meta("is_ambush", false)):
+		multiplier *= 1.15
 	if Equipment.has_passive(attacker, "spark_conductor") and int(move.get("timing", 0)) == Moves.TimingType.CODE:
 		multiplier *= 1.10
 	if float(move.get("oathblade_scale", 0.0)) > 0.0 and _combo_perfects > 0:
@@ -10404,17 +10518,20 @@ func _resolve_combo_hit(attacker: Combatant, target: Combatant, move: Dictionary
 			moved.y = 0.0
 			attacker.global_position += moved
 			_keep_in_arena(attacker)
-	if float(move.get("pull_inward", 0.0)) > 0.0 and not target.is_down and not target.anchored \
-			and _combo_target != null and target != _combo_target and not _combo_target.is_down:
-		var to_center := _combo_target.global_position - target.global_position
-		to_center.y = 0.0
-		var dist := to_center.length()
-		if dist > 1.35:
-			var step_in := minf(float(move["pull_inward"]) * target.knockback_taken, dist - 1.25)
-			var pull_dir := to_center / dist
-			for _pi in 4:
-				target.global_position += pull_dir * (step_in / 4.0)
-				_keep_in_arena(target)
+	if float(move.get("pull_inward", 0.0)) > 0.0 and not target.is_down and not target.anchored:
+		var self_pull := int(move.get("area", Moves.Area.SINGLE)) == Moves.Area.SELF_CIRCLE
+		var anchor: Combatant = attacker if self_pull else _combo_target
+		if anchor != null and target != anchor and not anchor.is_down:
+			var to_center := anchor.global_position - target.global_position
+			to_center.y = 0.0
+			var dist := to_center.length()
+			var min_sep := (attacker.body_radius + target.body_radius + 0.35) if self_pull else 1.25
+			if dist > min_sep + 0.10:
+				var step_in := minf(float(move["pull_inward"]) * target.knockback_taken, dist - min_sep)
+				var pull_dir := to_center / dist
+				for _pi in 4:
+					target.global_position += pull_dir * (step_in / 4.0)
+					_keep_in_arena(target)
 	if not move.get("_not_last", false) and not attacker.is_down:
 		if int(move.get("self_brace", 0)) > 0:
 			if not attacker.statuses.has("brace"):
@@ -10533,7 +10650,8 @@ func _fill_stagger(attacker: Combatant, target: Combatant, dealt: int, move: Dic
 		return false
 	var voltaic := 1.25 if (SkillPaths.has(attacker, "voltaic_surge") and _move_elements(move).has("lightning")) else 1.0
 	var cleave_stagger := 1.20 if (Equipment.has_passive(attacker, "heavy_cleave") and int(move.get("kind", Skills.Kind.ATTACK)) == Skills.Kind.SMASH) else 1.0
-	target.stagger_fill += dealt * (stagger_heavy_mult if heavy_move(move) else 1.0) * float(move.get("stagger_mult", 1.0)) * voltaic * cleave_stagger
+	var ambush_stagger := 1.25 if (Equipment.has_passive(attacker, "ambush_breaker") and bool(get_meta("is_ambush", false))) else 1.0
+	target.stagger_fill += dealt * (stagger_heavy_mult if heavy_move(move) else 1.0) * float(move.get("stagger_mult", 1.0)) * voltaic * cleave_stagger * ambush_stagger
 	if target.stagger_fill < target.stagger_need(def):
 		return false
 	_stagger(target)
@@ -11086,6 +11204,8 @@ func _use_skill(skill: Dictionary, target: Combatant, point: Vector3) -> void:
 	var turns := int(skill.get("turns", 0))
 	var anim_move := skill.duplicate()
 	anim_move["_target"] = target  # a dash to someone (Shield Bash)
+	_cast_anim_grace = 0.65
+	_sync_world_freeze(false)
 	user.animate("item" if skill.get("item", false) else "cast", anim_move)
 	if skill.get("item", false):
 		# Items: no AP; one less in the pouch; same one-per-turn slot.

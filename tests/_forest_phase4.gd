@@ -40,7 +40,7 @@ func _run_checks() -> void:
 	# 2. High Overlook Plaza scene loads under fog-of-war with dark_forest music.
 	var ov_path := "res://scenes/field/rooms/forest_overlook.tscn"
 	check(not FieldState.is_map_pre_charted(ov_path), "forest_overlook starts under fog of war")
-	check(FieldState.dungeon_group_of(ov_path) == "northern_forest", "forest_overlook maps to northern_forest")
+	check(FieldState.dungeon_group_of(ov_path) == "northern_forest_upper", "forest_overlook maps to northern_forest_upper")
 	var ov_ps := load(ov_path) as PackedScene
 	check(ov_ps != null, "forest_overlook.tscn loads")
 	if ov_ps:

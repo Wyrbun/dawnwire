@@ -3,9 +3,6 @@
 [ext_resource type="Script" path="res://scripts/field/field_room.gd" id="1_room"]
 [ext_resource type="Script" path="res://scripts/field/field_door.gd" id="2_door"]
 [ext_resource type="Script" path="res://scripts/field/forest_decor.gd" id="3_decor"]
-[ext_resource type="Script" path="res://scripts/field/field_enemy.gd" id="4_enemy"]
-[ext_resource type="PackedScene" path="res://scenes/characters/relay_sentinel.tscn" id="5_foe"]
-[ext_resource type="PackedScene" path="res://scenes/characters/concrete_brute.tscn" id="6_foe"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_floor"]
 albedo_color = Color(0.20, 0.24, 0.25, 1)
@@ -43,9 +40,9 @@ script = ExtResource("3_decor")
 kind = "cistern"
 
 [node name="Floor" type="CSGBox3D" parent="Geometry"]
-position = Vector3(0, -0.25, 0)
+position = Vector3(0, -3.85, 0)
 use_collision = true
-size = Vector3(42, 0.5, 38)
+size = Vector3(48, 0.5, 44)
 material = SubResource("Mat_floor")
 
 [node name="BoundW" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
@@ -79,12 +76,16 @@ position = Vector3(0, 0, 16.0)
 position = Vector3(15.2, 0, 0)
 rotation = Vector3(0, 1.5708, 0)
 
+[node name="from_shaft" type="Marker3D" parent="Entries"]
+position = Vector3(-15.5, 2.0, -1.5)
+rotation = Vector3(0, -1.5708, 0)
+
 [node name="Door_junction" type="Area3D" parent="Doors"]
 position = Vector3(0, 1.5, 18.4)
 script = ExtResource("2_door")
 to_room = "res://scenes/field/rooms/forest_junction.tscn"
 to_entry = "from_cistern"
-label = "south to Flooded Junction"
+label = "south to Old Parking Lot"
 
 [node name="Shape" type="CollisionShape3D" parent="Doors/Door_junction"]
 shape = SubResource("Shape_door")
@@ -100,38 +101,13 @@ label = "east to Collapsed Courtyard"
 [node name="Shape" type="CollisionShape3D" parent="Doors/Door_courtyard"]
 shape = SubResource("Shape_door")
 
-[node name="CisternSentinelA" type="CharacterBody3D" parent="Enemies"]
-position = Vector3(-7.5, 0, 2.5)
-script = ExtResource("4_enemy")
-fighter_scene = ExtResource("5_foe")
-sight_range = 6.8
-sight_angle = 72.0
-hear_radius = 2.4
-patrol_loop = false
-pause_at_points = 1.5
+[node name="Door_shaft" type="Area3D" parent="Doors"]
+position = Vector3(-18.2, 3.4, -1.5)
+rotation = Vector3(0, 1.5708, 0)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/forest_shaft.tscn"
+to_entry = "from_cistern"
+label = "west to Counterweight Shaft"
 
-[node name="Patrol" type="Node3D" parent="Enemies/CisternSentinelA"]
-
-[node name="P0" type="Marker3D" parent="Enemies/CisternSentinelA/Patrol"]
-position = Vector3(0, 0, 0)
-
-[node name="P1" type="Marker3D" parent="Enemies/CisternSentinelA/Patrol"]
-position = Vector3(6.0, 0, -5.0)
-
-[node name="CisternBrute" type="CharacterBody3D" parent="Enemies"]
-position = Vector3(7.5, 0, -3.5)
-script = ExtResource("4_enemy")
-fighter_scene = ExtResource("6_foe")
-sight_range = 6.8
-sight_angle = 72.0
-hear_radius = 2.4
-patrol_loop = false
-pause_at_points = 1.5
-
-[node name="Patrol" type="Node3D" parent="Enemies/CisternBrute"]
-
-[node name="P0" type="Marker3D" parent="Enemies/CisternBrute/Patrol"]
-position = Vector3(0, 0, 0)
-
-[node name="P1" type="Marker3D" parent="Enemies/CisternBrute/Patrol"]
-position = Vector3(0, 0, 9.0)
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_shaft"]
+shape = SubResource("Shape_door")

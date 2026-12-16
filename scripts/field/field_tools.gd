@@ -50,6 +50,21 @@ var _winch_busy := false
 var _cable: MeshInstance3D = null
 var _claw: MeshInstance3D = null
 
+## Secret of Mana-style orbiting 3D Tool Ring (hold Switch Tool >= RING_HOLD_DELAY).
+const RING_HOLD_DELAY := 0.18
+var ring_open := false
+var _switch_held := false
+var _switch_hold_time := 0.0
+var _ring_root: Node3D = null
+var _ring_orbit: Node3D = null
+var _ring_items: Array[Node3D] = []
+var _ring_index := 0
+var _ring_angle := 0.0
+var _ring_label: Label = null
+var _ring_hint: Label = null
+var _ring_was_frozen := false
+var _ring_stick_cool := 0.0
+
 
 func _ready() -> void:
 	var layer := CanvasLayer.new()
@@ -71,18 +86,63 @@ func _ready() -> void:
 	_panel.add_theme_font_size_override("font_size", 17)
 	layer.add_child(_panel)
 
+	_ring_label = Label.new()
+	_ring_label.anchor_left = 0.5
+	_ring_label.anchor_right = 0.5
+	_ring_label.anchor_top = 0.5
+	_ring_label.anchor_bottom = 0.5
+	_ring_label.offset_left = -220
+	_ring_label.offset_right = 220
+	_ring_label.offset_top = 56
+	_ring_label.offset_bottom = 92
+	_ring_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ring_label.add_theme_color_override("font_color", Color(0.98, 0.86, 0.36))
+	_ring_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_ring_label.add_theme_constant_override("outline_size", 7)
+	_ring_label.add_theme_font_size_override("font_size", 22)
+	_ring_label.visible = false
+	layer.add_child(_ring_label)
+
+	_ring_hint = Label.new()
+	_ring_hint.anchor_left = 0.5
+	_ring_hint.anchor_right = 0.5
+	_ring_hint.anchor_top = 0.5
+	_ring_hint.anchor_bottom = 0.5
+	_ring_hint.offset_left = -260
+	_ring_hint.offset_right = 260
+	_ring_hint.offset_top = 88
+	_ring_hint.offset_bottom = 116
+	_ring_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ring_hint.add_theme_color_override("font_color", Color(0.86, 0.88, 0.90))
+	_ring_hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_ring_hint.add_theme_constant_override("outline_size", 5)
+	_ring_hint.add_theme_font_size_override("font_size", 15)
+	_ring_hint.visible = false
+	layer.add_child(_ring_hint)
+
 
 func _process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
-	if aiming and (field == null or field.in_scene or field.changing or _winch_busy or not (held() in ["marble_bag", "winch_hook"])):
+	_ring_stick_cool = maxf(_ring_stick_cool - delta, 0.0)
+	if _switch_held and not ring_open:
+		if field == null or field.in_scene or field.changing or field._solo_walker != null or FieldState.tools.size() < 2:
+			_switch_held = false
+			_switch_hold_time = 0.0
+		else:
+			_switch_hold_time += delta
+			if _switch_hold_time >= RING_HOLD_DELAY:
+				_open_tool_ring()
+	if ring_open:
+		_tick_tool_ring(delta)
+	if aiming and (field == null or field.in_scene or field.changing or _winch_busy or ring_open or not (held() in ["marble_bag", "winch_hook"])):
 		aiming = false
 	_show_aim()
-	var hidden := field == null or field.in_scene or field.changing or field._solo_walker != null or FieldState.tools.is_empty()
+	var hidden := field == null or field.in_scene or (field.changing and not ring_open) or field._solo_walker != null or FieldState.tools.is_empty()
 	_panel.visible = not hidden
 	if not hidden:
 		var line := Keybinds.fill("{tool}: ") + held_name()
 		if FieldState.tools.size() > 1:
-			line += Keybinds.fill("   {tool_next}: Switch")
+			line += Keybinds.fill("   {tool_next}: Switch / Hold Ring")
 		_panel.text = line
 
 
@@ -98,12 +158,170 @@ func held_name() -> String:
 	return String(NAMES.get(held(), held().capitalize()))
 
 
-## Switch Tool: the next one.
+## Switch Tool: the next one (or press/release for tap-cycle vs hold-ring).
 func switch() -> void:
 	if FieldState.tools.size() < 2:
 		return
 	FieldState.tool = (FieldState.tool + 1) % FieldState.tools.size()
 	Sfx.play("menu_move")
+
+
+func press_switch() -> void:
+	if FieldState.tools.size() < 2 or _winch_busy or ring_open:
+		return
+	aiming = false
+	_switch_held = true
+	_switch_hold_time = 0.0
+
+
+func release_switch() -> void:
+	if ring_open:
+		_close_tool_ring(true)
+		_switch_held = false
+		_switch_hold_time = 0.0
+		return
+	if _switch_held:
+		_switch_held = false
+		_switch_hold_time = 0.0
+		switch()
+
+
+func ring_step(dir: int) -> void:
+	if not ring_open or FieldState.tools.is_empty():
+		return
+	var n := FieldState.tools.size()
+	_ring_index = posmod(_ring_index + dir, n)
+	Sfx.play("menu_move")
+	_update_ring_labels()
+
+
+func _open_tool_ring() -> void:
+	if ring_open or field == null or field.leader == null or FieldState.tools.size() < 2:
+		return
+	ring_open = true
+	aiming = false
+	_ring_was_frozen = field.changing
+	field._set_frozen(true)
+	_ring_index = clampi(FieldState.tool, 0, FieldState.tools.size() - 1)
+	var step_ang := TAU / float(FieldState.tools.size())
+	_ring_angle = -float(_ring_index) * step_ang
+	_build_tool_ring_3d()
+	_update_ring_labels()
+	Sfx.play("menu_open")
+
+
+func _close_tool_ring(commit: bool) -> void:
+	if not ring_open:
+		return
+	ring_open = false
+	if commit and not FieldState.tools.is_empty():
+		FieldState.tool = clampi(_ring_index, 0, FieldState.tools.size() - 1)
+		Sfx.play("menu_confirm")
+	if _ring_root != null and is_instance_valid(_ring_root):
+		_ring_root.queue_free()
+	_ring_root = null
+	_ring_orbit = null
+	_ring_items.clear()
+	if _ring_label != null:
+		_ring_label.visible = false
+	if _ring_hint != null:
+		_ring_hint.visible = false
+	if field != null and not _ring_was_frozen:
+		field._set_frozen(false)
+
+
+func _update_ring_labels() -> void:
+	if _ring_label == null or FieldState.tools.is_empty():
+		return
+	var tid := String(FieldState.tools[clampi(_ring_index, 0, FieldState.tools.size() - 1)])
+	_ring_label.text = String(NAMES.get(tid, tid.capitalize()))
+	_ring_label.visible = true
+	if _ring_hint != null:
+		_ring_hint.text = Keybinds.fill("A / D: Rotate   ·   Release {tool_next}: Equip")
+		_ring_hint.visible = true
+
+
+func _build_tool_ring_3d() -> void:
+	if _ring_root != null and is_instance_valid(_ring_root):
+		_ring_root.queue_free()
+	_ring_items.clear()
+	_ring_root = Node3D.new()
+	_ring_root.name = "ToolRing3D"
+	_ring_root.top_level = true
+	add_child(_ring_root)
+	_ring_root.global_position = field.leader.global_position + Vector3(0.0, 1.35, 0.0)
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(0.98, 0.88, 0.56)
+	glow.light_energy = 1.15
+	glow.omni_range = 4.2
+	glow.position = Vector3(0.0, 0.65, 0.0)
+	_ring_root.add_child(glow)
+	_ring_orbit = Node3D.new()
+	_ring_root.add_child(_ring_orbit)
+	var n := FieldState.tools.size()
+	var rad := 1.05
+	for i in n:
+		var ang := float(i) * (TAU / float(n))
+		var slot := Node3D.new()
+		slot.position = Vector3(sin(ang) * rad, 0.0, cos(ang) * rad)
+		_ring_orbit.add_child(slot)
+		var model := _make_tool_ring_model(String(FieldState.tools[i]))
+		slot.add_child(model)
+		_ring_items.append(model)
+
+
+func _make_tool_ring_model(tool_id: String) -> Node3D:
+	var m := Node3D.new()
+	match tool_id:
+		"marble_bag":
+			# Tied cloth pouch + glinting glass marbles spilling from the cuff.
+			var pouch := Props.ball(m, 0.24, Vector3(0.0, 0.0, 0.0), Color(0.56, 0.38, 0.22), 8)
+			pouch.scale = Vector3(1.0, 1.15, 0.92)
+			Props.cyl(m, 0.13, 0.16, 0.12, Vector3(0.0, 0.22, 0.0), Color(0.72, 0.54, 0.26), Vector3.ZERO, 8)
+			Props.cyl(m, 0.18, 0.12, 0.12, Vector3(0.0, 0.31, 0.0), Color(0.62, 0.44, 0.26), Vector3.ZERO, 8)
+			Props.ball(m, 0.08, Vector3(0.18, -0.14, 0.14), Color(0.45, 0.78, 0.96), 6)
+			Props.ball(m, 0.07, Vector3(-0.16, -0.16, 0.16), Color(0.32, 0.88, 0.74), 6)
+		"winch_hook":
+			# Brass-and-steel tension spool + three-pronged grappling claw.
+			Props.cyl(m, 0.19, 0.19, 0.16, Vector3(0.0, 0.0, -0.06), Color(0.30, 0.34, 0.38), Vector3(90.0, 0.0, 0.0), 10)
+			Props.cyl(m, 0.22, 0.22, 0.04, Vector3(0.0, 0.0, -0.14), Color(0.88, 0.70, 0.26), Vector3(90.0, 0.0, 0.0), 10)
+			Props.cyl(m, 0.22, 0.22, 0.04, Vector3(0.0, 0.0, 0.02), Color(0.88, 0.70, 0.26), Vector3(90.0, 0.0, 0.0), 10)
+			Props.box(m, Vector3(0.11, 0.11, 0.22), Vector3(0.0, 0.0, 0.14), Color(0.88, 0.70, 0.26))
+			for p_ang: float in [0.0, 120.0, 240.0]:
+				var prong := Props.node(m, Vector3(0.0, 0.0, 0.24), 0.0)
+				prong.rotation_degrees.z = p_ang
+				Props.box(prong, Vector3(0.05, 0.18, 0.07), Vector3(0.0, 0.09, 0.04), Color(0.94, 0.76, 0.30), Vector3(-28.0, 0.0, 0.0))
+		_:
+			Props.box(m, Vector3(0.30, 0.30, 0.30), Vector3.ZERO, Color(0.75, 0.78, 0.82), Vector3(20.0, 35.0, 0.0))
+	return m
+
+
+func _tick_tool_ring(delta: float) -> void:
+	if _ring_root == null or not is_instance_valid(_ring_root) or field == null or field.leader == null:
+		_close_tool_ring(false)
+		return
+	# Allow left/right stick or keys to rotate the ring while holding Switch Tool.
+	var axis := Input.get_axis("move_left", "move_right")
+	if absf(axis) > 0.55 and _ring_stick_cool <= 0.0:
+		ring_step(1 if axis > 0.0 else -1)
+		_ring_stick_cool = 0.22
+	var n := maxi(FieldState.tools.size(), 1)
+	var step_ang := TAU / float(n)
+	var cam_yaw := deg_to_rad(field.camera.yaw) if field.camera != null else 0.0
+	var target_ang := cam_yaw - float(_ring_index) * step_ang
+	_ring_angle = lerp_angle(_ring_angle, target_ang, clampf(delta * 16.0, 0.0, 1.0))
+	_ring_root.global_position = field.leader.global_position + Vector3(0.0, 1.38, 0.0)
+	if _ring_orbit != null:
+		_ring_orbit.rotation.y = _ring_angle
+	for i in _ring_items.size():
+		var item := _ring_items[i]
+		if not is_instance_valid(item):
+			continue
+		var selected := (i == _ring_index)
+		var want_s := 1.35 if selected else 0.82
+		item.scale = item.scale.lerp(Vector3(want_s, want_s, want_s), clampf(delta * 14.0, 0.0, 1.0))
+		item.position.y = (0.14 + sin(Time.get_ticks_msec() * 0.006) * 0.05) if selected else 0.0
+		item.rotation.y += delta * (2.4 if selected else 0.8)
 
 
 ## Use Tool pressed: the bag aims first (the line shows while it's held);
@@ -374,8 +592,16 @@ func aim_path() -> Array:
 	var iter := 0
 	while travelled < AIM_LENGTH and iter < 360:
 		iter += 1
-		if _groove_at(pos):
+		var g_hit := _groove_at(pos)
+		if g_hit:
 			points.append(pos)
+			var bank_n: Node3D = g_hit.get_meta("bank_node", null) as Node3D
+			if bank_n != null and is_instance_valid(bank_n):
+				var b_end := bank_n.global_position
+				var b_len := pos.distance_to(b_end)
+				var b_steps := maxi(int(floor(b_len / AIM_GAP)), 1)
+				for bi in range(1, b_steps + 1):
+					points.append(pos.lerp(b_end, float(bi) / float(b_steps)))
 			break
 		if _hittable_at(pos, vel):
 			points.append(pos)  # (it'd hit someone here)
@@ -424,6 +650,8 @@ func winch_target() -> Dictionary:
 	var best_node: Node3D = null
 	var best_kind := "none"
 	var best_score := 9999.0
+	var world := field.get_world_3d()
+	var space := world.direct_space_state if world != null else null
 	for n in get_tree().get_nodes_in_group("winch_anchor"):
 		var a := n as Node3D
 		if a == null or not a.is_inside_tree() or not a.visible:
@@ -431,7 +659,7 @@ func winch_target() -> Dictionary:
 		if a.has_meta("disabled") and bool(a.get_meta("disabled")):
 			continue
 		var to := a.global_position - from
-		var max_dy := float(a.get_meta("max_dy", 4.5))
+		var max_dy := float(a.get_meta("max_dy", 3.6))
 		if absf(to.y) > max_dy:
 			continue
 		var flat := Vector3(to.x, 0.0, to.z)
@@ -440,12 +668,20 @@ func winch_target() -> Dictionary:
 		if dist < 0.8 or dist > reach:
 			continue
 		var ang := rad_to_deg(facing.angle_to(flat))
-		if ang <= WINCH_SNAP_ANGLE:
-			var score := ang + dist * 1.2
-			if score < best_score:
-				best_score = score
-				best_node = a
-				best_kind = "anchor"
+		if ang > WINCH_SNAP_ANGLE:
+			continue
+		# Require unobstructed line-of-sight so relays/anchors cannot be sniped through floors or walls.
+		if space != null and dist > 0.35:
+			var dir_to := to.normalized()
+			var q := PhysicsRayQueryParameters3D.create(from + dir_to * 0.35, a.global_position - dir_to * 0.30, 1)
+			q.hit_from_inside = false
+			if not space.intersect_ray(q).is_empty():
+				continue
+		var score := ang + dist * 1.2
+		if score < best_score:
+			best_score = score
+			best_node = a
+			best_kind = "anchor"
 	if best_node == null:
 		for e in field.enemies:
 			if not is_instance_valid(e) or e.gone or e.off:

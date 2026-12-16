@@ -24,6 +24,9 @@ var _stealth_busy := false
 var _checkpoint := Vector3.ZERO
 var _checkpoint_stage := 0
 var _spark_cd := 0.0
+var _spark_resonators: Array[Dictionary] = []
+var _sound_traps: Array[Dictionary] = []
+var _f5_sentry_hinted := false
 
 # Floor 1 cracked terminal state
 var _term_glass: MeshInstance3D = null
@@ -89,29 +92,48 @@ func _process(delta: float) -> void:
 	if not _stealth_active or _stealth_busy or _field == null or _field.in_scene or _field.changing or _field.leader == null:
 		return
 	var pos := _field.leader.global_position
+	_tick_sound_traps(delta, pos)
 	match floor_num:
 		5:
 			if _checkpoint_stage < 1 and pos.x < -9.2 and pos.z < 2.2:
 				_checkpoint_stage = 1
-				_checkpoint = Vector3(-10.6, 0.0, 0.6)
+				_checkpoint = Vector3(-10.8, 0.0, 1.0)
 				_save_checkpoint_ping("Hiding spot saved — outside the cracked cell wall.")
-			if _checkpoint_stage < 2 and pos.z < -4.4 and pos.x > -3.2:
+			if _checkpoint_stage < 2 and pos.z < -4.2 and pos.x > 0.5 and pos.x < 3.6:
 				_checkpoint_stage = 2
-				_checkpoint = Vector3(-1.4, 0.0, -6.2)
-				_save_checkpoint_ping("Hiding spot saved — behind the corridor crates.")
+				_checkpoint = Vector3(2.0, 0.0, -5.2)
+				_save_checkpoint_ping("Hiding spot saved — east alcove near the stairwell.")
+			if not _f5_sentry_hinted and pos.x > 1.2 and pos.z < 1.8:
+				_f5_sentry_hinted = true
+				_ambient(_field, [
+					["Estar", "A sentry's blocking the stairs up! If I fire an Arcane Spark at that copper pipe to the east, he'll step off the doorway.", "estar"],
+				])
 		4:
-			if _checkpoint_stage < 1 and absf(pos.x) > 4.6 and pos.z < 1.2:
+			if _checkpoint_stage < 1 and absf(pos.x) > 3.6 and pos.z < 5.0:
 				_checkpoint_stage = 1
-				_checkpoint = Vector3(-8.4 if pos.x < 0.0 else 8.4, 0.0, -1.8)
-				_save_checkpoint_ping("Hiding spot saved — inside the side dormitory.")
-		3:
-			if _checkpoint_stage < 1 and pos.z < 1.8:
-				_checkpoint_stage = 1
-				_checkpoint = Vector3(0.0, 0.0, 1.2)
-				_save_checkpoint_ping("Hiding spot saved — behind the overturned mess tables.")
-			if _checkpoint_stage < 2 and pos.z < -5.2:
+				_checkpoint = Vector3(-7.8 if pos.x < 0.0 else 7.8, 0.0, 2.4)
+				_save_checkpoint_ping("Hiding spot saved — inside the south dormitory.")
+			if _checkpoint_stage < 2 and absf(pos.x) > 3.6 and pos.z < -4.2:
 				_checkpoint_stage = 2
-				_checkpoint = Vector3(-4.6 if pos.x < 0.0 else 4.6, 0.0, -7.2)
+				_checkpoint = Vector3(-5.0 if pos.x < 0.0 else 5.0, 0.0, -7.2)
+				_save_checkpoint_ping("Hiding spot saved — north dormitory cover.")
+		3:
+			if _checkpoint_stage < 1 and pos.z < 2.2:
+				_checkpoint_stage = 1
+				if pos.x < -8.6:
+					_checkpoint = Vector3(-10.8, 0.0, 2.0)
+					_save_checkpoint_ping("Hiding spot saved — inside the kitchen bypass.")
+				else:
+					_checkpoint = Vector3(0.0, 0.0, 1.3)
+					_save_checkpoint_ping("Hiding spot saved — behind the overturned mess tables.")
+			if _checkpoint_stage < 2 and pos.z < -4.6:
+				_checkpoint_stage = 2
+				if pos.x < -8.4:
+					_checkpoint = Vector3(-10.6, 0.0, -7.2)
+				elif pos.x > 8.0:
+					_checkpoint = Vector3(10.2, 0.0, -7.2)
+				else:
+					_checkpoint = Vector3(-4.2 if pos.x < 0.0 else 4.2, 0.0, -4.2)
 				_save_checkpoint_ping("Hiding spot saved — near the north stairs.")
 
 
@@ -130,21 +152,63 @@ func confirm_verb(f: FieldScene) -> String:
 func on_confirm(f: FieldScene) -> void:
 	if not _stealth_active or _stealth_busy or f == null or f._solo_walker == null or _spark_cd > 0.0:
 		return
-	_spark_cd = 3.5
+	_spark_cd = 2.8
 	var origin := f.leader.global_position + Vector3(0.0, 1.25, 0.0)
 	var fwd := f.leader.flat_forward()
-	var target := origin + fwd * 5.6
+	var target := origin + fwd * 6.2
 	var space := get_world_3d().direct_space_state
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, target, 1))
 	if not hit.is_empty():
 		var hp: Vector3 = hit["position"]
 		target = hp - fwd * 0.45
 	var land := Vector3(target.x, 0.18, target.z)
+	# Snap to any Copper Conduit Resonator in Estar's forward aim cone or near impact
+	# so acoustic pipe distractions feel snappy, readable, and louder!
+	var hit_pipe: Dictionary = {}
+	var best_score := 999.0
+	for res in _spark_resonators:
+		var rpos: Vector3 = to_global(Vector3(res["pos"]))
+		var to_res := Vector3(rpos.x - origin.x, 0.0, rpos.z - origin.z)
+		var dist := to_res.length()
+		if dist < 0.4 or dist > 9.2:
+			continue
+		var dot := fwd.dot(to_res / dist)
+		var near_land := Vector2(rpos.x - land.x, rpos.z - land.z).length() <= 2.8
+		if dot >= 0.62 or near_land:
+			var score := dist * (1.2 - maxf(dot, 0.0))
+			if score < best_score:
+				best_score = score
+				hit_pipe = res
+	var lure_secs := 4.4
+	var lure_range := 10.0
+	if not hit_pipe.is_empty():
+		var p_world: Vector3 = to_global(Vector3(hit_pipe["pos"]))
+		var pull_pt: Vector3 = to_global(Vector3(hit_pipe["pull"]))
+		land = Vector3(p_world.x, 1.15, p_world.z)
+		lure_secs = 5.6
+		lure_range = 12.0
+		_sound(MineDecor.tone(620.0, 0.16), -8.0)
+		_sound(MineDecor.tone(940.0, 0.20), -10.0)
+		var pglow: MeshInstance3D = hit_pipe.get("glow")
+		if pglow and is_instance_valid(pglow):
+			var gtw := pglow.create_tween()
+			gtw.tween_property(pglow, "scale", Vector3(2.2, 2.2, 2.2), 0.12)
+			gtw.tween_property(pglow, "scale", Vector3.ONE, 0.35)
+		_spawn_arcane_spark(origin, land)
+		var lured_p := 0
+		for e in f.enemies:
+			if is_instance_valid(e) and e.investigate(pull_pt, lure_secs, lure_range):
+				lured_p += 1
+		if lured_p > 0:
+			f.show_message("Clang! Copper conduit echoed — guard lured over!", 2.2)
+		else:
+			f.show_message("Clang! Conduit rang out (no guard in earshot).", 1.8)
+		return
 	_sound(MineDecor.tone(980.0, 0.12), -14.0)
 	_spawn_arcane_spark(origin, land)
 	var lured := 0
 	for e in f.enemies:
-		if is_instance_valid(e) and e.investigate(land, 3.8, 9.5):
+		if is_instance_valid(e) and e.investigate(land, lure_secs, lure_range):
 			lured += 1
 	if lured > 0:
 		f.show_message("Arcane Spark! Guard distracted.", 1.8)
@@ -241,7 +305,7 @@ func field_enter(f: FieldScene) -> void:
 		if not FieldState.flag("bunker_f4_hint_seen"):
 			FieldState.set_flag("bunker_f4_hint_seen")
 			_ambient(f, [
-				["Estar", "A guard's pacing the main hall. Good thing these side bunks connect.", "estar"],
+				["Estar", "Guards in the hall AND the side dorms. Better use those copper wall pipes with Arcane Spark to pull them off the doors.", "estar"],
 			])
 	elif floor_num == 3 and in_stealth:
 		_checkpoint = Vector3(0.0, 0.0, 8.6)
@@ -256,7 +320,7 @@ func field_enter(f: FieldScene) -> void:
 		if not FieldState.flag("bunker_f3_hint_seen"):
 			FieldState.set_flag("bunker_f3_hint_seen")
 			_ambient(f, [
-				["Estar", "Two patrols in the mess hall. Those overturned tables should cover me if I wait for them to turn.", "estar"],
+				["Estar", "Watch those loose metal trays on the floor—running across them will clatter! The west kitchen counter and east pantry look quieter.", "estar"],
 			])
 	elif floor_num == 2 and in_stealth:
 		_stealth_active = false
@@ -308,16 +372,44 @@ func _build_floor_1(rng: RandomNumberGenerator) -> void:
 			_solid(Vector3(1.1, 3.6, 1.1), Vector3(px, 1.8, pz))
 	Props.light(self, Vector3(0, 3.2, -3.5), Color(0.95, 0.85, 0.65), 1.3, 12.0)
 	Props.light(self, Vector3(0, 3.2, 4.0), Color(0.95, 0.85, 0.65), 1.3, 12.0)
-	# West wall: salvaged concrete rubble, supply crates & rusted steel shelving.
-	Props.tbox(self, Vector3(1.6, 1.0, 1.3), Vector3(-8.2, 0.5, -1.8), WOOD_DARK, "wood", Vector3(0, 8, 0))
-	Props.tbox(self, Vector3(1.2, 0.85, 1.1), Vector3(-8.0, 0.425, 0.4), WOOD, "wood", Vector3(0, -14, 0))
-	Props.tcyl(self, 0.38, 0.38, 1.05, Vector3(-8.3, 0.525, 2.0), Props.RUST, "rust", Vector3.ZERO, 8, true)
-	Props.rubble(self, Vector3(-7.4, 0.0, -5.6), 1.6, 5, rng, [C_CONCRETE, Props.RUST_DARK])
-	_solid(Vector3(2.2, 1.4, 5.6), Vector3(-8.2, 0.7, 0.0))
+	# West Side: Enterable Cutaway Security Booth (canopy roof + tactical notes + supply locker).
+	Props.rubble(self, Vector3(-7.4, 0.0, -6.2), 1.4, 4, rng, [C_CONCRETE, Props.RUST_DARK])
+	_build_f1_security_booth(Vector3(-7.4, 0.0, 0.0))
 
 	# East Alcove: Cracked & Flickering Architect Bunker Save Terminal.
 	# Can ONLY be interacted with once Wyr meets Estar ("estar_joined").
 	_build_f1_terminal(Vector3(7.6, 0.0, 0.0))
+
+func _build_f1_security_booth(center: Vector3) -> void:
+	# Interior steel floor plate & warm desk lamp.
+	Props.tbox(self, Vector3(4.2, 0.04, 6.2), center + Vector3(0, 0.02, 0), C_CONCRETE_DARK.darkened(0.12), "concrete")
+	Props.light(self, center + Vector3(0.2, 2.2, 0.0), Color(1.0, 0.78, 0.45), 1.2, 6.5)
+	# North wall (solid concrete) & cutaway South wall.
+	_wall(Vector3(4.4, 2.5, 0.30), center + Vector3(0, 1.25, -3.1))
+	_cutaway_wall(center + Vector3(0, 1.25, 3.1), Vector3(4.4, 2.5, 0.30), Vector3(0, 0, 1))
+	# East booth face split into low barred observation counter (north) + open doorway (south, Z = +0.6..+2.8).
+	_cutaway_wall(center + Vector3(2.05, 0.55, -1.2), Vector3(0.32, 1.10, 3.6), Vector3(1, 0, 0))
+	for bz: float in [-2.4, -1.6, -0.8, 0.0]:
+		Props.box(self, Vector3(0.06, 1.4, 0.06), center + Vector3(2.05, 1.80, bz), Props.STEEL_DARK)
+	# Dissolving corrugated steel canopy roof.
+	var roof := Props.tbox(self, Vector3(4.5, 0.14, 6.4), center + Vector3(0, 2.56, 0), Props.RUST_DARK, "corrugated")
+	roof.name = "BunkerF1BoothRoof"
+	roof.add_to_group("canopy")
+	roof.set_meta("canopy_min_y", 2.45)
+	# Lieutenant's tactical desk & clipboard hinting at Varnak's attacks before the boss!
+	Props.tbox(self, Vector3(1.3, 0.78, 1.8), center + Vector3(-1.1, 0.39, -1.4), WOOD_DARK, "wood")
+	Props.box(self, Vector3(0.45, 0.03, 0.62), center + Vector3(-0.95, 0.80, -1.3), Color(0.86, 0.82, 0.70))
+	_solid(Vector3(1.4, 0.9, 1.9), center + Vector3(-1.1, 0.45, -1.4))
+	var note_look := Props.node(self, center + Vector3(0.0, 0.0, -1.2))
+	note_look.name = "VarnakTacticalNotes"
+	_examine(note_look, "Read Notes", func(f: FieldScene):
+		_ambient(f, [
+			["Wyr", "Guard log... 'Varnak's Crushing Cleave floors anyone who doesn't Defend or Parry—and his Shout knocks targets straight into Sword Spin.'", "wyr"],
+			["Aurora", "Good intel. Watch his Lieutenant's fire and wind arcs too—keep your guard up before we clear the ravine.", "aurora"],
+		]))
+	# Emergency supply locker chest tucked in the SW booth corner.
+	_chest("bunker_f1_supply_chest", center + Vector3(-1.0, 0.0, 1.8), 90.0, {"marks": 40, "pouch": {"Potion": 1, "Ether": 1}})
+
 
 
 func _build_f1_terminal(at: Vector3) -> void:
@@ -420,9 +512,9 @@ func _build_floor_2(rng: RandomNumberGenerator) -> void:
 		# Steel door lintels over both side doorways.
 		for dz: float in [-5.2, 5.2]:
 			Props.tbox(self, Vector3(0.68, 0.55, 3.0), Vector3(sx, 3.12, dz), Props.STEEL_DARK, "metal")
-	# Cross walls at Z = 0 separating north & south supply closets.
-	_wall(Vector3(9.6, 3.4, 0.55), Vector3(-8.8, 1.7, 0.0))
-	_wall(Vector3(9.6, 3.4, 0.55), Vector3(8.8, 1.7, 0.0))
+	# Cutaway cross walls at Z = 0 separating north & south supply closets (fade when exploring north rooms).
+	_cutaway_wall(Vector3(-8.8, 1.7, 0.0), Vector3(9.6, 3.4, 0.55), Vector3(0, 0, 1))
+	_cutaway_wall(Vector3(8.8, 1.7, 0.0), Vector3(9.6, 3.4, 0.55), Vector3(0, 0, 1))
 
 	# NW Supply Room: stacked boxes, rusted drums & loot chest (120 Marks + Potion).
 	_supply_cluster(Vector3(-11.4, 0.0, -7.8), rng)
@@ -444,10 +536,16 @@ func _build_floor_2(rng: RandomNumberGenerator) -> void:
 	_supply_cluster(Vector3(11.4, 0.0, -7.8), rng)
 	_chest("bunker_f2_ne_chest", Vector3(9.2, 0.0, -8.4), 0.0, {"marks": 80, "pouch": {"Ether": 1, "Revive": 1}})
 
-	# SE Supply Room: corrugated scrap stacks & oil drums.
+	# SE Supply Room: corrugated scrap stacks, draped Geldast tarp & guard shift clipboard.
 	_supply_cluster(Vector3(11.2, 0.0, 7.6), rng)
 	Props.tbox(self, Vector3(2.2, 0.35, 1.4), Vector3(8.2, 0.175, 2.8), Color(0.40, 0.41, 0.42).lerp(Props.RUST, 0.4), "corrugated", Vector3(0, 10, 0))
+	Props.tbox(self, Vector3(1.5, 0.06, 1.1), Vector3(8.2, 0.38, 2.8), Color(0.22, 0.34, 0.54), "cloth", Vector3(0, 14, 0))
 	_solid(Vector3(2.4, 0.6, 1.6), Vector3(8.2, 0.3, 2.8))
+	var se_look := Props.node(self, Vector3(8.0, 0.0, 4.3))
+	_examine(se_look, "Inspect", func(f: FieldScene):
+		_ambient(f, [
+			["Wyr", "Torn Kingdom wagon tarp and a shift tally—Varnak rotated his heaviest crew up to the ravine exit.", "wyr"],
+		]))
 
 
 func _f2_wyr_meets_estar(f: FieldScene) -> void:
@@ -521,32 +619,64 @@ func _build_floor_3(rng: RandomNumberGenerator) -> void:
 	_stairwell_frame(Vector3(0, 0, 10.5), false, "TO FLOOR 4")
 	Props.light(self, Vector3(-4.0, 3.4, 0.0), Color(0.98, 0.84, 0.62), 1.35, 14.0)
 	Props.light(self, Vector3(4.5, 3.4, 0.0), Color(0.98, 0.84, 0.62), 1.35, 14.0)
+	Props.light(self, Vector3(-11.0, 3.0, 0.0), Color(0.95, 0.82, 0.60), 0.95, 9.5)
+	Props.light(self, Vector3(10.6, 3.0, -6.0), Color(0.90, 0.80, 0.62), 0.90, 9.0)
 
-	# West Mess Kitchen Serving Counter & Stove Pipe.
-	Props.tbox(self, Vector3(2.2, 1.15, 10.0), Vector3(-12.2, 0.575, 0.0), C_CONCRETE, "concrete", Vector3.ZERO, true)
-	Props.tbox(self, Vector3(2.4, 0.14, 10.2), Vector3(-12.2, 1.20, 0.0), Props.STEEL_DARK, "metal")
-	Props.tcyl(self, 0.32, 0.34, 0.9, Vector3(-11.8, 1.65, -3.2), Props.RUST, "rust", Vector3.ZERO, 8)
-	_solid(Vector3(2.6, 1.6, 10.4), Vector3(-12.2, 0.8, 0.0))
+	# --- West Cutaway Kitchen Serving Counter & Walkable Bypass Corridor (X = -13.2..-8.4) ---
+	# Entry doorways at Z = +6.4 (gap +5.2..+7.6) and Z = -7.2 (gap -8.4..-6.0, opening cleanly north of the choke!).
+	_cutaway_wall(Vector3(-8.2, 1.65, -9.55), Vector3(0.55, 3.3, 2.3), Vector3(1, 0, 0))
+	_cutaway_wall(Vector3(-8.2, 1.65, 9.1), Vector3(0.55, 3.3, 3.0), Vector3(1, 0, 0))
+	# Serving wall along X = -8.2 (Z = -6.0..+5.0): solid ends blocking sightlines + low 1.08m serving counter
+	# in the center (Z = -2.2..+2.2) so Estar can fire Arcane Spark straight through the serving window!
+	_cutaway_wall(Vector3(-8.2, 1.65, -4.1), Vector3(0.55, 3.3, 3.8), Vector3(1, 0, 0))
+	_cutaway_wall(Vector3(-8.2, 1.65, 3.6), Vector3(0.55, 3.3, 2.8), Vector3(1, 0, 0))
+	Props.tbox(self, Vector3(0.95, 1.08, 4.5), Vector3(-8.2, 0.54, 0.0), C_CONCRETE, "concrete", Vector3.ZERO, true)
+	Props.tbox(self, Vector3(1.12, 0.14, 4.6), Vector3(-8.2, 1.12, 0.0), Props.STEEL_DARK, "metal")
+	Props.tbox(self, Vector3(0.65, 0.55, 4.6), Vector3(-8.2, 3.05, 0.0), Props.STEEL_DARK, "metal")
+	_solid(Vector3(1.1, 1.12, 4.5), Vector3(-8.2, 0.56, 0.0))
+	# Kitchen stove & prep rack tucked against the west wall (leaves clean 2.2m bypass lane).
+	Props.tbox(self, Vector3(1.4, 1.15, 2.8), Vector3(-12.8, 0.575, 0.0), Props.STEEL_DARK, "metal")
+	Props.tcyl(self, 0.24, 0.26, 2.2, Vector3(-12.9, 2.2, -0.6), Props.RUST, "rust", Vector3.ZERO, 8)
+	_solid(Vector3(1.5, 1.5, 3.0), Vector3(-12.8, 0.75, 0.0))
 
-	# Big heavy steel-and-timber mess tables TURNED SIDEWAYS (1.48m tall -> cleanly block enemy sight cones!).
+	# --- East Pantry Partition (X = +8.0) sealing off the free eastern sprint lane! ---
+	# Two pantry doorways at Z = +5.2 (gap +4.0..+6.4) and Z = -7.2 (gap -8.4..-6.0, north of the choke),
+	# with a mid-pantry supply cage at Z = 0.0 so you must thread through the hall or kitchen.
+	_cutaway_wall(Vector3(8.0, 1.65, -9.55), Vector3(0.55, 3.3, 2.3), Vector3(-1, 0, 0))
+	_cutaway_wall(Vector3(8.0, 1.65, -1.0), Vector3(0.55, 3.3, 10.0), Vector3(-1, 0, 0))
+	_cutaway_wall(Vector3(8.0, 1.65, 8.55), Vector3(0.55, 3.3, 4.3), Vector3(-1, 0, 0))
+	_wall(Vector3(5.2, 2.6, 1.6), Vector3(10.8, 1.3, 0.0))
+	Props.tbox(self, Vector3(1.6, 0.95, 2.2), Vector3(12.2, 0.475, 4.8), WOOD_DARK, "wood", Vector3(0, -6, 0))
+	_solid(Vector3(1.8, 1.1, 2.4), Vector3(12.2, 0.55, 4.8))
+
+	# --- North Stairwell Choke Partition (Z = -5.4) leaving a 4.4 m center throat guarded by MessStairGuard! ---
+	_cutaway_wall(Vector3(-5.1, 1.65, -5.4), Vector3(5.8, 3.3, 0.55), Vector3(0, 0, 1))
+	_cutaway_wall(Vector3(5.0, 1.65, -5.4), Vector3(5.6, 3.3, 0.55), Vector3(0, 0, 1))
+	Props.tbox(self, Vector3(4.4, 0.55, 0.68), Vector3(0.0, 3.05, -5.4), Props.STEEL_DARK, "metal")
+
+	# --- Overturned Mess Tables (1.58m tall colliders blocking sight cones cleanly) ---
 	for tb: Array in [
-		# South cover row (shielding from MessPatrolSouth at Z = +3.2)
-		[Vector3(-4.8, 0.0, 5.6), 3.4, 5.0],
-		[Vector3(4.8, 0.0, 5.6), 3.4, -4.0],
-		# Mid-hall cover row (dividing South & North patrols, Z = 0.0)
-		[Vector3(-6.2, 0.0, 0.0), 3.4, -3.0],
-		[Vector3(0.0, 0.0, 0.2), 3.6, 4.0],
-		[Vector3(6.2, 0.0, -0.1), 3.4, -5.0],
-		# North cover row (shielding before the stairs up to Floor 2)
-		[Vector3(-4.6, 0.0, -6.2), 3.4, -6.0],
-		[Vector3(4.6, 0.0, -6.2), 3.4, 4.0],
+		# South cover row (shielding from MessPatrolSouth at Z = +3.4)
+		[Vector3(-4.0, 0.0, 5.8), 3.2, 5.0],
+		[Vector3(4.0, 0.0, 5.8), 3.2, -4.0],
+		# Mid-hall cover row (dividing South & North patrols at Z = +0.2)
+		[Vector3(-4.8, 0.0, 0.2), 3.0, -3.0],
+		[Vector3(0.0, 0.0, 0.1), 3.2, 3.0],
+		[Vector3(4.8, 0.0, 0.2), 3.0, -4.0],
 	]:
 		_turned_mess_table(tb[0], tb[1], tb[2])
 
-	# Scattered overturned wooden benches & ration crates along the east wall.
-	for bz: float in [-4.5, 4.5]:
-		Props.tbox(self, Vector3(1.2, 0.85, 2.2), Vector3(12.2, 0.425, bz), WOOD_DARK, "wood", Vector3(0, rng.randf_range(-8, 8), 0))
-		_solid(Vector3(1.4, 1.0, 2.4), Vector3(12.2, 0.5, bz))
+	# --- Floor Sound Traps: scattered metal trays & glass bottles in tempting central gaps ---
+	# Running across triggers CLATTER! & pulls nearby guards; hold Shift (Sneak) or flank to stay quiet.
+	_sound_trap(Vector3(0.0, 0.0, 5.4), rng)
+	_sound_trap(Vector3(-2.4, 0.0, -1.6), rng)
+	_sound_trap(Vector3(2.4, 0.0, -1.6), rng)
+
+	# --- Copper Conduit Resonators for Arcane Spark lures ---
+	# East & West north-wing conduits draw MessStairGuard cleanly off the stairwell mouth!
+	_spark_pipe(Vector3(-5.8, 0.0, -8.4), Vector3(-4.2, 0.0, -7.8), 90.0)
+	_spark_pipe(Vector3(5.8, 0.0, -8.4), Vector3(4.2, 0.0, -7.8), -90.0)
+	_spark_pipe(Vector3(-6.2, 0.0, 2.0), Vector3(-5.2, 0.0, 2.2), 90.0)
 
 
 func _turned_mess_table(at: Vector3, length: float, yaw_deg: float) -> void:
@@ -572,40 +702,51 @@ func _build_floor_4(rng: RandomNumberGenerator) -> void:
 	_stairwell_frame(Vector3(0, 0, -10.5), true, "TO FLOOR 3")
 	_stairwell_frame(Vector3(0, 0, 10.5), false, "TO FLOOR 5")
 	Props.light(self, Vector3(0, 3.2, 0.0), Color(0.92, 0.84, 0.70), 1.25, 13.0)
-	Props.light(self, Vector3(-8.5, 3.0, 0.0), Color(0.84, 0.78, 0.68), 0.95, 11.0)
-	Props.light(self, Vector3(8.5, 3.0, 0.0), Color(0.84, 0.78, 0.68), 0.95, 11.0)
+	Props.light(self, Vector3(-8.2, 3.0, 0.0), Color(0.84, 0.78, 0.68), 0.95, 11.0)
+	Props.light(self, Vector3(8.2, 3.0, 0.0), Color(0.84, 0.78, 0.68), 0.95, 11.0)
 
-	# Main Hallway walls (X = -3.2 and X = +3.2) with side-room doors at Z = +5.6 and Z = -5.6.
-	for sx: float in [-3.2, 3.2]:
-		_wall(Vector3(0.55, 3.4, 3.6), Vector3(sx, 1.7, -8.7))
-		_wall(Vector3(0.55, 3.4, 8.4), Vector3(sx, 1.7, 0.0))
-		_wall(Vector3(0.55, 3.4, 3.6), Vector3(sx, 1.7, 8.7))
-		for dz: float in [-5.6, 5.6]:
-			Props.tbox(self, Vector3(0.68, 0.55, 3.0), Vector3(sx, 3.12, dz), Props.STEEL_DARK, "metal")
+	# Tightened Main Hallway walls (X = -2.2 and X = +2.2 -> 4.4 m lane swept 100% by DormHallPatrol).
+	# Side-room doorways at Z = +5.8 and Z = -5.8 (2.6 m wide each).
+	for sx: float in [-2.2, 2.2]:
+		var out_v := Vector3(1, 0, 0) if sx < 0.0 else Vector3(-1, 0, 0)
+		_cutaway_wall(Vector3(sx, 1.7, -8.8), Vector3(0.55, 3.4, 3.4), out_v)
+		_cutaway_wall(Vector3(sx, 1.7, 0.0), Vector3(0.55, 3.4, 9.0), out_v)
+		_cutaway_wall(Vector3(sx, 1.7, 8.8), Vector3(0.55, 3.4, 3.4), out_v)
+		for dz: float in [-5.8, 5.8]:
+			Props.tbox(self, Vector3(0.68, 0.55, 2.8), Vector3(sx, 3.12, dz), Props.STEEL_DARK, "metal")
 
-	# Interior dividing walls at Z = 0.0 between South & North side dorm rooms, each with a wide
-	# connecting doorway at X = ±8.4 so Estar can walk straight through the side rooms to bypass the hall patrol!
-	# West divider (X = -13.5..-3.2, gap at X = -9.8..-7.0):
-	_wall(Vector3(3.7, 3.4, 0.55), Vector3(-11.65, 1.7, 0.0))
-	_wall(Vector3(3.8, 3.4, 0.55), Vector3(-5.1, 1.7, 0.0))
-	Props.tbox(self, Vector3(3.0, 0.55, 0.68), Vector3(-8.4, 3.12, 0.0), Props.STEEL_DARK, "metal")
-	# East divider (X = +3.2..+13.5, gap at X = +7.0..+9.8):
-	_wall(Vector3(3.8, 3.4, 0.55), Vector3(5.1, 1.7, 0.0))
-	_wall(Vector3(3.7, 3.4, 0.55), Vector3(11.65, 1.7, 0.0))
-	Props.tbox(self, Vector3(3.0, 0.55, 0.68), Vector3(8.4, 3.12, 0.0), Props.STEEL_DARK, "metal")
+	# Cutaway dividing walls at Z = 0.0 between South & North side dormitories,
+	# with tight 2.6 m connecting doorways at X = ±7.8!
+	# West divider (X = -13.6..-2.2, gap at X = -9.1..-6.5):
+	_cutaway_wall(Vector3(-11.35, 1.7, 0.0), Vector3(4.5, 3.4, 0.55), Vector3(0, 0, 1))
+	_cutaway_wall(Vector3(-4.35, 1.7, 0.0), Vector3(4.3, 3.4, 0.55), Vector3(0, 0, 1))
+	Props.tbox(self, Vector3(2.8, 0.55, 0.68), Vector3(-7.8, 3.12, 0.0), Props.STEEL_DARK, "metal")
+	# East divider (X = +2.2..+13.6, gap at X = +6.5..+9.1):
+	_cutaway_wall(Vector3(4.35, 1.7, 0.0), Vector3(4.3, 3.4, 0.55), Vector3(0, 0, 1))
+	_cutaway_wall(Vector3(11.35, 1.7, 0.0), Vector3(4.5, 3.4, 0.55), Vector3(0, 0, 1))
+	Props.tbox(self, Vector3(2.8, 0.55, 0.68), Vector3(7.8, 3.12, 0.0), Props.STEEL_DARK, "metal")
 
-	# Empty rusted bunk beds & footlockers along the outer walls of all 4 dormitory rooms (leaving center bypass clear).
+	# Rusted bunk beds & tactical cover cubbies creating real stealth hiding alcoves!
 	for bx: float in [-11.8, 11.8]:
 		var yaw := 90.0 if bx < 0.0 else -90.0
-		_bunk_bed(Vector3(bx, 0.0, 5.6), yaw)
-		_bunk_bed(Vector3(bx, 0.0, -5.6), yaw)
+		_bunk_bed(Vector3(bx, 0.0, 5.8), yaw)
+		_bunk_bed(Vector3(bx, 0.0, -6.2), yaw)
+	# Inner bunk-cover screens shielding doorway peeks from WestDormGuard & DormLookout.
+	_bunk_bed(Vector3(-5.2, 0.0, -4.4), 0.0)
+	_bunk_bed(Vector3(5.2, 0.0, 3.0), 0.0)
 	# Footlockers tucked into room corners.
-	for lx: float in [-5.4, 5.4]:
-		for lz: float in [-8.8, 8.8]:
+	for lx: float in [-4.4, 4.4]:
+		for lz: float in [-8.9, 8.9]:
 			Props.tbox(self, Vector3(1.2, 0.62, 0.72), Vector3(lx, 0.31, lz), Props.STEEL_DARK.lerp(Props.RUST_DARK, 0.35), "metal", Vector3(0, rng.randf_range(-6, 6), 0))
 			_solid(Vector3(1.3, 0.7, 0.85), Vector3(lx, 0.35, lz))
+
+	# Copper Conduit Resonators for Arcane Spark lures:
+	# West dorm pipe draws WestDormGuard away from the doorway; East pipe pulls DormLookout off the Staff chest!
+	_spark_pipe(Vector3(-12.9, 0.0, -3.4), Vector3(-11.4, 0.0, -2.6), 90.0)
+	_spark_pipe(Vector3(12.9, 0.0, -1.8), Vector3(11.4, 0.0, -2.2), -90.0)
+
 	# Optional risky detour reward in the North-East dormitory: Estar's Copper-Coiled Staff!
-	_chest("bunker_f4_estar_staff", Vector3(8.6, 0.0, -8.4), 0.0, {"item": "copper_coil_staff"})
+	_chest("bunker_f4_estar_staff", Vector3(9.6, 0.0, -8.6), 0.0, {"item": "copper_coil_staff"})
 
 
 func _bunk_bed(at: Vector3, yaw_deg: float) -> void:
@@ -690,14 +831,30 @@ func _build_floor_5(rng: RandomNumberGenerator) -> void:
 		}, Vector3(7.1, 0.0, 5.8), deg_to_rad(195.0))
 		pip.display_name = "Apprentice Pip"
 
-	# Corridor stealth cover crate stacks shielding Estar from CellGuard (Z = -1.8).
-	for cov: Array in [
-		[Vector3(-8.8, 0.0, -4.6), Vector3(2.2, 1.50, 1.6), 4.0],
-		[Vector3(-1.4, 0.0, -4.6), Vector3(2.4, 1.50, 1.6), -6.0],
-		[Vector3(4.2, 0.0, -4.6), Vector3(2.0, 1.50, 1.5), 5.0],
-	]:
-		Props.tbox(self, cov[1], cov[0] + Vector3(0, cov[1].y * 0.5, 0), WOOD_DARK, "wood", Vector3(0, cov[2], 0))
-		_solid(cov[1] + Vector3(0.15, 0.1, 0.15), cov[0] + Vector3(0, cov[1].y * 0.5, 0), cov[2])
+	# --- Tightened Cellblock Corridor (Z = -3.8..+2.4) with 2 Recessed Hiding Alcoves ---
+	# Seals the old wide-open north room so CellGuard's cone sweeps the corridor wall-to-wall,
+	# while StairSentry blocks the single stairwell throat (X = +5.4..+9.6) until lured by Arcane Spark!
+	# North partition wall segments along Z = -4.0 leaving Alcove A (-5.6..-2.6) & Alcove B (+0.6..+3.4):
+	_cutaway_wall(Vector3(-9.1, 1.7, -4.0), Vector3(7.0, 3.4, 0.55), Vector3(0, 0, 1))
+	_cutaway_wall(Vector3(-1.0, 1.7, -4.0), Vector3(3.2, 3.4, 0.55), Vector3(0, 0, 1))
+	_cutaway_wall(Vector3(4.4, 1.7, -4.0), Vector3(2.0, 3.4, 0.55), Vector3(0, 0, 1))
+	# Alcove A recessed pocket (X = -5.6..-2.6, Z = -6.8..-4.0)
+	_wall(Vector3(3.6, 3.4, 0.55), Vector3(-4.1, 1.7, -6.8))
+	_wall(Vector3(0.55, 3.4, 2.8), Vector3(-5.6, 1.7, -5.4))
+	_wall(Vector3(0.55, 3.4, 2.8), Vector3(-2.6, 1.7, -5.4))
+	# Alcove B recessed pocket (X = +0.6..+3.4, Z = -6.8..-4.0) — hiding spot right before StairSentry!
+	_wall(Vector3(3.4, 3.4, 0.55), Vector3(2.0, 1.7, -6.8))
+	_wall(Vector3(0.55, 3.4, 2.8), Vector3(0.6, 1.7, -5.4))
+	_wall(Vector3(0.55, 3.4, 2.8), Vector3(3.4, 1.7, -5.4))
+	# Stairwell foyer west divider (separating Alcove B from Door_f4 approach) & east storage cage:
+	_wall(Vector3(0.55, 3.4, 5.6), Vector3(5.3, 1.7, -6.9))
+	_wall(Vector3(3.0, 3.2, 5.6), Vector3(11.2, 1.6, -6.9))
+	# West entry peek cover stack right outside the cracked cell wall so Estar can watch CellGuard safely.
+	Props.tbox(self, Vector3(1.1, 1.50, 1.6), Vector3(-8.8, 0.75, 0.6), WOOD_DARK, "wood", Vector3(0, 6, 0))
+	_solid(Vector3(1.25, 1.6, 1.75), Vector3(-8.8, 0.8, 0.6), 6.0)
+	# Tutorial Copper Conduit Resonator on the East Corridor Wall (12.1, 0, -0.6):
+	# Firing Arcane Spark from the East Alcove mouth pulls StairSentry straight out of the stairwell choke!
+	_spark_pipe(Vector3(12.1, 0.0, -0.6), Vector3(10.6, 0.0, -0.8), -90.0)
 
 
 func _f5_estar_intro(f: FieldScene) -> void:
@@ -816,6 +973,70 @@ func _trigger_f2_mess_blocker(f: FieldScene) -> void:
 func _wall(size: Vector3, at: Vector3) -> void:
 	Props.tbox(self, size, at, C_CONCRETE, "concrete", Vector3.ZERO, true)
 	_solid(size, at)
+
+func _cutaway_wall(at: Vector3, size: Vector3, out_dir: Vector3,
+		col := C_CONCRETE, tex := "concrete") -> MeshInstance3D:
+	var m := Props.tbox(self, size, at, col, tex, Vector3.ZERO, true)
+	m.add_to_group("wall")
+	m.set_meta("out", out_dir)
+	_solid(size, at)
+	return m
+
+
+## Wall-mounted copper acoustic conduit: Arcane Spark snaps onto it when aimed
+## nearby, ringing loudly and pulling guards right over to `pull_to` for 5.6 s!
+func _spark_pipe(at: Vector3, pull_to: Vector3, yaw_deg: float) -> void:
+	var n := Props.node(self, at, yaw_deg)
+	n.name = "CopperConduitResonator"
+	Props.tbox(n, Vector3(0.72, 1.15, 0.16), Vector3(0, 1.25, 0), Props.STEEL_DARK, "metal")
+	Props.tcyl(n, 0.11, 0.11, 2.4, Vector3(-0.18, 1.20, 0.12), Color(0.76, 0.44, 0.24), "rust", Vector3.ZERO, 8)
+	Props.tcyl(n, 0.09, 0.09, 2.4, Vector3(0.18, 1.20, 0.12), Color(0.72, 0.40, 0.22), "rust", Vector3.ZERO, 8)
+	Props.tcyl(n, 0.18, 0.18, 0.14, Vector3(0.0, 1.32, 0.16), C_AMBER.darkened(0.25), "metal", Vector3(90, 0, 0), 8)
+	var glow := Props.glow(n, Vector3(0.32, 0.32, 0.16), Vector3(0.0, 1.32, 0.22), Color(0.84, 0.58, 1.0))
+	_spark_resonators.append({"pos": at, "pull": pull_to, "glow": glow})
+
+
+## Floor sound trap (scattered tin mess trays & bottles): running over them
+## triggers a loud CLATTER! that draws nearby guards; holding Shift (Sneak) stays silent.
+func _sound_trap(at: Vector3, rng: RandomNumberGenerator) -> void:
+	var n := Props.node(self, at)
+	n.name = "MessSoundTrap"
+	for i in 3:
+		var off := Vector3(rng.randf_range(-0.48, 0.48), 0.025 + float(i) * 0.008, rng.randf_range(-0.42, 0.42))
+		Props.tbox(n, Vector3(0.52, 0.025, 0.36), off, Color(0.62, 0.65, 0.68), "metal", Vector3(0, rng.randf_range(-40, 40), 0))
+	for i in 2:
+		var boff := Vector3(rng.randf_range(-0.52, 0.52), 0.09, rng.randf_range(-0.46, 0.46))
+		Props.tcyl(n, 0.055, 0.06, 0.22, boff, Color(0.45, 0.62, 0.36), "metal", Vector3(84, rng.randf_range(0, 180), 0), 6)
+	var ring := Props.glow(n, Vector3(1.55, 0.014, 1.55), Vector3(0, 0.015, 0), Color(0.95, 0.72, 0.32, 0.22))
+	_sound_traps.append({"pos": at, "cd": 0.0, "ring": ring})
+
+
+func _tick_sound_traps(delta: float, leader_pos: Vector3) -> void:
+	if _sound_traps.is_empty() or _field == null or _field.leader == null:
+		return
+	var running := _field.leader.pace > 0.55
+	for trap in _sound_traps:
+		if float(trap["cd"]) > 0.0:
+			trap["cd"] = maxf(float(trap["cd"]) - delta, 0.0)
+			continue
+		if not running:
+			continue
+		var world_p: Vector3 = to_global(Vector3(trap["pos"]))
+		if Vector2(leader_pos.x - world_p.x, leader_pos.z - world_p.z).length() <= 1.15:
+			trap["cd"] = 2.6
+			_sound(MineDecor.tone(1260.0, 0.14), -6.0)
+			_sound(MineDecor.tone(840.0, 0.18), -8.0)
+			var rg: MeshInstance3D = trap.get("ring")
+			if rg and is_instance_valid(rg):
+				var tw := rg.create_tween()
+				tw.tween_property(rg, "scale", Vector3(1.75, 1.0, 1.75), 0.14)
+				tw.tween_property(rg, "scale", Vector3.ONE, 0.35)
+			var alerted := 0
+			for e in _field.enemies:
+				if is_instance_valid(e) and e.investigate(world_p, 4.4, 10.5):
+					alerted += 1
+			_field.show_message("CLATTER! Metal trays alerted a nearby guard!" if alerted > 0 else "CLATTER! Careful — hold Shift to sneak over loose trays.", 2.4)
+
 
 
 func _supply_cluster(at: Vector3, rng: RandomNumberGenerator) -> void:

@@ -395,8 +395,8 @@ func _physics_process(delta: float) -> void:
 					heard_left -= delta
 					if _investigate_walk:
 						var d_h := Vector2(_heard_at.x - global_position.x, _heard_at.z - global_position.z).length()
-						if d_h > 1.8 and heard_left > 1.8:
-							want = _walk_to(_heard_at, patrol_speed * 0.9, delta, 1.0)
+						if d_h > 1.15 and heard_left > 1.45:
+							want = _walk_to(_heard_at, patrol_speed * 1.15, delta, 1.0)
 						else:
 							_turn_to(_heard_at, delta, 1.0)
 					else:

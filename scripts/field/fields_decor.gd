@@ -56,6 +56,16 @@ var _bandit_gate_solid: CSGBox3D = null
 var _bandit_gate_look: Node3D = null
 var _bandit_hatch_looks: Array[Node3D] = []
 var _bandit_latch_lamp: MeshInstance3D = null
+var _bandit_bridge2_body: StaticBody3D = null
+var _bandit_bridge2_lamp: MeshInstance3D = null
+var _bandit_bridge2_timer := 0.0
+var _bandit_bridge2_top_y := 2.6
+var _bandit_bridge2_stowed_y := 0.34
+var _bandit_bridge2_height := 0.32
+var _bandit_bridge2_tween: Tween = null
+var _bandit_container_ladder: Node3D = null
+var _bandit_lock_lever_lamp: MeshInstance3D = null
+var _bandit_lock_lever_look: Node3D = null
 var _bandit_turnback_busy := false
 var _estar_stealth_active := false
 var _estar_stealth_busy := false
@@ -114,11 +124,25 @@ func _process(delta: float) -> void:
 			var at := _field.leader.global_position
 			if at.x < -24.2 and absf(at.z - (-13.0)) < 4.5:
 				_bandit_camp_turnback(_field)
-	if kind == "bandit_camp" and _field != null and not _field.in_scene and not _field.changing and _field.leader != null:
-		var pos := _field.leader.global_position
-		if FieldState.flag("estar_joined") and not FieldState.flag("won_bandit_camp_boss") and not _bandit_boss_busy:
-			if pos.x > 16.5 and absf(pos.z - 2.0) < 6.5:
-				_trigger_bandit_boss(_field)
+	if kind == "bandit_camp":
+		if _bandit_bridge2_timer > 0.0 and not FieldState.flag("fields_bandit_bridge_2"):
+			var prev_t := _bandit_bridge2_timer
+			_bandit_bridge2_timer = maxf(_bandit_bridge2_timer - delta, 0.0)
+			if _bandit_bridge2_lamp and is_instance_valid(_bandit_bridge2_lamp):
+				var lmat := _bandit_bridge2_lamp.material_override as StandardMaterial3D
+				if lmat:
+					var blink_col := C_AMBER if (_bandit_bridge2_timer < 2.5 and int(_bandit_bridge2_timer * 6.0) % 2 == 0) else C_CAVE_TEAL
+					lmat.albedo_color = blink_col
+					lmat.emission = blink_col
+			if prev_t >= 2.0 and _bandit_bridge2_timer < 2.0:
+				_sound(MineDecor.tone(360.0, 0.12), -12.0)
+			if _bandit_bridge2_timer <= 0.0:
+				_lower_timed_bridge2()
+		if _field != null and not _field.in_scene and not _field.changing and _field.leader != null:
+			var pos := _field.leader.global_position
+			if FieldState.flag("estar_joined") and not FieldState.flag("won_bandit_camp_boss") and not _bandit_boss_busy:
+				if pos.x > 16.5 and absf(pos.z - 2.0) < 6.5:
+					_trigger_bandit_boss(_field)
 
 
 func holds_fade_on_enter() -> bool:
@@ -2145,6 +2169,13 @@ func _build_bandit_camp() -> void:
 	_bandit_gate_look = null
 	_bandit_hatch_looks.clear()
 	_bandit_latch_lamp = null
+	_bandit_bridge2_body = null
+	_bandit_bridge2_lamp = null
+	_bandit_bridge2_timer = 0.0
+	_bandit_bridge2_tween = null
+	_bandit_container_ladder = null
+	_bandit_lock_lever_lamp = null
+	_bandit_lock_lever_look = null
 	_pen_estar = null
 	_pen_scholars.clear()
 
@@ -2222,9 +2253,12 @@ func _build_bandit_camp() -> void:
 	Props.tcyl(self, 0.36, 0.36, 1.0, Vector3(1.0, 0.50, 13.9), Props.RUST, "rust", Vector3.ZERO, 8, true)
 	_solid(Vector3(2.4, 1.1, 1.4), Vector3(0.4, 0.55, 13.8))
 
-	# --- High-Road Traversal Puzzle from the East Entrance to the Gong (Y = 2.6) ---
-	# Climb the scaffolding by the east entrance, jump to the NE pier, use marbles to raise
-	# two salvage catwalk lifts across the gaps above the courtyard patrols, and ring the gong!
+	# --- High-Road Traversal Puzzles from the East Entrance to the Gong (Y = 2.6) ---
+	# 1) Climb scaffolding -> NE Pier -> bank a Marble off the Angled Steel Deflector behind
+	#    the baffle wall to raise the mid-span catwalk.
+	# 2) Sprint across the timed counterweight drawbridge -> pull the Lock-Pin Lever on the
+	#    enterable cutaway Smuggler's Container to lock the bridge & drop a shortcut ladder.
+	# 3) Ping the alarm gong chute from the container roof to force the bunker hatch open!
 
 	# 1. East Entry Scaffolding (X = 16.6..21.4, Z = -10.0..-5.6) — climb up near the east entrance!
 	_platform(Vector3(19.0, 2.6, -7.8), Vector3(4.8, 2.6, 4.4), C_CONCRETE.darkened(0.10), "gantry")
@@ -2235,7 +2269,7 @@ func _build_bandit_camp() -> void:
 	_platform(Vector3(13.8, 2.6, -13.5), Vector3(5.0, 2.6, 4.8), C_CONCRETE.darkened(0.12), "gantry")
 	Ledge.make(self, Vector3(17.1, 2.6, -9.6), Vector3(15.4, 2.6, -11.6), true, 0.95, {"name": "BanditEntryHop"})
 
-	# 3. Marble Switch 1 -> Raises Mid-Span Stepping Platform (X = 6.65..9.65, Z = -13.5) with two hops!
+	# 3. Marble Puzzle 1 — Baffle-Shielded Switch + Angled Steel Ricochet Plate!
 	var bridge1_ledges_made := [false]
 	var make_bridge1_ledges := func() -> void:
 		if bridge1_ledges_made[0]:
@@ -2245,12 +2279,28 @@ func _build_bandit_camp() -> void:
 		Ledge.make(self, Vector3(6.95, 2.6, -13.5), Vector3(4.7, 2.6, -13.5), true, 0.9, {"name": "BanditBridge1West"})
 	var raise_bridge1: Callable = _build_marble_lift("fields_bandit_bridge_1",
 			Vector3(8.15, 2.6, -13.5), Vector3(3.0, 0.34, 3.2), 0.36,
-			Vector3(5.35, 2.95, -15.4), make_bridge1_ledges, "Mid-span catwalk raised!")
-	_build_marble_rail("BanditBridge1Rail", [
-		Vector3(8.8, 2.05, -15.4),
-		Vector3(7.0, 2.25, -15.4),
-		Vector3(5.35, 2.45, -15.4),
-	], raise_bridge1, 7.0, Vector3(-1, 0, 0))
+			Vector3(5.35, 2.95, -15.4), make_bridge1_ledges, "Bank shot! Mid-span catwalk raised!")
+	# Rusted corrugated baffle plate shielding the counterweight catch from direct east-west fire.
+	var baffle := Props.node(self, Vector3(7.6, 0.0, -15.4))
+	baffle.name = "BanditBridge1Baffle"
+	Props.tcyl(baffle, 0.10, 0.13, 3.55, Vector3(0.0, 1.775, -0.78), Props.STEEL_DARK, "metal", Vector3.ZERO, 6)
+	Props.tcyl(baffle, 0.10, 0.13, 3.55, Vector3(0.0, 1.775, 0.78), Props.STEEL_DARK, "metal", Vector3.ZERO, 6)
+	Props.tbox(baffle, Vector3(0.24, 1.75, 1.80), Vector3(0.0, 2.85, 0.0), Props.RUST.lerp(Props.STEEL_DARK, 0.35), "corrugated")
+	Props.box(baffle, Vector3(0.28, 0.14, 1.65), Vector3(0.0, 3.52, 0.0), C_AMBER.darkened(0.14))
+	# Angled steel ricochet deflector plate at (9.4, 2.20, -10.8) angled cleanly (-7 deg)
+	# to mirror shots from the NE Salvage Pier straight behind the baffle into the shielded switch!
+	_build_ricochet_plate("BanditRicochetPlate", Vector3(9.4, 2.20, -10.8), -7.0,
+			Vector3(5.35, 2.95, -15.4), raise_bridge1, "fields_bandit_bridge_1")
+	var pier_hint := Props.node(self, Vector3(11.9, 2.6, -12.0))
+	_examine(pier_hint, "Inspect", func(f: FieldScene):
+		if FieldState.flag("fields_bandit_bridge_1"):
+			_ambient(f, [
+				["Wyr", "Clean bank shot. The mid-span catwalk is locked in place.", "wyr"],
+			])
+		else:
+			_ambient(f, [
+				["Aurora", "That rusted plate shields the counterweight catch from a straight shot.", "aurora"],
+			]))
 
 	# 4. Central Watchtower (X = -1.0..+5.0, Z = -15.9..-11.1) — ground ladder removed so players take the high road.
 	_platform(Vector3(2.0, 2.6, -13.5), Vector3(6.0, 2.6, 4.8), C_CONCRETE.darkened(0.10), "gantry")
@@ -2259,20 +2309,25 @@ func _build_bandit_camp() -> void:
 	Props.box(self, Vector3(5.6, 0.08, 0.08), Vector3(2.0, 3.52, -15.75), WOOD)
 	Ledge.make(self, Vector3(4.5, 2.6, -11.5), Vector3(4.5, 0.0, -8.8), false, 0.75, {"name": "BanditWatchDrop"})
 
-	# 5. Marble Switch 2 -> Raises Walkable Steel Drawbridge (X = -5.1..-0.9, Z = -13.5) straight to the Container!
-	var raise_bridge2: Callable = _build_marble_lift("fields_bandit_bridge_2",
-			Vector3(-3.0, 2.6, -13.5), Vector3(4.2, 0.32, 3.0), 0.34,
-			Vector3(-5.3, 2.95, -11.5), Callable(), "Steel walkway raised!")
+	# 5. Marble Puzzle 2 — Timed 8.0s Counterweight Drawbridge (X = -5.1..-0.9, Z = -13.5)!
+	# Cross quickly to the Smuggler's Container and pull the Lock-Pin Lever to latch it permanently
+	# and drop a shortcut ladder straight down to the courtyard.
+	var trigger_timed_bridge2 := _build_bandit_timed_bridge2(
+			Vector3(-3.0, 2.6, -13.5), Vector3(4.2, 0.32, 3.0), 0.34, Vector3(-5.3, 2.95, -11.5))
 	_build_marble_rail("BanditBridge2Rail", [
 		Vector3(-3.5, 2.05, -11.5),
 		Vector3(-4.4, 2.25, -11.5),
 		Vector3(-5.3, 2.45, -11.5),
-	], raise_bridge2, 7.0, Vector3(-1, 0, 0))
+	], trigger_timed_bridge2, 7.0, Vector3(-1, 0, 0))
 
-	# 6. Smuggler's Container (X = -12.0..-5.0, Z = -15.9..-11.1) — Gong marble vantage + drop-down to Bunker!
-	_platform(Vector3(-8.5, 2.6, -13.5), Vector3(7.0, 2.6, 4.8), C_CONCRETE.darkened(0.12), "container")
+	# 6. Enterable Cutaway Smuggler's Container (X = -12.0..-5.0, Z = -15.9..-11.1, roof at Y = 2.6)
+	_build_cutaway_smuggler_container(Vector3(-8.5, 0.0, -13.5))
 	Ledge.make(self, Vector3(-10.6, 2.6, -11.5), Vector3(-10.6, 0.0, -8.8), false, 0.75, {"name": "BanditContainerDrop"})
-	_chest("fields_bandit_container_chest", Vector3(-6.4, 2.6, -14.8), 0.0, {"marks": 140})
+	_chest("fields_bandit_container_chest", Vector3(-6.4, 2.6, -14.8), 0.0, {"item": "watchmans_buckle", "marks": 60})
+
+	# Optional Acoustic Scrap-Bell Distraction in the central courtyard (6.4, 0, -4.6) —
+	# ping with a marble from the yard or watchtower to turn nearby patrols for an Ambush!
+	_build_scrap_bell(Vector3(6.4, 0.0, -4.6))
 
 	# Suspended Scrap-Metal Alarm Gong / Noise Rig at (-10.5, 0, -1.8) fed by gravity-arc Marble Rail!
 	var hatch_open := FieldState.flag("fields_bandit_hatch_open")
@@ -2295,7 +2350,7 @@ func _build_bandit_camp() -> void:
 			])
 		else:
 			_ambient(f, [
-				["Aurora", "A steel gong rigged over empty oil drums—their camp alarm. If we can reach that shipping container above the yard, a marble down this chute would ring it loud enough to draw them out.", "aurora"],
+				["Aurora", "A scrap gong rigged over empty oil drums, with a metal chute leading down from above.", "aurora"],
 			]))
 	_build_marble_rail("BanditNoiseRail", [
 		Vector3(-8.5, 1.85, -8.2),
@@ -2336,7 +2391,7 @@ func _build_bandit_camp() -> void:
 		if not FieldState.flag("fields_bandit_hatch_open"):
 			_ambient(f, [
 				["Wyr", "Heavy reinforced steel hatch, bolted from the inside. No way to pry it open quietly.", "wyr"],
-				["Aurora", "We need a loud enough distraction outside to make the bandits unbolt it and rush out. Check that rigged steel gong by the north watchtower.", "aurora"],
+				["Aurora", "Something loud enough outside might get them to throw it open.", "aurora"],
 			])
 			return
 		await _enter_bunker_hatch(f)
@@ -2347,10 +2402,14 @@ func _build_bandit_camp() -> void:
 		_bandit_hatch_looks.append(hl)
 	_bandit_gate_look = _bandit_hatch_looks[0]
 
-	# Bandit Chief's Pavilion Tent & Captain's Strongbox in the SW corner (-20.8, 0, 9.2).
-	_bandit_tent(Vector3(-20.8, 0.0, 9.2), 90.0, Color(0.48, 0.16, 0.16), 1.35)
-	Props.lantern(self, Vector3(-17.8, 0.0, 6.4), 1.9)
-	_chest("fields_bandit_chief_chest", Vector3(-18.6, 0.0, 12.8), 90.0, {"item": "outlaw_talisman", "marks": 90})
+	# Enterable Cutaway Varnak's Command Shack in the SW corner (-19.5, 0, 10.6),
+	# draped with stolen Geldast-blue canvas and housing Varnak's war table & strongbox!
+	_build_varnak_command_shack(Vector3(-19.5, 0.0, 10.6))
+	_chest("fields_bandit_chief_chest", Vector3(-18.6, 0.0, 12.6), 90.0, {"item": "outlaw_talisman", "marks": 90})
+
+	# Path-First Dead-Corner Sealing (SE, NE behind scaffolding, SW south flank)
+	# Keeps Varnak's east ravine boss arena (X=13..24, Z=-2.5..5.5) and rescue lanes clear.
+	_build_stockade_barricades(rng)
 
 	# --- Perimeter Framing: Grounded Rocky Hollow Bluffs (leaving East Z = -2.5..+6.5 clear) ---
 	for r_edge: Array in [
@@ -2392,9 +2451,346 @@ func _bandit_tent(at: Vector3, yaw: float, color: Color, sc := 1.0) -> void:
 	Props.tbox(t, Vector3(2.62 * sc, 0.06, 3.4 * sc), Vector3(-0.84 * sc, 1.0 * sc, 0), color, "cloth", Vector3(0, 0, 50), false, true)
 	Props.tbox(t, Vector3(2.62 * sc, 0.06, 3.4 * sc), Vector3(0.84 * sc, 1.0 * sc, 0), color.darkened(0.14), "cloth", Vector3(0, 0, -50), false, true)
 	Props.box(t, Vector3(0.1 * sc, 0.1 * sc, 3.55 * sc), Vector3(0, 2.0 * sc, 0), WOOD_DARK)
-	Props.box(t, Vector3(1.4 * sc, 1.15 * sc, 0.05), Vector3(0, 0.58 * sc, 1.6 * sc), color.darkened(0.24))
-	Props.box(t, Vector3(0.9 * sc, 1.2 * sc, 0.05), Vector3(0, 0.6 * sc, -1.62 * sc), Color(0.10, 0.08, 0.08))
+	# Full triangular canvas gables closing both ends cleanly beneath the A-frame (no floating black doorway).
+	var gable_mesh := PrismMesh.new()
+	gable_mesh.left_to_right = 0.5
+	gable_mesh.size = Vector3(3.24 * sc, 1.96 * sc, 0.06)
+	var gable_mat := WorldTex.material(color.darkened(0.22), "cloth", false, 0.0, true)
+	for gz: float in [-1.54 * sc, 1.54 * sc]:
+		var g := MeshInstance3D.new()
+		g.mesh = gable_mesh
+		g.material_override = gable_mat
+		g.position = Vector3(0.0, 0.98 * sc, gz)
+		t.add_child(g)
 	_solid(Vector3(2.5 * sc, 2.0 * sc, 3.4 * sc), at + Vector3(0, 1.0 * sc, 0), yaw)
+
+
+
+
+## Builds a textured cutaway wall that smoothly fades when the camera looks
+## through it at the party walking inside, while keeping solid collision.
+func _cutaway_wall(pos: Vector3, size: Vector3, out_dir: Vector3,
+		col := C_CONCRETE, tex := "concrete") -> MeshInstance3D:
+	var m := Props.tbox(self, size, pos, col, tex, Vector3.ZERO, true)
+	m.add_to_group("wall")
+	m.set_meta("out", out_dir)
+	_solid(size, pos)
+	return m
+
+
+## Angled brushed-steel ricochet deflector plate: banks a marble thrown from an
+## elevated vantage into a baffle-shielded target behind cover!
+func _build_ricochet_plate(plate_name: String, at: Vector3, yaw_deg: float,
+		bank_to: Vector3, on_arrive: Callable, done_flag := "") -> void:
+	var root := Props.node(self, at, yaw_deg)
+	root.name = plate_name
+	var done := done_flag != "" and FieldState.flag(done_flag)
+	# Heavy steel stanchion anchored down to the courtyard floor.
+	Props.tcyl(self, 0.14, 0.19, at.y - 0.12, Vector3(at.x, (at.y - 0.12) * 0.5, at.z),
+			Props.STEEL_DARK, "metal", Vector3.ZERO, 6, true)
+	Props.tbox(self, Vector3(0.62, 0.22, 0.62), Vector3(at.x, 0.11, at.z), C_CONCRETE.darkened(0.18), "concrete")
+	# Angled mirror-bright brushed-steel deflector shield + amber aim trim.
+	Props.tbox(root, Vector3(1.26, 0.92, 0.12), Vector3(0, 0.08, 0), Props.STEEL.lightened(0.24), "metal")
+	var top_trim := Props.glow(root, Vector3(1.30, 0.10, 0.16), Vector3(0, 0.50, 0), C_CAVE_TEAL if done else C_AMBER)
+	var plate_glow := Props.glow(root, Vector3(1.00, 0.10, 0.16), Vector3(0, -0.34, 0), C_CAVE_TEAL if done else C_AMBER)
+	var bank_marker := Props.node(self, bank_to)
+	bank_marker.name = plate_name + "_BankTo"
+	var target := Props.node(self, at + Vector3(0, 0.05, 0))
+	target.name = plate_name + "_Target"
+	target.add_to_group("marble_groove")
+	target.add_to_group("marble_target")
+	target.set_meta("radius", 0.90)
+	target.set_meta("reach", 11.5)
+	target.set_meta("max_dy", 1.60)
+	target.set_meta("bank_node", bank_marker)
+	target.set_meta("on_marble_node", func(m: Node3D) -> bool:
+		_sound(MineDecor.tone(680.0, 0.10), -6.0)
+		var spark := Props.glow(self, Vector3(0.42, 0.42, 0.42), at + Vector3(0, 0.12, 0), C_AMBER)
+		var stw := spark.create_tween()
+		stw.tween_property(spark, "scale", Vector3(0.05, 0.05, 0.05), 0.24)
+		stw.tween_callback(spark.queue_free)
+		var hit_pt := to_global(at + Vector3(0, 0.08, 0))
+		var end_pt := to_global(bank_to)
+		var tw := m.create_tween()
+		var t1 := maxf(m.global_position.distance_to(hit_pt) / 11.0, 0.06)
+		var t2 := maxf(hit_pt.distance_to(end_pt) / 10.5, 0.16)
+		tw.tween_property(m, "global_position", hit_pt, t1)
+		tw.tween_callback(func(): _sound(MineDecor.tone(860.0, 0.08), -7.0))
+		tw.tween_property(m, "global_position", end_pt, t2)
+		tw.tween_callback(func():
+			for gm: MeshInstance3D in [top_trim, plate_glow]:
+				if gm and is_instance_valid(gm):
+					var pmat := gm.material_override as StandardMaterial3D
+					if pmat:
+						pmat.albedo_color = C_CAVE_TEAL
+						pmat.emission = C_CAVE_TEAL
+			if on_arrive.is_valid():
+				on_arrive.call()
+			if is_instance_valid(m):
+				m.queue_free())
+		return true)
+
+
+## Timed counterweight steel drawbridge (Bridge 2): stays raised for 8.0 seconds
+## when triggered by a marble until Wyr latches the Lock-Pin Lever on the Container.
+func _build_bandit_timed_bridge2(top_center: Vector3, size: Vector3, stowed_y: float, lamp_pos: Vector3) -> Callable:
+	var locked := FieldState.flag("fields_bandit_bridge_2")
+	_bandit_bridge2_top_y = top_center.y
+	_bandit_bridge2_stowed_y = stowed_y
+	_bandit_bridge2_height = size.y
+	var body := StaticBody3D.new()
+	body.name = "fields_bandit_bridge_2_Lift"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var start_top := top_center.y if locked else stowed_y
+	body.position = Vector3(top_center.x, start_top - size.y * 0.5, top_center.z)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	Props.tbox(body, size, Vector3.ZERO, Props.STEEL_DARK.lightened(0.08), "metal")
+	Props.tbox(body, Vector3(size.x - 0.24, 0.04, size.z - 0.24), Vector3(0, size.y * 0.5 + 0.022, 0), WOOD_DARK.lightened(0.06), "wood")
+	Props.box(body, Vector3(size.x - 0.16, 0.06, 0.04), Vector3(0, size.y * 0.5 - 0.07, size.z * 0.5 + 0.015), C_AMBER.darkened(0.1))
+	Props.box(body, Vector3(size.x - 0.16, 0.06, 0.04), Vector3(0, size.y * 0.5 - 0.07, -size.z * 0.5 - 0.015), C_AMBER.darkened(0.1))
+	add_child(body)
+	_bandit_bridge2_body = body
+	for px: float in [-size.x * 0.36, size.x * 0.36]:
+		for pz: float in [-size.z * 0.36, size.z * 0.36]:
+			Props.tcyl(self, 0.11, 0.14, top_center.y - 0.16, Vector3(top_center.x + px, (top_center.y - 0.16) * 0.5, top_center.z + pz),
+					Props.RUST_DARK, "rust", Vector3.ZERO, 6)
+	Props.tbox(self, Vector3(0.55, 0.55, 0.55), lamp_pos + Vector3(0, -0.35, 0), Props.STEEL_DARK, "metal")
+	_bandit_bridge2_lamp = Props.glow(self, Vector3(0.30, 0.22, 0.30), lamp_pos, C_CAVE_TEAL if locked else C_AMBER)
+	return func() -> void:
+		_trigger_timed_bridge2()
+
+
+func _trigger_timed_bridge2() -> void:
+	if _bandit_bridge2_body == null or not is_instance_valid(_bandit_bridge2_body):
+		return
+	_sound(MineDecor.tone(250.0, 0.22), -8.0)
+	_sound(MineDecor.tone(440.0, 0.18), -10.0)
+	if _bandit_bridge2_tween and _bandit_bridge2_tween.is_running():
+		_bandit_bridge2_tween.kill()
+	var target_y := _bandit_bridge2_top_y - _bandit_bridge2_height * 0.5
+	_bandit_bridge2_tween = create_tween()
+	_bandit_bridge2_tween.tween_property(_bandit_bridge2_body, "position:y", target_y, 0.50).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if not FieldState.flag("fields_bandit_bridge_2"):
+		_bandit_bridge2_timer = 8.0
+		if _field:
+			_field.show_message("Counterweight raised — it's already slipping back!", 2.4)
+
+
+func _lower_timed_bridge2() -> void:
+	if FieldState.flag("fields_bandit_bridge_2") or _bandit_bridge2_body == null or not is_instance_valid(_bandit_bridge2_body):
+		return
+	if _bandit_bridge2_lamp and is_instance_valid(_bandit_bridge2_lamp):
+		var lmat := _bandit_bridge2_lamp.material_override as StandardMaterial3D
+		if lmat:
+			lmat.albedo_color = C_AMBER
+			lmat.emission = C_AMBER
+	_sound(MineDecor.tone(175.0, 0.26), -10.0)
+	if _bandit_bridge2_tween and _bandit_bridge2_tween.is_running():
+		_bandit_bridge2_tween.kill()
+	var low_y := _bandit_bridge2_stowed_y - _bandit_bridge2_height * 0.5
+	_bandit_bridge2_tween = create_tween()
+	_bandit_bridge2_tween.tween_property(_bandit_bridge2_body, "position:y", low_y, 0.65).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+
+
+func _lock_bandit_bridge2_and_ladder(f: FieldScene) -> void:
+	if FieldState.flag("fields_bandit_bridge_2"):
+		_ambient(f, [["Wyr", "The counterweight pin is locked and the shortcut ladder is down.", "wyr"]])
+		return
+	FieldState.set_flag("fields_bandit_bridge_2")
+	_bandit_bridge2_timer = 0.0
+	if _bandit_bridge2_body and is_instance_valid(_bandit_bridge2_body):
+		if _bandit_bridge2_tween and _bandit_bridge2_tween.is_running():
+			_bandit_bridge2_tween.kill()
+		_bandit_bridge2_body.position.y = _bandit_bridge2_top_y - _bandit_bridge2_height * 0.5
+	for lamp_n: MeshInstance3D in [_bandit_bridge2_lamp, _bandit_lock_lever_lamp]:
+		if lamp_n and is_instance_valid(lamp_n):
+			var mat := lamp_n.material_override as StandardMaterial3D
+			if mat:
+				mat.albedo_color = C_CAVE_TEAL
+				mat.emission = C_CAVE_TEAL
+	if _bandit_container_ladder == null or not is_instance_valid(_bandit_container_ladder):
+		_bandit_container_ladder = Ladder.make(self, Vector3(-5.9, 0.0, -11.04), 2.6, 0.0, "wood", {"name": "BanditContainerLadder"})
+	if _bandit_lock_lever_look and is_instance_valid(_bandit_lock_lever_look):
+		_bandit_lock_lever_look.set_meta("examine", "Inspect")
+	_sound(MineDecor.tone(320.0, 0.18), -7.0)
+	_sound(MineDecor.tone(520.0, 0.22), -7.0)
+	if f:
+		f.show_message("Drawbridge locked. Ladder dropped.", 2.4)
+
+
+## Enterable Cutaway Smuggler's Container (X = -12.0..-5.0, Z = -15.9..-11.1):
+## Walk inside through the open south cargo doors (roof dithers via "canopy"),
+## or cross the solid corrugated roof deck at Y = 2.6 to reach the gong & chest!
+func _build_cutaway_smuggler_container(center: Vector3) -> void:
+	var w := 7.0
+	var d := 4.8
+	var wall_h := 2.42
+	var roof_h := 0.18
+	var body_col := Color(0.27, 0.36, 0.42).lerp(Props.RUST, 0.26)
+	var frame_col := Props.STEEL_DARK.lerp(Props.RUST_DARK, 0.35)
+	# Floor plate inside the container (flush above camp dirt).
+	Props.tbox(self, Vector3(w - 0.16, 0.04, d - 0.16), center + Vector3(0, 0.02, 0), Props.STEEL_DARK.darkened(0.18), "metal")
+	# Solid Back (North), West, and East walls.
+	Props.tbox(self, Vector3(w, wall_h, 0.24), center + Vector3(0, wall_h * 0.5, -d * 0.5 + 0.12), body_col, "corrugated", Vector3.ZERO, true)
+	_solid(Vector3(w, wall_h, 0.26), center + Vector3(0, wall_h * 0.5, -d * 0.5 + 0.12))
+	Props.tbox(self, Vector3(0.24, wall_h, d), center + Vector3(-w * 0.5 + 0.12, wall_h * 0.5, 0), body_col, "corrugated", Vector3.ZERO, true)
+	_solid(Vector3(0.26, wall_h, d), center + Vector3(-w * 0.5 + 0.12, wall_h * 0.5, 0))
+	Props.tbox(self, Vector3(0.24, wall_h, d), center + Vector3(w * 0.5 - 0.12, wall_h * 0.5, 0), body_col, "corrugated", Vector3.ZERO, true)
+	_solid(Vector3(0.26, wall_h, d), center + Vector3(w * 0.5 - 0.12, wall_h * 0.5, 0))
+	# Cutaway South Wall split around a wide 2.4 m central double-doorway (X = -9.7..-7.3).
+	_cutaway_wall(center + Vector3(-2.35, wall_h * 0.5, d * 0.5 - 0.12), Vector3(2.3, wall_h, 0.24), Vector3(0, 0, 1), body_col, "corrugated")
+	_cutaway_wall(center + Vector3(2.35, wall_h * 0.5, d * 0.5 - 0.12), Vector3(2.3, wall_h, 0.24), Vector3(0, 0, 1), body_col, "corrugated")
+	# Swung-open corrugated cargo door leaves flanking the entrance.
+	Props.tbox(self, Vector3(1.15, wall_h - 0.16, 0.10), center + Vector3(-1.55, wall_h * 0.5, d * 0.5 + 0.52), body_col.darkened(0.08), "corrugated", Vector3(0, 58, 0))
+	Props.tbox(self, Vector3(1.15, wall_h - 0.16, 0.10), center + Vector3(1.55, wall_h * 0.5, d * 0.5 + 0.52), body_col.darkened(0.08), "corrugated", Vector3(0, -58, 0))
+	# Corner steel frame castings.
+	for cx: float in [-w * 0.5 + 0.12, w * 0.5 - 0.12]:
+		for cz: float in [-d * 0.5 + 0.12, d * 0.5 - 0.12]:
+			Props.tbox(self, Vector3(0.28, wall_h + roof_h, 0.28), center + Vector3(cx, (wall_h + roof_h) * 0.5, cz), frame_col, "metal")
+	# Walkable corrugated roof deck at Y = 2.42..2.60 tagged "canopy" so it dithers when walking inside!
+	var roof_deck := Props.tbox(self, Vector3(w, roof_h, d), center + Vector3(0, wall_h + roof_h * 0.5, 0), body_col.lightened(0.06), "corrugated")
+	roof_deck.name = "SmugglerContainerRoof"
+	roof_deck.add_to_group("canopy")
+	roof_deck.set_meta("canopy_min_y", wall_h)
+	_solid(Vector3(w, roof_h, d), center + Vector3(0, wall_h + roof_h * 0.5, 0))
+	# Interior storytelling: stolen Geldast-blue stenciled scholar trunks, sleeping roll & warm lamp.
+	Props.tbox(self, Vector3(1.1, 0.72, 0.78), center + Vector3(-2.3, 0.36, -1.4), Color(0.22, 0.34, 0.52), "wood", Vector3(0, 8, 0))
+	Props.tbox(self, Vector3(0.95, 0.64, 0.72), center + Vector3(2.1, 0.32, -1.3), WOOD_DARK, "wood", Vector3(0, -12, 0))
+	Props.tbox(self, Vector3(0.85, 0.55, 0.65), center + Vector3(2.2, 0.90, -1.35), Color(0.24, 0.36, 0.54), "wood", Vector3(0, 16, 0))
+	Props.light(self, center + Vector3(0.0, 2.05, -0.4), Color(1.0, 0.78, 0.44), 1.35, 6.5)
+	_solid(Vector3(1.2, 0.9, 0.9), center + Vector3(-2.3, 0.45, -1.4))
+	_solid(Vector3(1.1, 1.2, 0.9), center + Vector3(2.15, 0.6, -1.3))
+	var ledger := Props.node(self, center + Vector3(-1.3, 0.0, -0.8))
+	_examine(ledger, "Read", func(f: FieldScene):
+		_ambient(f, [
+			["Wyr", "A stolen shipping manifest... stamped with the Geldast Academy seal.", "wyr"],
+			["Aurora", "They didn't just rob a supply wagon—Varnak's crew sorted out the survey charts and carried the scholars down into that bunker.", "aurora"],
+		]))
+	# Roof Lock-Pin Lever at (-5.8, 2.6, -11.9) to permanently lock Bridge 2 & drop the shortcut ladder!
+	var locked := FieldState.flag("fields_bandit_bridge_2")
+	var lev_pos := Vector3(-5.8, 2.6, -11.9)
+	Props.tbox(self, Vector3(0.54, 0.68, 0.48), lev_pos + Vector3(0, 0.34, 0), Props.STEEL_DARK, "metal")
+	Props.box(self, Vector3(0.08, 0.56, 0.08), lev_pos + Vector3(0, 0.84, 0), Props.RUST, Vector3(0, 0, -24 if locked else 24))
+	_bandit_lock_lever_lamp = Props.glow(self, Vector3(0.24, 0.16, 0.24), lev_pos + Vector3(0, 0.76, 0.18), C_CAVE_TEAL if locked else C_AMBER)
+	_bandit_lock_lever_look = Props.node(self, lev_pos + Vector3(-0.65, 0.0, 0.0))
+	_bandit_lock_lever_look.name = "BanditBridge2LockLever"
+	_examine(_bandit_lock_lever_look, "Inspect" if locked else "Latch Bridge & Drop Ladder", func(f: FieldScene):
+		_lock_bandit_bridge2_and_ladder(f))
+	if locked:
+		_bandit_container_ladder = Ladder.make(self, Vector3(-5.9, 0.0, -11.04), 2.6, 0.0, "wood", {"name": "BanditContainerLadder"})
+
+
+## Enterable Cutaway Varnak's Command Shack in the SW corner (-19.5, 0, 10.6):
+## corrugated iron & timber lean-to draped with stolen Geldast-blue canvas,
+## cutaway south/east walls, "canopy" roof, war table & Captain's Strongbox inside.
+func _build_varnak_command_shack(center: Vector3) -> void:
+	var w := 6.0
+	var d := 6.4
+	var wall_h := 2.45
+	var metal_col := Color(0.42, 0.28, 0.24).lerp(Props.RUST, 0.35)
+	Props.tbox(self, Vector3(w - 0.16, 0.04, d - 0.16), center + Vector3(0, 0.02, 0), WOOD_DARK.darkened(0.18), "wood")
+	# Solid West & North walls.
+	Props.tbox(self, Vector3(0.26, wall_h, d), center + Vector3(-w * 0.5 + 0.13, wall_h * 0.5, 0), metal_col, "corrugated", Vector3.ZERO, true)
+	_solid(Vector3(0.28, wall_h, d), center + Vector3(-w * 0.5 + 0.13, wall_h * 0.5, 0))
+	Props.tbox(self, Vector3(w, wall_h, 0.26), center + Vector3(0, wall_h * 0.5, -d * 0.5 + 0.13), metal_col, "corrugated", Vector3.ZERO, true)
+	_solid(Vector3(w, wall_h, 0.28), center + Vector3(0, wall_h * 0.5, -d * 0.5 + 0.13))
+	# Cutaway South wall & split Cutaway East wall leaving a wide 2.6 m entrance facing the yard.
+	_cutaway_wall(center + Vector3(0, wall_h * 0.5, d * 0.5 - 0.13), Vector3(w, wall_h, 0.26), Vector3(0, 0, 1), metal_col, "corrugated")
+	_cutaway_wall(center + Vector3(w * 0.5 - 0.13, wall_h * 0.5, -2.25), Vector3(0.26, wall_h, 1.9), Vector3(1, 0, 0), metal_col, "corrugated")
+	_cutaway_wall(center + Vector3(w * 0.5 - 0.13, wall_h * 0.5, 2.25), Vector3(0.26, wall_h, 1.9), Vector3(1, 0, 0), metal_col, "corrugated")
+	# Sloped canopy roof draped with stolen Geldast-blue convoy canvas.
+	var roof_holder := Props.node(self, center + Vector3(0, wall_h + 0.12, 0))
+	roof_holder.name = "VarnakShackRoof"
+	Props.tbox(roof_holder, Vector3(w + 0.55, 0.14, d + 0.55), Vector3.ZERO, Props.RUST_DARK, "corrugated", Vector3(0, 0, -6))
+	Props.tbox(roof_holder, Vector3(3.4, 0.08, 3.8), Vector3(0.4, 0.12, -0.3), Color(0.22, 0.34, 0.54), "cloth", Vector3(0, 4, -6))
+	roof_holder.add_to_group("canopy")
+	roof_holder.set_meta("canopy_min_y", wall_h)
+	# Interior war table with stolen Geldast survey map & lantern.
+	Props.tbox(self, Vector3(1.65, 0.78, 1.15), center + Vector3(-1.35, 0.39, -1.2), WOOD, "wood")
+	Props.box(self, Vector3(1.05, 0.03, 0.72), center + Vector3(-1.35, 0.80, -1.2), Color(0.84, 0.79, 0.66))
+	Props.box(self, Vector3(0.18, 0.12, 0.18), center + Vector3(-1.05, 0.86, -1.1), Color(0.75, 0.18, 0.16))
+	_solid(Vector3(1.75, 0.9, 1.25), center + Vector3(-1.35, 0.45, -1.2))
+	Props.lantern(self, center + Vector3(3.4, 0.0, -2.4), 1.95)
+	Props.light(self, center + Vector3(0.0, 2.0, 0.0), Color(1.0, 0.74, 0.40), 1.5, 7.5)
+	var map_look := Props.node(self, center + Vector3(-0.3, 0.0, -1.1))
+	_examine(map_look, "Inspect", func(f: FieldScene):
+		_ambient(f, [
+			["Wyr", "Pinned maps of Alidurai Pass and Hallingbough Village—with circles around the windmill and the rockslide.", "wyr"],
+			["Aurora", "Varnak timed the ambush for the exact day the southern road closed. No wonder no courier made it back to Geldast.", "aurora"],
+		]))
+
+
+## Acoustic Scrap-Bell Distraction: ping with a marble to clang loudly and
+## pull nearby patrol bandits' facing toward the bell for an easy Ambush!
+func _build_scrap_bell(at: Vector3) -> void:
+	var b := Props.node(self, at)
+	b.name = "BanditCampBell"
+	Props.tbox(b, Vector3(0.95, 0.72, 0.85), Vector3(0, 0.36, 0), WOOD_DARK, "wood", Vector3(0, 14, 0))
+	Props.tbox(b, Vector3(0.16, 2.25, 0.16), Vector3(-0.48, 1.125, 0), WOOD_DARK, "wood")
+	Props.tbox(b, Vector3(0.92, 0.14, 0.16), Vector3(-0.08, 2.18, 0), WOOD_DARK, "wood")
+	var bell := Props.tcyl(b, 0.34, 0.38, 0.12, Vector3(0.18, 1.65, 0), Props.STEEL.lightened(0.12), "metal", Vector3(90, 0, 0), 8)
+	var bell_glow := Props.glow(b, Vector3(0.24, 0.24, 0.18), Vector3(0.18, 1.65, 0), C_AMBER)
+	_solid(Vector3(1.2, 2.2, 1.1), at + Vector3(0, 1.1, 0))
+	var target := Props.node(self, at + Vector3(0.0, 0.85, 0.0))
+	target.name = "BanditCampBell_Target"
+	target.add_to_group("marble_plate")
+	target.add_to_group("marble_target")
+	target.set_meta("radius", 1.05)
+	target.set_meta("reach", 12.0)
+	target.set_meta("max_dy", 3.2)
+	target.set_meta("on_marble", func() -> bool:
+		_sound(MineDecor.tone(760.0, 0.28), -5.0)
+		_sound(MineDecor.tone(1120.0, 0.18), -9.0)
+		if bell and is_instance_valid(bell):
+			var sw := bell.create_tween()
+			sw.tween_property(bell, "rotation_degrees:z", 22.0, 0.08)
+			sw.tween_property(bell, "rotation_degrees:z", -18.0, 0.10)
+			sw.tween_property(bell, "rotation_degrees:z", 0.0, 0.12)
+		if bell_glow and is_instance_valid(bell_glow):
+			var gtw := bell_glow.create_tween()
+			gtw.tween_property(bell_glow, "scale", Vector3(1.8, 1.8, 1.8), 0.10)
+			gtw.tween_property(bell_glow, "scale", Vector3.ONE, 0.22)
+		if _field:
+			var world_bell := to_global(at)
+			for e in _field.enemies:
+				if not is_instance_valid(e) or e.gone:
+					continue
+				if e.global_position.distance_to(world_bell) <= 11.5:
+					var d := world_bell - e.global_position
+					e.facing = atan2(-d.x, -d.z)
+					e.calm_left = maxf(e.calm_left, 4.5)
+		return true)
+
+
+## Path-First Dead-Corner Sealing for the Hollow Stockade: fills empty SE, NE,
+## and SW pockets with stacked felled logs, stolen Geldast canvas lean-tos, and
+## spiked log barricades so exploration flows cleanly along active lanes.
+func _build_stockade_barricades(rng: RandomNumberGenerator) -> void:
+	# SE dead corner (X = 12.0..22.5, Z = 12.0..19.0): stolen Geldast canvas lean-to & log piles.
+	var se_lean := Props.node(self, Vector3(17.2, 0.0, 15.6), -22.0)
+	for px: float in [-2.6, 2.6]:
+		Props.tbox(se_lean, Vector3(0.20, 2.2, 0.20), Vector3(px, 1.1, -1.2), WOOD_DARK, "wood")
+		Props.tbox(se_lean, Vector3(0.20, 1.6, 0.20), Vector3(px, 0.8, 1.2), WOOD_DARK, "wood")
+	Props.tbox(se_lean, Vector3(5.8, 0.12, 3.0), Vector3(0, 1.92, 0), Color(0.22, 0.34, 0.54), "cloth", Vector3(14, 0, 0))
+	Props.tbox(se_lean, Vector3(1.2, 0.85, 0.95), Vector3(-1.3, 0.425, 0.2), WOOD, "wood")
+	Props.tbox(se_lean, Vector3(1.1, 0.75, 0.90), Vector3(1.1, 0.375, -0.1), WOOD_DARK, "wood")
+	_solid(Vector3(6.2, 2.2, 3.4), Vector3(17.2, 1.1, 15.6), -22.0)
+	for log_pos: Vector3 in [Vector3(12.2, 0.34, 16.5), Vector3(13.0, 0.34, 17.2), Vector3(12.6, 0.92, 16.8)]:
+		Props.tcyl(self, 0.32, 0.34, 3.6, log_pos, WOOD_DARK, "wood", Vector3(0, rng.randf_range(-12, 12), 90), 7)
+	_solid(Vector3(4.0, 1.4, 2.2), Vector3(12.6, 0.7, 16.8))
+	# NE dead pocket behind East Entry Scaffolding (X = 18.8..23.5, Z = -17.5..-12.0).
+	Props.tbox(self, Vector3(4.2, 1.65, 3.6), Vector3(21.0, 0.825, -15.2), Props.RUST_DARK, "corrugated", Vector3(0, 8, 0))
+	Props.tbox(self, Vector3(1.4, 1.1, 1.2), Vector3(19.0, 0.55, -12.6), WOOD, "wood", Vector3(0, -14, 0))
+	_solid(Vector3(5.2, 2.0, 5.4), Vector3(20.6, 1.0, -14.6))
+	# South-West palisade stakes tightening the lane between the tents and Command Shack.
+	for sx: float in [-13.0, -11.4, -9.8]:
+		Props.tcyl(self, 0.14, 0.20, 2.1, Vector3(sx, 1.05, 16.2), WOOD_DARK, "wood", Vector3(rng.randf_range(-5, 5), 0, rng.randf_range(-5, 5)), 6)
+	_solid(Vector3(4.4, 2.0, 1.2), Vector3(-11.4, 1.0, 16.2))
 
 
 ## Marble hits the suspended steel alarm gong -> loud metallic clang forces the bandits
@@ -2678,7 +3074,7 @@ func _bandit_camp_intro(f: FieldScene) -> void:
 	await f.say("Wyr", "That's got to be where they're holding the scholars. If we can make enough noise out here to force them to open that hatch, I can slip inside.", "wyr", f.leader.figure)
 	# Glance over at the suspended steel alarm gong & north watchtower container.
 	f.camera.hold_shot(Vector3(-3.5, 5.2, 1.5), Vector3(-9.5, 2.2, -6.5), 1.6)
-	await f.say("Aurora", "Look at that steel gong over the oil drums, and the scaffolding by the gate. From that shipping container up high, a marble could reach the gong.", "aurora", null)
+	await f.say("Aurora", "There's an alarm gong rigged over those oil drums. That ought to do it.", "aurora", null)
 
 
 # --- Helpers -------------------------------------------------------------------

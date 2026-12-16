@@ -75,7 +75,7 @@ size = Vector3(44, 6, 1)
 position = Vector3(0, 0, 19.5)
 
 [node name="from_skyway" type="Marker3D" parent="Entries"]
-position = Vector3(0, 2.4, -19.0)
+position = Vector3(0, 5.4, -19.0)
 rotation = Vector3(0, 3.14159, 0)
 
 [node name="Door_courtyard" type="Area3D" parent="Doors"]
@@ -89,7 +89,7 @@ label = "south to Collapsed Courtyard"
 shape = SubResource("Shape_door")
 
 [node name="Door_skyway" type="Area3D" parent="Doors"]
-position = Vector3(0, 3.8, -22.4)
+position = Vector3(0, 6.8, -22.4)
 script = ExtResource("2_door")
 to_room = "res://scenes/field/rooms/forest_skyway.tscn"
 to_entry = "from_balconies"
@@ -99,7 +99,7 @@ label = "north to Skyway Girder Crossing"
 shape = SubResource("Shape_door")
 
 [node name="BalconyStalkerA" type="CharacterBody3D" parent="Enemies"]
-position = Vector3(0.5, 2.4, -3.0)
+position = Vector3(10.0, 3.2, 3.5)
 script = ExtResource("4_enemy")
 fighter_scene = ExtResource("5_foe")
 sight_range = 6.8
@@ -117,7 +117,7 @@ position = Vector3(0, 0, 0)
 position = Vector3(-3.5, 0, 1.5)
 
 [node name="BalconyStalkerB" type="CharacterBody3D" parent="Enemies"]
-position = Vector3(1.5, 2.4, -16.5)
+position = Vector3(-9.5, 4.4, -4.5)
 script = ExtResource("4_enemy")
 fighter_scene = ExtResource("5_foe")
 sight_range = 6.8
