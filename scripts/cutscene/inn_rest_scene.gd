@@ -10,6 +10,20 @@ extends RefCounted
 ##      Architect memories, and Estar's exasperation at Wyr's brevity.
 
 const ROOM_AT := Vector3(320.0, 0.0, 0.0)
+
+
+## Canonical Inn rule: every Inn (innkeeper NPC or Inn counter) also works as a
+## Save Station (enabling FieldMenu "Save" and appearing on the Surveyor's Slate).
+static func register_inn(node: Node3D) -> void:
+	if node == null:
+		return
+	node.set_meta("inn", true)
+	node.set_meta("save_terminal", true)
+
+
+## True if `node` is a Save Terminal OR an Inn (both count as Save Stations).
+static func is_save_station(node: Node3D) -> bool:
+	return node != null and (node.has_meta("save_terminal") or node.has_meta("inn"))
 const KNIGHT := "res://scenes/characters/knight.tscn"
 const MAGE := "res://scenes/characters/mage.tscn"
 

@@ -96,14 +96,15 @@ func _run() -> void:
 	FieldState.pouch[Items.ETHER] = 0
 	FieldState.ap = [7]
 	await d.stay_the_night(f)
-	check(FieldState.marks == 210 and d.stayed, "a night: 30 Marks")
+	check(FieldState.marks == 240 and d.stayed, "a night: free (no Marks spent)")
 	check(int(FieldState.hp[0]) == -1, "HP healed")
 	check(int(FieldState.pouch[Items.POTION]) >= 1 and int(FieldState.pouch[Items.ETHER]) >= 1, "the pouch refilled")
 	check(FieldState.ap == [7], "AP untouched")
 	check(FieldState.respawn_entry == GeldastDecor.INN_ENTRY and FieldState.respawn_room.ends_with("geldast_town.tscn"), "a lost fight comes back to the inn")
 	check(f.room.get_node_or_null("Entries/" + GeldastDecor.INN_ENTRY) != null, "the inn's entry exists")
-	# Too poor for a night: Pell says so and asks again.
+	# Even with 10 Marks, resting at Pell's inn is free.
 	FieldState.marks = 10
+	d.stayed = false
 	var lines: Array = []
 	var asked := [0]
 	var inn_done := [false]
@@ -116,14 +117,13 @@ func _run() -> void:
 			lines.append(f.talk_ui.text)
 		if not f.talk_ui.options.is_empty():
 			asked[0] += 1
-			f.talk_ui.pick(0 if asked[0] == 1 else 2)
+			f.talk_ui.pick(0)
 		elif f.talk_ui.waiting:
 			f.talk_ui.advance()
 		if inn_done[0]:
 			break
 	check(lines.any(func(l): return l.contains("Name in the book")), "Pell's line")
-	check(lines.any(func(l): return l.contains("I don't run a charity")), "too poor: Pell says so")
-	check(asked[0] == 2 and FieldState.marks == 10, "asked again, nothing paid")
+	check(d.stayed and asked[0] == 1 and FieldState.marks == 10, "free stay with 10 Marks: rested, nothing paid")
 	# Signing the book: slot 1.
 	PrologueSave.delete("1")
 	var signed := [false]

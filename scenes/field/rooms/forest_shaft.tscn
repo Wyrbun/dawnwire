@@ -94,5 +94,5 @@ to_room = "res://scenes/field/rooms/forest_cistern.tscn"
 to_entry = "from_shaft"
 label = "east to Sub-Cellar Cistern"
 
-[node name="Shape" type="CollisionShape3D" parent="Doors/Door_courtyard"]
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_cistern"]
 shape = SubResource("Shape_door")

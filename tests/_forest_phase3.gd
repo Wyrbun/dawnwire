@@ -46,7 +46,8 @@ func _run_checks() -> void:
 		check(r.music == "dark_forest" and r.dungeon, "%s uses dark_forest & dungeon=true" % path.get_file())
 		if path.ends_with("forest_shaft.tscn"):
 			var anchors := get_nodes_in_group("winch_anchor").filter(func(n): return r.is_ancestor_of(n))
-			check(anchors.size() >= 1 and String(anchors[0].get_meta("kind")) == "pull", "Counterweight Shaft cart starts light (pull)")
+			var has_pull := anchors.any(func(n: Node) -> bool: return String(n.get_meta("kind", "")) == "pull")
+			check(anchors.size() >= 2 and has_pull, "Counterweight Shaft has climb zips and light (pull) counterweight cart")
 		elif path.ends_with("forest_cistern.tscn"):
 			var plates := get_nodes_in_group("marble_plate").filter(func(n): return r.is_ancestor_of(n))
 			var anchors := get_nodes_in_group("winch_anchor").filter(func(n): return r.is_ancestor_of(n))
@@ -72,7 +73,7 @@ func _run_checks() -> void:
 	var dec := fc.get_node("Decor") as ForestDecor
 	check(dec._north_seal_gate_solid != null and not dec._north_seal_gate_solid.use_collision, "Courtyard north bulkhead opens when 3/3 relays are set")
 	check(fc.get_node_or_null("Doors/Door_balconies") != null, "Courtyard has Door_balconies")
-	check(fc.get_node_or_null("Doors/Door_shaft") != null, "Courtyard has Door_shaft")
+	check(fc.get_node_or_null("Doors/Door_shaft") == null, "Courtyard no longer has non-Euclidean east Door_shaft")
 	check(fc.get_node_or_null("Doors/Door_cistern") != null, "Courtyard has Door_cistern")
 	fc.queue_free()
 

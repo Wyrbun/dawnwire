@@ -5,7 +5,7 @@ extends Node3D
 ## a turning wooden windmill, rural timber-and-plaster cottages, and the village square story beat
 ## where Elder Rowan warns Wyr about the bandits holding Geldast scholars in the Hollow Stockade.
 
-const INN_PRICE := 25
+const INN_PRICE := 0
 const INN_ENTRY := "from_inn"
 
 const SHOPS := {
@@ -562,6 +562,7 @@ func _set_lines() -> void:
 			await f.say("Bram", "I saw them haul two blue-robed Geldast scholars up the upper-west dirt track across Hallingbough Field. Watch out for their arcanists.", "soldier2", bram, "stern"))
 
 	var oona: Combatant = people["oona"]
+	InnRestScene.register_inn(oona)
 	oona.set_meta("on_talk", func(f: FieldScene):
 		await _at_the_inn(f, oona))
 
@@ -752,7 +753,7 @@ func _at_the_inn(f: FieldScene, oona: Combatant) -> void:
 	else:
 		await f.say("Oona", "Welcome to the Hearth & Grain, traveler. Need a warm bed or the guestbook?", "tamsin", oona, "happy")
 	while true:
-		var stay_label := "Stay the night (Free — on the house!)" if free_stay else "Stay the night (%d Marks)" % INN_PRICE
+		var stay_label := "Stay the night (Free — on the house!)" if free_stay else "Stay the night (Free)"
 		var pick: int = await f.talk_ui.choose(PackedStringArray([
 			stay_label,
 			"Sign the book (save)",
@@ -763,10 +764,6 @@ func _at_the_inn(f: FieldScene, oona: Combatant) -> void:
 				await InnRestScene.play_hallingbough_recap(f, self)
 				await f.say("Oona", "Good morning, you two! Elder Rowan was asking after you out in the square.", "tamsin", oona, "happy")
 				return
-			if FieldState.marks < INN_PRICE:
-				await f.say("Oona", "Twenty-five Marks for the room, dear. Come back once your purse is heavier.", "tamsin", oona)
-				continue
-			FieldState.marks -= INN_PRICE
 			await f._fade_to(1.0)
 			for i in FieldState.hp.size():
 				FieldState.hp[i] = -1
@@ -776,6 +773,7 @@ func _at_the_inn(f: FieldScene, oona: Combatant) -> void:
 			await InnRestScene.play_note_writing(f, self)
 			await f._fade_to(0.0)
 			f.show_message("HP restored. Your Potions, Ethers and Revives are topped up.")
+			await f.try_play_camp_talk()
 			await f.say("Oona", "Slept like a stone! Safe roads out there.", "tamsin", oona, "happy")
 			return
 		elif pick == 1:

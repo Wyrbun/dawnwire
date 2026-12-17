@@ -120,6 +120,16 @@ var _sun: DirectionalLight3D
 var _fade: ColorRect
 var _cam_fade: ColorRect = null
 var _cam_fade_tween: Tween = null
+var _camp_dim: ColorRect = null
+var _aurora_remark_wait := 0.0
+var _pending_aurora_remark := ""
+var _screen_idle_time := 0.0
+var _term_menu_open := false
+var _term_menu_panel: Control = null
+var _term_menu_options: Array = []
+var _term_menu_index := 0
+var _term_menu_choice := ""
+signal _term_menu_decided(choice: String)
 var _screen: ColorRect
 var _banner: Label
 var _banner_left := 0.0
@@ -306,6 +316,11 @@ func _build_ui() -> void:
 	_cam_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cam_fade.color = Color(0, 0, 0, 0)
 	fade_layer.add_child(_cam_fade)
+	_camp_dim = ColorRect.new()
+	_camp_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_camp_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_camp_dim.color = Color(0.02, 0.04, 0.08, 0.0)
+	fade_layer.add_child(_camp_dim)
 	_fade = ColorRect.new()
 	_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -416,6 +431,20 @@ func _process(delta: float) -> void:
 	if chatter_ui and talk_ui:
 		chatter_ui.visible = (talk_ui.text == "")
 	_wrong_way(delta)
+	if _aurora_remark_wait > 0.0:
+		_aurora_remark_wait = maxf(_aurora_remark_wait - delta, 0.0)
+	if _pending_aurora_remark != "" and not in_scene and not changing:
+		var key := _pending_aurora_remark
+		_pending_aurora_remark = ""
+		aurora_remark(key)
+	if not in_scene and not changing and leader != null and FieldState.flag("portable_aurora_screen") and not FieldState.flag("remark_post_screen_idle") and not FieldState.flag("act2_aurora_lost"):
+		if leader.velocity.length() < 0.05:
+			_screen_idle_time += delta
+			if _screen_idle_time >= 5.0:
+				FieldState.set_flag("remark_post_screen_idle")
+				aurora_remark("post_screen_idle", true)
+		else:
+			_screen_idle_time = 0.0
 	# The sword goes away a few seconds after Wyr's last swing.
 	if _drawn_left > 0.0 and not in_scene and not changing:
 		_drawn_left -= delta
@@ -432,6 +461,27 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _term_menu_open:
+		if (event.is_action_pressed("move_forward") or event.is_action_pressed("ui_up")) and not event.is_echo():
+			_term_menu_index = posmod(_term_menu_index - 1, _term_menu_options.size())
+			Sfx.play("menu_move")
+			_refresh_terminal_menu()
+			get_viewport().set_input_as_handled()
+		elif (event.is_action_pressed("move_back") or event.is_action_pressed("ui_down")) and not event.is_echo():
+			_term_menu_index = posmod(_term_menu_index + 1, _term_menu_options.size())
+			Sfx.play("menu_move")
+			_refresh_terminal_menu()
+			get_viewport().set_input_as_handled()
+		elif (event.is_action_pressed("confirm") or event.is_action_pressed("ui_accept")) and not event.is_echo():
+			Sfx.play("menu_confirm")
+			var picked := String(_term_menu_options[_term_menu_index]["id"])
+			_close_terminal_menu(picked)
+			get_viewport().set_input_as_handled()
+		elif (event.is_action_pressed("cancel") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu")) and not event.is_echo():
+			Sfx.play("menu_back")
+			_close_terminal_menu("leave")
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and (event as InputEventKey).keycode == KEY_M:
 		if minimap != null and not changing and not in_scene and not get_tree().paused:
 			minimap.cycle_mode()
@@ -441,10 +491,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_released("switch_tool"):
 			tools.release_switch()
 			get_viewport().set_input_as_handled()
-		elif event.is_action_pressed("move_left") or event.is_action_pressed("ui_left"):
+		elif (event.is_action_pressed("move_left") or event.is_action_pressed("ui_left")) and not event.is_echo():
 			tools.ring_step(-1)
 			get_viewport().set_input_as_handled()
-		elif event.is_action_pressed("move_right") or event.is_action_pressed("ui_right"):
+		elif (event.is_action_pressed("move_right") or event.is_action_pressed("ui_right")) and not event.is_echo():
 			tools.ring_step(1)
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("confirm") or event.is_action_pressed("ui_accept"):
@@ -686,6 +736,10 @@ func _load_room(path: String, entry_name: String) -> void:
 		_banner_left = 2.5
 	if minimap != null:
 		minimap.set_room(room, path)
+	var is_harsh := room.has_meta("harsh_room") or (decor != null and decor.has_meta("harsh_room"))
+	if is_harsh and not FieldState.flag("harsh_seen_" + path):
+		FieldState.set_flag("harsh_seen_" + path)
+		aurora_remark("harsh_room")
 	room_changed.emit(path)
 
 
@@ -1656,7 +1710,10 @@ func _talk_to(who: Node3D) -> void:
 	if not thing:
 		face_toward(who, leader.global_position)
 	var prev_room := room
-	await talk.call(self)
+	if who.has_meta("save_terminal") and not who.has_meta("inn") and not (who is Combatant) and not CampTalks.next_ready().is_empty():
+		await _run_terminal_menu(talk)
+	else:
+		await talk.call(self)
 	if not is_inside_tree() or _leaving_to_battle or room != prev_room:
 		return
 	await scene_end()
@@ -1779,7 +1836,25 @@ func _new_fight(how: String, enemy_anchor := Vector3.INF) -> FieldFight:
 		e.process_mode = Node.PROCESS_MODE_DISABLED
 	var f := FieldFight.new()
 	f.room_path = room_path
-	if room.open_battle_radius > 0.0:
+	var plat_node: Node3D = null
+	var lp_check := leader.global_position
+	for pn in get_tree().get_nodes_in_group("battle_platform"):
+		if not room.is_ancestor_of(pn) or not (pn is Node3D):
+			continue
+		var py := float(pn.get_meta("platform_y", 0.0))
+		var prect: Rect2 = pn.get_meta("platform_rect", Rect2())
+		if absf(lp_check.y - py) < 0.85 and prect.grow(0.4).has_point(Vector2(lp_check.x, lp_check.z)):
+			plat_node = pn as Node3D
+			break
+	if plat_node != null:
+		var prect: Rect2 = plat_node.get_meta("platform_rect", Rect2())
+		f.circular = false
+		f.area = prect.grow(-0.25)
+		f.platform_y = float(plat_node.get_meta("platform_y", 0.0))
+		f.platform_lethal = bool(plat_node.get_meta("lethal_edges", false))
+		f.platform_escape = not f.platform_lethal
+		f.obstacles = room.battle_obstacles(f.area)
+	elif room.open_battle_radius > 0.0:
 		var r := room.open_battle_radius_for(party.size())
 		var lp := leader.global_position
 		var ep := enemy_anchor if enemy_anchor != Vector3.INF else lp
@@ -1916,6 +1991,8 @@ func _resume(f: FieldFight) -> void:
 	last_fight = f
 	if f.outcome != "defeat":
 		_put_away_after_fight()
+		if f.wyr_parries >= 2:
+			aurora_remark("parry_chain")
 
 
 ## Back from a fight won or escaped: weapons still out, put away after a
@@ -1943,3 +2020,192 @@ const ESCAPE_CALM := 4.0
 var last_fight: FieldFight = null
 ## Followers moved to the leader by _settle_followers (tests).
 var settled: Array = []
+
+
+# --- Camp Talks, Save Terminal Failsafe & Aurora Field Remarks ----------------
+
+## Fires one of Aurora's non-blocking bracer remarks (gated by 45s cooldown and Act 2 lockout).
+func aurora_remark(key: String, force := false) -> void:
+	if FieldState.flag("act2_aurora_lost") or not FieldState.flag("aurora"):
+		return
+	if not CampTalks.FIELD_REMARKS.has(key):
+		return
+	if in_scene or changing:
+		_pending_aurora_remark = key
+		return
+	if not force and _aurora_remark_wait > 0.0:
+		return
+	if leader == null or leader.figure == null:
+		return
+	_aurora_remark_wait = 45.0
+	remark(leader.figure, "Aurora", String(CampTalks.FIELD_REMARKS[key]), "aurora", 2.6, "default")
+
+
+## Free Inn hook: call after the heal/rest fade-out to play the next queued talk (if any).
+func try_play_camp_talk() -> bool:
+	var scene := CampTalks.next_ready()
+	if scene.is_empty():
+		return false
+	await play_camp_talk(scene)
+	CampTalks.mark_seen(scene)
+	return true
+
+
+## Plays a CampTalks scene dictionary with staging ("private_bracer", "private_warm_bracer", "group_camp").
+func play_camp_talk(scene: Dictionary) -> void:
+	if scene.is_empty():
+		return
+	var staging := String(scene.get("staging", "group_camp"))
+	var is_private := staging == "private_bracer" or staging == "private_warm_bracer"
+	var was_in_scene := in_scene
+	if not was_in_scene:
+		await scene_begin(true, not is_private)
+	var bracer_light: OmniLight3D = null
+	if is_private:
+		if _camp_dim != null:
+			var dtw := create_tween()
+			dtw.tween_property(_camp_dim, "color:a", 0.34, 0.35).set_trans(Tween.TRANS_SINE)
+		if leader != null:
+			frame([leader.global_position + Vector3(0.0, 1.05, 0.0)], 0.45, -leader.flat_forward())
+			bracer_light = OmniLight3D.new()
+			bracer_light.light_color = Color(0.25, 0.85, 0.85)
+			bracer_light.light_energy = 0.0
+			bracer_light.omni_range = 2.4
+			var left_off := -leader.global_transform.basis.x * 0.32 + Vector3(0.0, 0.92, 0.0)
+			bracer_light.position = leader.global_position + left_off
+			room.add_child(bracer_light)
+	var lines: Array = scene.get("lines", [])
+	var scene_id := String(scene.get("id", ""))
+	for idx in lines.size():
+		var entry: Array = lines[idx]
+		var spk := String(entry[0])
+		var txt := String(entry[1])
+		var vox := String(entry[2]) if entry.size() > 2 else "default"
+		var expr := String(entry[3]) if entry.size() > 3 else "default"
+		if scene_id == "pre_geldast_oath" and idx == lines.size() - 1:
+			await get_tree().create_timer(0.5).timeout
+		if staging == "private_warm_bracer" and idx == 2 and bracer_light != null:
+			Sfx.play("menu_move")
+			var wtw := bracer_light.create_tween()
+			bracer_light.light_color = Color(1.0, 0.72, 0.32)
+			bracer_light.light_energy = 1.45
+			wtw.tween_property(bracer_light, "light_color", Color(0.25, 0.85, 0.85), 0.85).set_trans(Tween.TRANS_SINE)
+			wtw.parallel().tween_property(bracer_light, "light_energy", 0.75, 0.85).set_trans(Tween.TRANS_SINE)
+		elif bracer_light != null:
+			var ptw := bracer_light.create_tween()
+			ptw.tween_property(bracer_light, "light_energy", 0.85 if spk == "Aurora" else 0.15, 0.22)
+		var who := _camp_speaker_figure(spk)
+		await say(spk, txt, vox, who, expr)
+	if bracer_light != null and is_instance_valid(bracer_light):
+		bracer_light.queue_free()
+	if is_private and _camp_dim != null:
+		var utw := create_tween()
+		utw.tween_property(_camp_dim, "color:a", 0.0, 0.30).set_trans(Tween.TRANS_SINE)
+	if was_in_scene:
+		if camera.shot_on:
+			camera.release_shot()
+	else:
+		await scene_end()
+
+
+func _camp_speaker_figure(speaker: String) -> Combatant:
+	if speaker == "Aurora" or speaker == "Wyr":
+		return leader.figure if leader != null else null
+	var target := speaker.to_lower()
+	for i in party.size():
+		var w := party[i]
+		if w == null or w.figure == null:
+			continue
+		if FieldState.member_name(i).to_lower() == target or w.figure.display_name.to_lower() == target:
+			return w.figure
+	return leader.figure if leader != null else null
+
+
+func _run_terminal_menu(save_talk: Callable) -> void:
+	while is_inside_tree():
+		var ready := CampTalks.next_ready()
+		var opts: Array = [{"id": "save", "label": "Save", "teal_dot": false}]
+		if not ready.is_empty():
+			opts.append({"id": "talk", "label": "Talk", "teal_dot": bool(ready.get("aurora_only", false))})
+		opts.append({"id": "leave", "label": "Leave", "teal_dot": false})
+		var choice := await _prompt_terminal_menu(opts)
+		match choice:
+			"save":
+				await save_talk.call(self)
+				return
+			"talk":
+				if not ready.is_empty():
+					await play_camp_talk(ready)
+					CampTalks.mark_seen(ready)
+			_:
+				return
+
+
+func _prompt_terminal_menu(opts: Array) -> String:
+	_term_menu_options = opts
+	_term_menu_index = 0
+	_term_menu_choice = ""
+	var layer := CanvasLayer.new()
+	layer.layer = 10
+	add_child(layer)
+	var panel := PanelContainer.new()
+	panel.anchor_left = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_top = 0.66
+	panel.anchor_bottom = 0.66
+	panel.offset_left = -120.0
+	panel.offset_right = 120.0
+	panel.offset_top = -10.0
+	panel.offset_bottom = 118.0
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.08, 0.14, 0.94)
+	sb.border_color = Color(0.76, 0.66, 0.42, 0.92)
+	sb.set_border_width_all(2)
+	sb.set_content_margin_all(12)
+	panel.add_theme_stylebox_override("panel", sb)
+	var vbox := VBoxContainer.new()
+	vbox.name = "List"
+	vbox.add_theme_constant_override("separation", 6)
+	panel.add_child(vbox)
+	layer.add_child(panel)
+	_term_menu_panel = layer
+	_term_menu_open = true
+	_refresh_terminal_menu()
+	var picked: String = await _term_menu_decided
+	if is_instance_valid(layer):
+		layer.queue_free()
+	_term_menu_panel = null
+	return picked
+
+
+func _refresh_terminal_menu() -> void:
+	if _term_menu_panel == null or not is_instance_valid(_term_menu_panel):
+		return
+	var vbox := _term_menu_panel.find_child("List", true, false) as VBoxContainer
+	if vbox == null:
+		return
+	for ch in vbox.get_children():
+		ch.queue_free()
+	for i in _term_menu_options.size():
+		var opt: Dictionary = _term_menu_options[i]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var lbl := Label.new()
+		var sel := (i == _term_menu_index)
+		lbl.text = ("> " if sel else "  ") + String(opt["label"])
+		lbl.add_theme_font_size_override("font_size", 18)
+		lbl.add_theme_color_override("font_color", Color(0.98, 0.90, 0.56) if sel else Color(0.88, 0.90, 0.94))
+		row.add_child(lbl)
+		if bool(opt.get("teal_dot", false)):
+			var dot := ColorRect.new()
+			dot.custom_minimum_size = Vector2(9.0, 9.0)
+			dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			dot.color = Color(0.25, 0.85, 0.85)
+			row.add_child(dot)
+		vbox.add_child(row)
+
+
+func _close_terminal_menu(choice: String) -> void:
+	_term_menu_open = false
+	_term_menu_choice = choice
+	_term_menu_decided.emit(choice)

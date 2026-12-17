@@ -76,13 +76,14 @@ var _rng := RandomNumberGenerator.new()
 var hunters_time := 0.0
 var _first_hit_at := -1.0
 var _start_hp: Array = []
+var _wyr_parries := 0
 
 
 ## Called by the battle instead of loading a Boss Rush round.
 func _arena_center() -> Vector3:
 	if fight and fight.circular:
 		return fight.circle_center
-	return Vector3(fight.area.get_center().x, 0.0, fight.area.get_center().y)
+	return Vector3(fight.area.get_center().x, fight.platform_y if fight else 0.0, fight.area.get_center().y)
 
 
 func build(b: BattleArena, f: FieldFight) -> void:
@@ -107,6 +108,8 @@ func build(b: BattleArena, f: FieldFight) -> void:
 	else:
 		arena.shape = Arena.Shape.RECTANGLE
 		arena.size = f.area.size
+		if f.platform_lethal:
+			arena.lethal_sides = Arena.SIDE_NORTH | Arena.SIDE_EAST | Arena.SIDE_SOUTH | Arena.SIDE_WEST
 	arena.setting = "none"
 	for o in f.obstacles:
 		var rock := ArenaObstacle.new()
@@ -257,7 +260,9 @@ func after_ready() -> void:
 		_:
 			battle._intro_message = ""
 	if fight.can_escape:
-		if fight.circular:
+		if fight.platform_escape:
+			battle._intro_message += ("\n" if battle._intro_message != "" else "") + "To escape, run against the platform edge to jump down."
+		elif fight.circular:
 			battle._intro_message += ("\n" if battle._intro_message != "" else "") + "To escape, push against the boundary ring."
 		elif not fight.exits.is_empty():
 			battle._intro_message += ("\n" if battle._intro_message != "" else "") + "To escape, walk out through a door (its marked area)."
@@ -349,12 +354,14 @@ func _process(delta: float) -> void:
 	_escape_label.visible = _escape_bar.visible
 	_escape_bar.value = escape_time
 	if _ring:
-		var ring_col := RING_COLOR_LOCKED if not fight.can_escape else (RING_COLOR_ACTIVE if escape_time > 0.0 else RING_COLOR)
+		var ring_col := Color(0.95, 0.18, 0.16, 0.78) if fight.platform_lethal else (RING_COLOR_LOCKED if not fight.can_escape else (RING_COLOR_ACTIVE if escape_time > 0.0 else RING_COLOR))
 		(_ring.material_override as StandardMaterial3D).albedo_color = ring_col
 	for i in _zones.size():
 		var lit := escape_time > 0.0 and i == escape_exit
 		(_zones[i].material_override as StandardMaterial3D).albedo_color = ZONE_COLOR_ACTIVE if lit else ZONE_COLOR
-	if fight.circular:
+	if fight.platform_escape:
+		_escape_label.text = "Escaping (jump down)..."
+	elif fight.circular:
 		_escape_label.text = "Escaping..."
 	elif escape_exit >= 0 and escape_exit < fight.exits.size():
 		_escape_label.text = "Escaping %s..." % String(fight.exits[escape_exit].get("label", "through the door"))
@@ -526,6 +533,27 @@ func tick_escape(input: Vector2, delta: float) -> void:
 				if escape_time >= ESCAPE_SECONDS:
 					_escape()
 		return
+	if fight.platform_escape:
+		var hx := fight.area.size.x * 0.5 - who.body_radius
+		var hz := fight.area.size.y * 0.5 - who.body_radius
+		var px := who.global_position.x
+		var pz := who.global_position.z
+		var out := Vector3.ZERO
+		if px >= hx - RING_ESCAPE_MARGIN and dir.x > 0.35:
+			out = Vector3.RIGHT
+		elif px <= -hx + RING_ESCAPE_MARGIN and dir.x < -0.35:
+			out = Vector3.LEFT
+		elif pz >= hz - RING_ESCAPE_MARGIN and dir.z > 0.35:
+			out = Vector3.BACK
+		elif pz <= -hz + RING_ESCAPE_MARGIN and dir.z < -0.35:
+			out = Vector3.FORWARD
+		if out != Vector3.ZERO and dir.dot(out) >= cos(deg_to_rad(ESCAPE_ANGLE)):
+			_heading = true
+			_escape_dir = out
+			escape_time += delta
+			if escape_time >= ESCAPE_SECONDS:
+				_escape()
+		return
 	var center := _arena_center()
 	var at := who.global_position + center  # room coordinates
 	var best := -1
@@ -570,6 +598,9 @@ var _zones: Array[MeshInstance3D] = []
 func _build_zones(center: Vector3) -> void:
 	if fight.circular:
 		_build_ring()
+		return
+	if fight.platform_escape or fight.platform_lethal:
+		_build_rect_border()
 		return
 	if not fight.can_escape:
 		return
@@ -625,6 +656,39 @@ func _build_ring() -> void:
 	battle.add_child(_ring)
 
 
+func _build_rect_border() -> void:
+	var hx := fight.area.size.x * 0.5
+	var hz := fight.area.size.y * 0.5
+	var w := RING_WIDTH
+	var y := 0.056
+	var verts := PackedVector3Array()
+	# Four edge ribbons hugging the rectangular platform perimeter.
+	var strips: Array = [
+		[Vector3(-hx, y, -hz), Vector3(hx, y, -hz), Vector3(hx, y, -hz + w), Vector3(-hx, y, -hz + w)],
+		[Vector3(-hx, y, hz - w), Vector3(hx, y, hz - w), Vector3(hx, y, hz), Vector3(-hx, y, hz)],
+		[Vector3(-hx, y, -hz + w), Vector3(-hx + w, y, -hz + w), Vector3(-hx + w, y, hz - w), Vector3(-hx, y, hz - w)],
+		[Vector3(hx - w, y, -hz + w), Vector3(hx, y, -hz + w), Vector3(hx, y, hz - w), Vector3(hx - w, y, hz - w)],
+	]
+	for s: Array in strips:
+		verts.append_array([s[0], s[1], s[2], s[0], s[2], s[3]])
+	var mesh := ArrayMesh.new()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_ring = MeshInstance3D.new()
+	_ring.name = "PlatformArenaBorder"
+	_ring.mesh = mesh
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = Color(0.95, 0.18, 0.16, 0.78) if fight.platform_lethal else (RING_COLOR if fight.can_escape else RING_COLOR_LOCKED)
+	_ring.material_override = mat
+	battle.add_child(_ring)
+
+
 func _escape() -> void:
 	escaped = true
 	Sfx.play("teleport")
@@ -633,6 +697,15 @@ func _escape() -> void:
 	if fight.circular:
 		var out := _escape_dir if _escape_dir.length() > 0.01 else Vector3.BACK
 		fight.escape_pos = _arena_center() + out * (fight.circle_radius + 1.2)
+		fight.escape_facing = atan2(-out.x, -out.z)
+		fight.has_escape_pos = true
+	elif fight.platform_escape:
+		var out := _escape_dir if _escape_dir.length() > 0.01 else Vector3.BACK
+		var c := _arena_center()
+		var reach := (fight.area.size.x * 0.5 if absf(out.x) > 0.5 else fight.area.size.y * 0.5) + 1.6
+		var drop := c + out * reach
+		drop.y = 0.0
+		fight.escape_pos = drop
 		fight.escape_facing = atan2(-out.x, -out.z)
 		fight.has_escape_pos = true
 	_finish_and_return()
@@ -698,6 +771,7 @@ func _finish_and_return() -> void:
 	fight.leader_pos = lead.global_position + center
 	fight.leader_pos.y = center.y
 	fight.leader_facing = lead.rotation.y
+	fight.wyr_parries = _wyr_parries
 	FieldState.returning = fight
 	BattleArena.field_fight = null
 	battle.get_tree().paused = false
@@ -1478,6 +1552,8 @@ func _tahba_setup() -> void:
 
 
 func on_parry(target: Combatant, enemy: Combatant) -> void:
+	if target != null and target.team == Combatant.Team.PARTY and target.class_id == "knight":
+		_wyr_parries += 1
 	if fight.kind != "tahba_duel" or _tahba_event_busy:
 		return
 	if target == null or enemy == null or target.team != Combatant.Team.PARTY:
@@ -1874,6 +1950,8 @@ func _conform_attack_ranges() -> void:
 		for vi in raw_verts.size():
 			var wp := xf * raw_verts[vi]
 			var ty := terrain_y_at(wp, base_y, 1.55)
+			if fight.platform_escape or fight.platform_lethal:
+				ty = maxf(ty, base_y - 0.12)
 			wp.y = ty + 0.065
 			out_verts[vi] = inv_xf * wp
 			out_norms[vi] = Vector3.UP

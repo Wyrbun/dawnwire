@@ -16,6 +16,12 @@ var area := Rect2(-7, -5, 14, 10)
 var circular := false
 var circle_center := Vector3.ZERO
 var circle_radius := 0.0
+## Elevated platform-shaped rectangular arena (snaps to platform bounds).
+var platform_y := 0.0
+var platform_escape := false
+var platform_lethal := false
+## Number of timed parries Wyr landed during this battle (for Aurora's field remark).
+var wyr_parries := 0
 ## Round obstacles inside the area: [[position, radius], ...].
 var obstacles: Array = []
 ## Party: [{scene, pos, facing, hp (-1 full)}], the leader first.

@@ -5,15 +5,45 @@ Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
 
-## Build fix: Tahba duel arena reference (16 Dec)
-
-- **`field_fight_director.gd` (`_tahba_setup()`):** the ring-out radius lines used a bare `arena`, which isn't declared in that function, so the script failed to parse and took `battle_arena.gd`, `field_scene.gd`, `title_menu.gd` and the rest down with it. They now set `battle.arena.size` and `battle.arena.lethal_rim`, the arena `build()` hands to the battle. Clean import; every changed script and test passes `--check-only`.
-
-
 ## Eremerth Stone Forest 10-room polish, Tahba duel & 3D Tool Ring (16 Dec)
 
-- **Secret of Mana-style 3D Tool Ring (`field_tools.gd`, `field_scene.gd`):**
-  - Quick-tapping `Switch Tool` (`I`) cycles tools immediately; holding `Switch Tool` (`>= 0.18s`) freezes exploration and opens an orbiting 3D model ring around Wyr (`A`/`D` or stick/D-Pad rotates, releasing equips).
+- **Hallingbough Inn Save Station Fix & Global "Every Inn Is a Save Station" Rule (`inn_rest_scene.gd`, `hallingbough_decor.gd`, `geldast_decor.gd`, `field_menu.gd`, `field_minimap.gd`, `field_scene.gd`, `DUNGEON-DESIGN-STANDARD.md`, `_hallingbough_shops_and_defend.gd`):**
+  - Added `InnRestScene.register_inn(node)` (sets both `"inn"` and `"save_terminal"` metadata) and `InnRestScene.is_save_station(node)` (returns true for any `"save_terminal"` or `"inn"` node).
+  - Registered Hallingbough's Innkeeper Oona (and Geldast's Pell) via `InnRestScene.register_inn()`, fixing Hallingbough Inn so it now enables `FieldMenu`'s `Save` row and appears as a Save Station on the Surveyor's Slate minimap.
+  - Updated `FieldMenu`, `FieldMinimap`, and `FieldScene._talk_to()` (excluding `"inn"` nodes from the dungeon Save Terminal failsafe menu) and documented the rule in `docs/DUNGEON-DESIGN-STANDARD.md`.
+- **Free Inns, Act 1 Camp Talks, Save Terminal Failsafe & Aurora Field Remarks (`camp_talks.gd`, `field_scene.gd`, `field_fight.gd`, `field_fight_director.gd`, `forest_decor.gd`, `geldast_decor.gd`, `hallingbough_decor.gd`, `_shops.gd`, `_camp_talks.gd`):**
+  - Made all Inns free to stay (`INN_PRICE := 0` in Geldast's *The Sleeping Engine* and Hallingbough's *The Hearth & Grain Inn*, removed Marks checks/deductions, and updated `tests/_shops.gd`) and wired `await f.try_play_camp_talk()` right after each Inn's heal/rest fade-out.
+  - Added data-driven `CampTalks` queue with all 9 ordered Act 1 scenes, one-scene-per-trigger draining, and `act2_aurora_lost` lockout.
+  - Wired `FieldScene.play_camp_talk()` (`private_bracer`, `private_warm_bracer`, `group_camp`, nested-scene guard, `camera.release_shot()`), Save Terminal failsafe menu (`Save / Talk / Leave` with teal dot on `aurora_only` scenes, skipping `Combatant` innkeepers like Pell), and Aurora's 4 non-blocking `aurora_remark()` micro-moments (`inspect_dead_tech`, `parry_chain`, `harsh_room`, `post_screen_idle`).
+- **Room 9 (Skyway Girder Crossing) high-altitude fog & lethal platform edges (`forest_decor.gd`):** added a 3-layer translucent mist bank below the `Y = 5.4` highway decks to sell the height, and flagged all Room 9 platforms with `lethal_edges = true` (crimson danger border, instant ring-out falls with no tutorial prompt).
+- **Solid elevated platform floors in battle (`field_room.gd`, `field_fight_director.gd`):** offset `canopy_min_y` by the room's world `global_position.y` in `FieldRoom._canopy_in_the_way()` so elevated battle platforms (shifted to `Y = 0` in battle) stay completely solid instead of dithering see-through, and updated the escape hint for platform arenas (`"To escape, run against the platform edge to jump down."`).
+- **Platform-shaped elevated battle arenas (`field_fight.gd`, `field_scene.gd`, `field_fight_director.gd`, `forest_decor.gd`):**
+  - Elevated `_platform()` decks (`Y >= 1.5`, `>= 5x5 m`) now snap field battles to a rectangular arena matching the platform's footprint instead of an overhanging circle, and clamp attack telegraphs to the rooftop height so they never spill vertically down onto the street below.
+  - Non-lethal elevated platforms draw a cyan-blue perimeter border where pushing against any edge escapes by jumping down to the lower floor (`"Escaping (jump down)..."`), while lethal/bottomless-pit platforms (`lethal_edges = true`) draw a distinct crimson-red danger border with lethal drop edges.
+- **Room 4 north Cistern door rework (`forest_decor.gd`, `_forest_west_wing_redesign.gd`):** replaced the sideways delivery truck blockade with a corrugated roll-up shutter bolted from the Cistern (north) side; arriving clockwise from Room 7 lets Wyr unlatch the lever inside the culvert (`Z < -15.4`) to open a clean one-way shortcut back into the Old Parking Lot.
+- **Courtyard east door removal (`forest_courtyard.tscn`, `_forest_phase3.gd`):** removed the leftover non-Euclidean `Door_shaft` and `from_shaft` entry from Collapsed Courtyard's east balcony now that Counterweight Shaft connects east into Sub-Cellar Cistern.
+- **Overlook Relay Winch-Hook self-occlusion fix (`field_tools.gd`, `forest_decor.gd`):** increased Winch-Hook LOS ray end-clearance (`0.30m -> 0.58m`) and capped `_overlook_relay`'s solid pedestal collider below the brass anchor ring (`Y = 1.24`) so Overlook Relays no longer block their own Winch-Hook lock-on.
+- **Room 7 floating anchor fixes (`forest_decor.gd`):** reparented `plug_anchor` onto `_cistern_plug` so the brass anchor rides away with the debris plug instead of floating in front of the bars, and seated `baffle_anchor` flush against the switch chamber's west wall (`X = -4.05`).
+- **Room 7 east return anchor reposition (`forest_decor.gd`):** moved the Central Island's east return zip anchor from `Z = -7.8` (where `zip_to` overlapped the barred switch chamber's east wall) south to `Z = -2.6` (`zip_to = (3.2, 0.0, -2.6)`), aligned directly across from the East Courtyard Shortcut Dock in the open plaza.
+- **Room 6 east door collision fix (`forest_shaft.tscn`):** fixed `Door_cistern`'s `CollisionShape3D` parent path (was still referencing the old `Doors/Door_courtyard` name), so walking through the east arch transitions cleanly into Room 7 (Sub-Cellar Cistern) instead of hitting `BoundE`.
+- **Winch-Hook 3D model & Room 6 sliding block animation (`field_tools.gd`, `forest_decor.gd`):**
+  - Rebuilt the Tool Ring's Winch-Hook 3D model with a continuous steel core axle, side mounting frame rails, brass barrel sleeve, solid nose hub, and two-segment grappling prongs rooted into the hub so no pieces float disconnected.
+  - Aligned Room 6's steel trough chute flush from the upper building lip into the counterweight cart rim (with raised side guide rails) and animated the concrete block sliding down the trough and crashing into the cart with an impact bounce.
+- **Cistern zip softlock, Tool Ring responsiveness & Winch-Hook animation (`forest_decor.gd`, `field_tools.gd`, `field_scene.gd`):**
+  - Fixed Room 7 (Sub-Cellar Cistern) Central Island west & east zip destinations (`-6.4 -> -3.4`, `+6.4 -> +3.4`) so zipping lands cleanly on the island instead of the chasm void.
+  - Removed duplicate `Input.get_axis()` stepping from `FieldTools._tick_tool_ring()` (which was double-stepping with `_unhandled_input` on the same frame and snapping a 2-tool ring back to the starting tool) and guarded ring steps against key echo.
+  - Smoothed and slowed Winch-Hook animations: bracer-aligned cable origin, `0.20s` shoot + `0.08s` latch beat, `0.48s` cubic zip with forward lean, `0.30s` brace-and-yank pull animation, and `0.22s` cable reel-in.
+- **Unparryable ring marker & test fixes (`battle_arena.gd`, `_parryring.gd`, `_specials.gd`):**
+  - Unparryable-but-defendable strikes now display a crimson-magenta target ring (`EnemySkill.UNPARRYABLE_COLOR`) matching their ground telegraph, keeping blue for class-level Defend-only (e.g., Cleric) and red for unavoidable/floored targets.
+  - Cleared residual `knocked` state between back-to-back test strikes in `_parryring.gd` and `_specials.gd`'s `reset()` (fixing the false Parry failure on Living Armor's Combo hit 2).
+- **Test suite & parse fixes (`field_fight_director.gd`, `_tools.gd`, `_battle_ramp_and_ascent.gd`, `_forest_west_wing_redesign.gd`, `_forest_phase3.gd`, `_forest_phase4.gd`, `_knockdown.gd`, `_equipment.gd`, `_path_effects.gd`):**
+  - Kept `battle.arena.size` / `battle.arena.lethal_rim` in `FieldFightDirector._tahba_setup()`.
+  - Updated `_tools.gd` to wait one frame after `switch_tool` release, `_battle_ramp_and_ascent.gd` and `_forest_phase3.gd` for Room 8's spiralling rooftop climb and Room 6's climb zips + light counterweight cart, `_forest_west_wing_redesign.gd` for Room 4's elevated Workshop entry (`Y = 2.4`), and `_forest_phase4.gd` to set `geldast_audience` before verifying post-Tahba `Journal.goals()`.
+  - Fixed `_knockdown.gd` hang by calling `a._strike_targets_all(g, true)` instead of nonexistent `_targets_of(g)` and guarding `kn.get_node_or_null("Body")`.
+  - Scoped `_equipment.gd`'s no-passives check to Prologue items and updated `_path_effects.gd` to use `a._turn_start_ap_now()`.
+- **Hotfix — Room 4→5 deck seam & Room 6/7 Winch-Hook LOS (`forest_decor.gd`, `field_tools.gd`, `forest_junction.tscn`):** extended Room 4's West Upper Parking Deck flush to `X = -23.4` so you can no longer fall off before `Door_lift_room`, and moved bottomless-pit edge curbs onto a dedicated `_pit_curb()` helper excluded from Winch-Hook line-of-sight raycasts (plus added a return zip anchor on Room 6's South Entry Dock).
+- **Orbiting 3D Tool Ring (`field_tools.gd`, `field_scene.gd`):**
+  - Quick-tapping `Switch Tool` (`I`) cycles to the next tool on release; holding `Switch Tool` (`>= 0.18s`) freezes exploration and opens an orbiting 3D model ring around Wyr (`A`/`D` or stick/D-Pad rotates, releasing equips).
   - Added unobstructed line-of-sight and tighter vertical tolerance (`max_dy`) to `FieldTools.winch_target()` so Winch-Hook anchors and Overlook Relays cannot be sniped through floors or walls.
 - **Procedural Moss Texture (`world_tex.gd`):**
   - Registered `"moss"` in `WorldTex.SURFACES` with an organic tufted moss/vine texture instead of falling back to green-tinted stone bricks.

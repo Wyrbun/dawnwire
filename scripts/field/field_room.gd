@@ -218,7 +218,7 @@ func _canopy_in_the_way(canopy: Node3D, camera_position: Vector3, focus: Vector3
 	if box.size.length_squared() < 0.001:
 		return false
 	# Only fade when the party is genuinely below this structure (never while standing on it).
-	var min_y := float(canopy.get_meta("canopy_min_y", box.position.y))
+	var min_y := (float(canopy.get_meta("canopy_min_y")) + global_position.y) if canopy.has_meta("canopy_min_y") else box.position.y
 	if focus.y >= min_y - 0.55:
 		return false
 	# 1. Party is directly underneath its horizontal footprint.

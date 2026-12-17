@@ -14,3 +14,7 @@ Established during the Eremerth Stone Forest architectural overhaul (inspired by
 
 ## 3. Room-Scale Puzzles & Environmental Storytelling
 - Favor multi-step tool interactions (e.g., *Pull* debris -> *Zip* across basin -> *Pull* baffle counterweight -> *Marble Bag* switch) and quiet interior props over isolated "one ladder, one switch" rooms.
+
+## 4. Town Inns & Save Stations Rule
+- **Every Inn is a Save Station:** Whenever a place is designated as an Inn (whether an innkeeper NPC like Pell or Oona, or a counter/guestbook node), register it via `InnRestScene.register_inn(node)` (which sets both `"inn"` and `"save_terminal"` metadata). `FieldMenu` and `FieldMinimap` also treat any node with `"inn"` metadata as a valid Save Station via `InnRestScene.is_save_station(node)`.
+- **Free Rest + Camp Talks:** All Inns are free to stay (`INN_PRICE := 0`), offer `"Sign the book (save)"`, restore HP/pouch, and call `await f.try_play_camp_talk()` right after the rest fade-out.

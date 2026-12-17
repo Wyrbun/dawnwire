@@ -20,6 +20,7 @@ func en(n):
 func reset():
 	for c in a.combatants:
 		c.hp = c.max_hp; c.is_down = false; c.shield = 0; c.statuses.clear(); c.hold = true; c.timeline_pos = 10
+		c.remove_meta("knocked"); c.remove_meta("stunned_by"); c.unlimp()
 		c.riposte_left = 0
 		if c.team == 1: a._finish_enemy_skill(c, false)
 	for h in a._hazards.duplicate(): a._remove_hazard(h)

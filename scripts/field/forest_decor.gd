@@ -176,6 +176,23 @@ func _solid_box(size: Vector3, pos: Vector3, yaw := 0.0) -> CSGBox3D:
 	return b
 
 
+## Invisible chasm edge curb: blocks walking off bottomless-pit islands while
+## staying transparent to Winch-Hook line-of-sight raycasts.
+func _pit_curb(size: Vector3, pos: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.position = pos
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.add_to_group("pit_curb")
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	cs.shape = shape
+	body.add_child(cs)
+	add_child(body)
+	return body
+
+
 ## Ruined precast concrete apartment block shell with window cutouts, rebar, and creeping vines.
 func _ruined_tower(pos: Vector3, size: Vector3, yaw := 0.0, rng: RandomNumberGenerator = null, vines := true) -> void:
 	var n := Props.node(self, pos, yaw)
@@ -212,7 +229,7 @@ func _sparse_tree(pos: Vector3, height := 4.4) -> void:
 
 
 ## Walkable elevated concrete balcony / slab platform with solid collision and concrete columns.
-func _platform(pos: Vector3, size: Vector3, color := C_CONCRETE_PALE) -> void:
+func _platform(pos: Vector3, size: Vector3, color := C_CONCRETE_PALE, lethal_edges := false) -> void:
 	var top_y := pos.y + size.y * 0.5
 	var deck := Props.tbox(self, size, pos, color, "concrete")
 	if top_y >= 1.5:
@@ -223,6 +240,11 @@ func _platform(pos: Vector3, size: Vector3, color := C_CONCRETE_PALE) -> void:
 	b.position = pos
 	b.use_collision = true
 	b.visible = false
+	if top_y >= 1.5 and size.x >= 5.0 and size.z >= 5.0:
+		b.add_to_group("battle_platform")
+		b.set_meta("platform_rect", Rect2(pos.x - size.x * 0.5, pos.z - size.z * 0.5, size.x, size.z))
+		b.set_meta("platform_y", top_y)
+		b.set_meta("lethal_edges", lethal_edges)
 	add_child(b)
 	if top_y > 0.6:
 		var col_h := maxf(pos.y - size.y * 0.5, 0.2)
@@ -480,7 +502,7 @@ func _overlook_relay(base_pos: Vector3, flag_name: String, label: String, reach 
 	Props.tbox(tower, Vector3(0.75, 1.35, 0.75), Vector3(0.0, 0.675, 0.0), C_STEEL, "metal")
 	Props.cyl(tower, 0.16, 0.22, 0.95, Vector3(0.0, 1.75, 0.0), C_CONCRETE_DARK, Vector3.ZERO, 8)
 	var lamp := Props.glow(tower, Vector3(0.38, 0.38, 0.38), Vector3(0.0, 2.35, 0.0), C_TEAL if done else C_SEAL_LOCKED)
-	_solid_box(Vector3(0.85, 2.2, 0.85), base_pos + Vector3(0.0, 1.1, 0.0))
+	_solid_box(Vector3(0.85, 1.24, 0.85), base_pos + Vector3(0.0, 0.62, 0.0))
 	var anchor := _winch_anchor(base_pos + Vector3(0.0, 1.35, 0.0), "pull", Vector3.ZERO, func(f: FieldScene):
 		if FieldState.flag(flag_name):
 			return
@@ -1099,7 +1121,8 @@ func _build_junction(rng: RandomNumberGenerator) -> void:
 	# Inspectable stripped sedan with extra frontier-salvage detail.
 	var wreck_note := Props.node(self, Vector3(3.2, 0.0, 13.6))
 	_examine(wreck_note, "Inspect", func(f: FieldScene):
-		await f.say("Wyr", "Hood's already pried open and the engine block is gone. Anything that still holds compression gets pulled first.", "wyr", f.leader.figure))
+		await f.say("Wyr", "Hood's already pried open and the engine block is gone. Anything that still holds compression gets pulled first.", "wyr", f.leader.figure)
+		f.aurora_remark("inspect_dead_tech"))
 
 	# --- VEHICLE TRAVERSAL COURSE: Enterable Bus -> Hood Ramp -> Van Roof -> Box-Truck Roof -> Fallen Ceiling Pipe ---
 	# 1. Enterable Gutted Transit Bus (walk in rear at Z = 12.2, through seats, out front at Z = 3.6).
@@ -1126,9 +1149,9 @@ func _build_junction(rng: RandomNumberGenerator) -> void:
 	for hx: float in [-1.2, -4.6]:
 		Props.cyl(self, 0.05, 0.05, 2.4, Vector3(hx, 5.2, -7.2), C_RUST, Vector3(0.0, 0.0, 14.0), 6)
 
-	# 5. West Upper Parking Deck (Y = 2.4): connects directly to the elevated Workshop Tunnel!
+	# 5. West Upper Parking Deck (Y = 2.4): spans flush all the way to the West Workshop Door (-23.4)!
 	# No ground bypass ramp here — players must traverse the Bus -> Van -> Truck -> Pipe course.
-	_platform(Vector3(-13.8, 2.22, -9.4), Vector3(13.6, 0.36, 10.4), C_CONCRETE_PALE)
+	_platform(Vector3(-15.2, 2.22, -9.4), Vector3(16.4, 0.36, 10.4), C_CONCRETE_PALE)
 	_rusted_car(Vector3(-12.6, 2.4, -12.6), -12.0, Color(0.38, 0.42, 0.36))
 	for bz: float in [-6.8, -11.4]:
 		Props.cyl(self, 0.14, 0.16, 0.72, Vector3(-7.4, 2.76, bz), C_GOLD.darkened(0.2), Vector3.ZERO, 6)
@@ -1158,27 +1181,46 @@ func _build_junction(rng: RandomNumberGenerator) -> void:
 	_chest("forest_junction_ne_chest", Vector3(9.8, 2.4, -13.6), -45.0, {"item": "rust_forged_ring", "marks": 100})
 	_overlook_relay(Vector3(10.4, 2.4, -10.2), "forest_relay_3", "Parking Deck Relay (3/3)", 10.5)
 
-	# --- North Cistern Tunnel Blockade (Winch-Hook Pull Test to Reach the Sub-Cellar Cistern!) ---
-	# A wrecked delivery truck jammed sideways across the north culvert mouth; pull its tow-rig with the Winch-Hook!
+	# --- North Cistern Back-Door Shutter (One-Way Shortcut Unlatched From the Cistern Side) ---
 	for sx: float in [-4.2, 4.2]:
 		Props.tbox(self, Vector3(1.1, 3.8, 4.4), Vector3(sx, 1.9, -16.8), C_CONCRETE_DARK, "concrete", Vector3.ZERO, true)
 		_solid_box(Vector3(1.1, 3.8, 4.4), Vector3(sx, 1.9, -16.8))
-	_junc_north_truck = Props.node(self, Vector3(0.0, 0.0, -15.0))
-	Props.tbox(_junc_north_truck, Vector3(7.2, 2.3, 2.4), Vector3(0.0, 1.15, 0.0), Color(0.46, 0.34, 0.24), "metal")
-	Props.tbox(_junc_north_truck, Vector3(2.2, 1.8, 2.2), Vector3(-2.6, 0.9, 0.0), Color(0.32, 0.36, 0.38), "metal")
-	Props.box(_junc_north_truck, Vector3(1.4, 0.65, 2.3), Vector3(-2.6, 1.3, 0.0), Color(0.10, 0.13, 0.15))
-	_junc_north_truck_solid = _solid_box(Vector3(7.4, 2.5, 2.6), Vector3(0.0, 1.25, -15.0))
+	_junc_north_truck = Props.node(self, Vector3(0.0, 0.0, -15.2))
+	Props.tbox(_junc_north_truck, Vector3(7.3, 3.6, 0.48), Vector3(0.0, 1.8, 0.0), C_RUST, "corrugated", Vector3.ZERO, true)
+	Props.box(_junc_north_truck, Vector3(7.35, 0.24, 0.56), Vector3(0.0, 0.14, 0.0), C_STEEL)
+	_junc_north_truck_solid = _solid_box(Vector3(7.4, 3.6, 0.62), Vector3(0.0, 1.8, -15.2))
+	# Manual release lever mounted on the north (Cistern) side of the shutter.
+	var latch_box := Props.node(self, Vector3(2.8, 0.0, -16.0))
+	Props.tbox(latch_box, Vector3(0.55, 1.15, 0.45), Vector3(0.0, 0.575, 0.0), C_STEEL, "metal")
+	var latch_lamp := Props.glow(latch_box, Vector3(0.24, 0.24, 0.12), Vector3(0.0, 1.05, 0.24),
+			C_TEAL if FieldState.flag("forest_junction_north_open") else C_GOLD)
 	var north_open := FieldState.flag("forest_junction_north_open")
-	var tow_anchor := _winch_anchor(Vector3(0.0, 2.25, -13.5), "pull", Vector3.ZERO, func(f: FieldScene):
+	var latch_use := Props.node(self, Vector3(2.4, 0.0, -16.2))
+	_examine(latch_use, "Unlatch" if not north_open else "Inspect", func(f: FieldScene):
 		if FieldState.flag("forest_junction_north_open"):
+			f.show_message("The cistern shutter is already raised.", 2.2)
+			return
+		if f.leader == null or f.leader.global_position.z > -15.4:
+			f.show_message("The release lever is on the other side of the shutter.", 2.6)
 			return
 		FieldState.set_flag("forest_junction_north_open")
 		Sfx.play("menu_confirm")
 		_open_junction_north(true)
-		f.show_message("Pulled the jammed delivery truck clear! The northern culvert to the Sub-Cellar Cistern is open.", 4.0), 12.5)
+		if latch_lamp and is_instance_valid(latch_lamp):
+			var lmat := latch_lamp.material_override as StandardMaterial3D
+			if lmat:
+				lmat.albedo_color = C_TEAL
+				lmat.emission = C_TEAL
+		f.show_message("Unlatched the cistern shutter! Shortcut to the Old Parking Lot opened.", 3.5))
+	# South-side inspect point so players approaching from the Parking Lot see why it's closed.
+	var south_look := Props.node(self, Vector3(0.0, 0.0, -14.2))
+	_examine(south_look, "Inspect", func(f: FieldScene):
+		if FieldState.flag("forest_junction_north_open"):
+			f.show_message("The culvert shutter is raised—clear path into the Sub-Cellar Cistern.", 2.4)
+		else:
+			f.show_message("A heavy corrugated shutter, bolted from the far side.", 2.8))
 	if north_open:
 		_open_junction_north(false)
-		tow_anchor.set_meta("disabled", true)
 
 	# Concrete portal ribs framing the 3 tunnel exits (South Storm Drain, North Cistern, Elevated West Workshop).
 	_pipe_rib(Vector3(0.0, 0.0, 17.5), 7.2, 4.2, 0.0)
@@ -1193,9 +1235,9 @@ func _open_junction_north(animate: bool) -> void:
 	if _junc_north_truck and is_instance_valid(_junc_north_truck):
 		if animate:
 			var tw := _junc_north_truck.create_tween()
-			tw.tween_property(_junc_north_truck, "position", Vector3(6.4, 0.0, -15.0), 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(_junc_north_truck, "position:y", 3.5, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		else:
-			_junc_north_truck.position = Vector3(6.4, 0.0, -15.0)
+			_junc_north_truck.position.y = 3.5
 
 
 # =============================================================================
@@ -1338,52 +1380,61 @@ func _build_shaft(rng: RandomNumberGenerator) -> void:
 	# --- 1. South Entry Dock (Y = 0.0) ---
 	_platform(Vector3(0.0, -0.25, 11.5), Vector3(9.2, 0.5, 10.0), C_CONCRETE_DARK)
 	_pipe_rib(Vector3(0.0, 0.0, 14.8), 6.4, 4.2, 0.0)
-	# Edge curbs along the south entry dock.
-	_solid_box(Vector3(0.45, 1.4, 10.2), Vector3(-4.6, 0.7, 11.5))
-	_solid_box(Vector3(0.45, 1.4, 10.2), Vector3(4.6, 0.7, 11.5))
-	_solid_box(Vector3(4.2, 1.4, 0.45), Vector3(-2.6, 0.7, 6.5))
+	# Pit-edge curbs along the south entry dock (transparent to Winch-Hook LOS).
+	_pit_curb(Vector3(0.45, 1.4, 10.2), Vector3(-4.6, 0.7, 11.5))
+	_pit_curb(Vector3(0.45, 1.4, 10.2), Vector3(4.6, 0.7, 11.5))
+	_pit_curb(Vector3(9.2, 1.4, 0.45), Vector3(0.0, 0.7, 6.5))
+	# Return zip anchor back onto the South Entry Dock.
+	_winch_anchor(Vector3(-4.1, 0.75, 7.6), "zip", Vector3(-2.6, 0.0, 7.6), Callable(), 10.5, 2.6)
 
 	# --- 2. Collapsed West Apartment Building (Winch-Hook Climb: Y=0 -> Y=1.8 -> Y=3.6) ---
 	# Lower cutaway floor (Y = 0.0, X = -12.5..-5.5, Z = 1.5..8.5) reached by zipping west from entry dock.
 	_platform(Vector3(-9.0, -0.25, 5.0), Vector3(7.0, 0.5, 7.0), C_CONCRETE)
 	_apartment_interior(Vector3(-10.2, 0.0, 6.2), 18.0)
-	_winch_anchor(Vector3(-5.8, 0.75, 6.2), "zip", Vector3(-7.4, 0.0, 6.2), Callable(), 9.5, 2.0)
-	_solid_box(Vector3(0.45, 2.4, 7.2), Vector3(-12.5, 1.2, 5.0))
-	_solid_box(Vector3(7.2, 2.4, 0.45), Vector3(-9.0, 1.2, 8.5))
-	_solid_box(Vector3(0.45, 1.4, 4.2), Vector3(-5.5, 0.7, 3.6))
+	_winch_anchor(Vector3(-5.8, 0.75, 6.8), "zip", Vector3(-7.4, 0.0, 6.8), Callable(), 10.5, 2.4)
+	_pit_curb(Vector3(0.45, 2.4, 7.2), Vector3(-12.5, 1.2, 5.0))
+	_pit_curb(Vector3(7.2, 2.4, 0.45), Vector3(-9.0, 1.2, 8.5))
+	_pit_curb(Vector3(0.45, 1.4, 7.2), Vector3(-5.5, 0.7, 5.0))
+	_pit_curb(Vector3(7.2, 1.4, 0.45), Vector3(-9.0, 0.7, 1.5))
 
 	# Mid-story sheared concrete landing inside the west building (Y = 1.8, Z = -5.5..+1.5).
 	_platform(Vector3(-9.0, 1.58, -2.0), Vector3(7.0, 0.44, 7.0), C_CONCRETE_PALE)
-	_winch_anchor(Vector3(-8.8, 2.35, 1.2), "zip", Vector3(-8.8, 1.8, -0.4), Callable(), 9.5, 2.6)
-	_solid_box(Vector3(0.45, 2.4, 7.2), Vector3(-12.5, 3.0, -2.0))
-	_solid_box(Vector3(0.45, 1.4, 7.2), Vector3(-5.5, 2.5, -2.0))
+	_winch_anchor(Vector3(-8.8, 2.45, 1.2), "zip", Vector3(-8.8, 1.8, -0.4), Callable(), 10.5, 3.0)
+	_pit_curb(Vector3(0.45, 2.4, 7.2), Vector3(-12.5, 3.0, -2.0))
+	_pit_curb(Vector3(0.45, 1.4, 7.2), Vector3(-5.5, 2.5, -2.0))
+	_pit_curb(Vector3(7.2, 1.4, 0.45), Vector3(-9.0, 2.5, 1.5))
+	_pit_curb(Vector3(7.2, 1.4, 0.45), Vector3(-9.0, 2.5, -5.5))
 	_chest("forest_shaft_west_chest", Vector3(-11.0, 1.8, -3.6), 90.0, {"marks": 200, "pouch": {"Potion": 1}})
 
 	# Top-story ruined concrete lookout deck (Y = 3.6, X = -11.5..-3.5, Z = -10.5..-4.5).
 	_platform(Vector3(-7.5, 3.38, -7.5), Vector3(8.0, 0.44, 6.0), C_CONCRETE)
-	_winch_anchor(Vector3(-7.8, 4.15, -4.8), "zip", Vector3(-7.8, 3.6, -6.2), Callable(), 9.5, 2.6)
-	_solid_box(Vector3(0.45, 2.4, 6.2), Vector3(-11.5, 4.8, -7.5))
-	_solid_box(Vector3(8.2, 2.4, 0.45), Vector3(-7.5, 4.8, -10.5))
-	_solid_box(Vector3(4.2, 1.4, 0.45), Vector3(-9.4, 4.3, -4.5))
-	_solid_box(Vector3(0.45, 1.4, 2.2), Vector3(-3.5, 4.3, -9.4))
+	_winch_anchor(Vector3(-7.8, 4.25, -4.8), "zip", Vector3(-7.8, 3.6, -6.2), Callable(), 10.5, 3.0)
+	_pit_curb(Vector3(0.45, 2.4, 6.2), Vector3(-11.5, 4.8, -7.5))
+	_pit_curb(Vector3(8.2, 2.4, 0.45), Vector3(-7.5, 4.8, -10.5))
+	_pit_curb(Vector3(8.2, 1.4, 0.45), Vector3(-7.5, 4.3, -4.5))
+	_pit_curb(Vector3(0.45, 1.4, 6.2), Vector3(-3.5, 4.3, -7.5))
 
 	# --- 3. Tip Heavy Concrete Block from Atop the West Building into the Counterweight Cart! ---
 	var weighted := FieldState.flag("forest_shaft_weighted")
-	# Tilted steel chute running from the upper building lip down to the counterweight cart below.
-	Props.tbox(self, Vector3(6.4, 0.16, 1.2), Vector3(-0.6, 2.75, -6.4), C_RUST, "metal", Vector3(0.0, 0.0, -18.0))
+	# Aligned steel trough chute running flush from the top-story lip (-3.5, 3.6) straight into
+	# the counterweight cart rim (+4.0, 2.75) with raised guide rails on both sides.
+	var chute := Props.node(self, Vector3(0.25, 3.175, -6.4))
+	chute.rotation_degrees.z = -6.5
+	Props.tbox(chute, Vector3(7.6, 0.16, 1.45), Vector3.ZERO, C_RUST, "metal")
+	Props.box(chute, Vector3(7.6, 0.24, 0.10), Vector3(0.0, 0.16, -0.72), C_STEEL)
+	Props.box(chute, Vector3(7.6, 0.24, 0.10), Vector3(0.0, 0.16, 0.72), C_STEEL)
 
 	# Counterweight Cart on the East Shortcut Deck (Y = 2.0, X = +3.5..+17.5, Z = -9.0..+2.0).
 	_platform(Vector3(10.5, 1.75, -3.5), Vector3(14.0, 0.5, 11.0), C_CONCRETE_PALE)
 	_pipe_rib(Vector3(16.0, 2.0, -2.0), 5.6, 3.8, 90.0)
-	_solid_box(Vector3(14.2, 1.4, 0.45), Vector3(10.5, 2.7, -9.0))
-	_solid_box(Vector3(14.2, 1.4, 0.45), Vector3(10.5, 2.7, 2.0))
-	_solid_box(Vector3(0.45, 1.4, 3.4), Vector3(3.5, 2.7, -7.2))
-	_solid_box(Vector3(0.45, 1.4, 3.6), Vector3(3.5, 2.7, 0.2))
+	_pit_curb(Vector3(14.2, 1.4, 0.45), Vector3(10.5, 2.7, -9.0))
+	_pit_curb(Vector3(14.2, 1.4, 0.45), Vector3(10.5, 2.7, 2.0))
+	_pit_curb(Vector3(0.45, 1.4, 11.2), Vector3(3.5, 2.7, -3.5))
 
 	var cart := Props.node(self, Vector3(4.6, 2.0, -6.4))
 	Props.tbox(cart, Vector3(1.6, 0.75, 1.8), Vector3(0.0, 0.375, 0.0), C_STEEL, "metal")
-	var rubble_load := Props.node(cart, Vector3(0.0, 0.82, 0.0))
-	Props.tbox(rubble_load, Vector3(1.2, 0.55, 1.3), Vector3(0.0, 0.22, 0.0), C_CONCRETE, "concrete")
+	var rubble_load := Props.node(cart, Vector3(0.0, 0.75, 0.0))
+	Props.tbox(rubble_load, Vector3(1.25, 0.95, 1.25), Vector3(0.0, 0.475, 0.0), C_CONCRETE_PALE, "concrete")
 	rubble_load.visible = weighted
 
 	# Upper concrete block perched on the top-story lip (X = -4.2, Y = 3.6, Z = -6.4).
@@ -1403,11 +1454,28 @@ func _build_shaft(rng: RandomNumberGenerator) -> void:
 			f.show_message("The concrete block is wedged inside the counterweight cart below.", 2.6)
 			return
 		FieldState.set_flag("forest_shaft_weighted")
-		Sfx.play("menu_confirm")
+		if f.leader != null and f.leader.figure != null:
+			Actor.gesture(f.leader.figure, Actor.TOSS)
+		Sfx.play("hit_blade")
 		if pile_mesh and is_instance_valid(pile_mesh):
+			# 1. Shove block onto the steel chute lip.
+			var slide_tw := pile_mesh.create_tween()
+			slide_tw.tween_property(pile_mesh, "position", Vector3(-3.2, 4.05, -6.4), 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			# 2. Accelerate down the tilted steel trough straight into the counterweight cart!
+			slide_tw.parallel().tween_property(pile_mesh, "rotation_degrees:z", -6.5, 0.24)
+			slide_tw.tween_property(pile_mesh, "position", Vector3(4.6, 3.225, -6.4), 0.62).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			slide_tw.parallel().tween_property(pile_mesh, "rotation_degrees:z", 0.0, 0.14).set_delay(0.48)
+			await slide_tw.finished
 			pile_mesh.visible = false
+		# 3. Heavy crash impact & suspension bounce on the counterweight cart!
+		Sfx.play("hit_heavy")
 		if rubble_load and is_instance_valid(rubble_load):
 			rubble_load.visible = true
+		if cart and is_instance_valid(cart):
+			var bounce := cart.create_tween()
+			bounce.tween_property(cart, "position:y", 1.84, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			bounce.tween_property(cart, "position:y", 2.0, 0.18).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+			await bounce.finished
 		cart_anchor.set_meta("kind", "zip")
 		f.show_message("The concrete block crashed down into the counterweight cart!", 3.2))
 
@@ -1426,24 +1494,21 @@ func _build_cistern() -> void:
 
 	# --- Island A: South Entry Dock (Z = +7.5..+18.5, X = -4.2..+4.2, Y = 0.0) ---
 	_platform(Vector3(0.0, -0.25, 13.0), Vector3(8.4, 0.5, 11.0), C_CONCRETE_DARK)
-	_solid_box(Vector3(0.45, 1.4, 11.2), Vector3(-4.2, 0.7, 13.0))
-	_solid_box(Vector3(0.45, 1.4, 11.2), Vector3(4.2, 0.7, 13.0))
-	_solid_box(Vector3(4.4, 1.4, 0.45), Vector3(-2.0, 0.7, 7.5))
+	_pit_curb(Vector3(0.45, 1.4, 11.2), Vector3(-4.2, 0.7, 13.0))
+	_pit_curb(Vector3(0.45, 1.4, 11.2), Vector3(4.2, 0.7, 13.0))
+	_pit_curb(Vector3(8.4, 1.4, 0.45), Vector3(0.0, 0.7, 7.5))
 	# Return zip anchor from Central Island back to South Entry Dock.
-	_winch_anchor(Vector3(2.2, 0.65, 7.8), "zip", Vector3(2.2, 0.0, 9.4), Callable(), 10.5, 2.2)
+	_winch_anchor(Vector3(2.2, 0.75, 7.8), "zip", Vector3(2.2, 0.0, 9.4), Callable(), 10.5, 2.2)
 
 	# --- Island B: Central Sluice Vault & Grate Platform (Z = -14.5..+1.5, X = -5.2..+5.2, Y = 0.0) ---
 	_platform(Vector3(0.0, -0.25, -6.5), Vector3(10.4, 0.5, 16.0), C_CONCRETE)
 	# North zip anchor from South Entry Dock onto Central Island.
-	_winch_anchor(Vector3(0.0, 0.65, 1.1), "zip", Vector3(0.0, 0.0, -0.6), Callable(), 10.5, 2.2)
-	# Perimeter pit curbs around Central Island (leave front of barred chamber clear for marbles).
-	_solid_box(Vector3(4.0, 1.4, 0.45), Vector3(-3.2, 0.7, 1.5))
-	_solid_box(Vector3(4.0, 1.4, 0.45), Vector3(3.2, 0.7, 1.5))
-	_solid_box(Vector3(0.45, 1.4, 6.2), Vector3(-5.2, 0.7, -1.6))
-	_solid_box(Vector3(0.45, 1.4, 3.6), Vector3(-5.2, 0.7, -12.6))
-	_solid_box(Vector3(0.45, 1.4, 6.2), Vector3(5.2, 0.7, -1.6))
-	_solid_box(Vector3(0.45, 1.4, 3.6), Vector3(5.2, 0.7, -12.6))
-	_solid_box(Vector3(10.6, 1.4, 0.45), Vector3(0.0, 0.7, -14.5))
+	_winch_anchor(Vector3(0.0, 0.75, 1.1), "zip", Vector3(0.0, 0.0, -0.6), Callable(), 10.5, 2.2)
+	# Perimeter pit curbs around Central Island (transparent to Winch-Hook LOS).
+	_pit_curb(Vector3(10.4, 1.4, 0.45), Vector3(0.0, 0.7, 1.5))
+	_pit_curb(Vector3(0.45, 1.4, 16.0), Vector3(-5.2, 0.7, -6.5))
+	_pit_curb(Vector3(0.45, 1.4, 16.0), Vector3(5.2, 0.7, -6.5))
+	_pit_curb(Vector3(10.6, 1.4, 0.45), Vector3(0.0, 0.7, -14.5))
 
 	# Fully Enclosed North Barred Switch Chamber (sealed side & back walls with solid collision!).
 	for bx in range(-3, 4):
@@ -1471,6 +1536,12 @@ func _build_cistern() -> void:
 		Sfx.play("menu_confirm")
 		_clear_cistern_plug(true)
 		f.show_message("Debris plug yanked clear.", 2.6), 7.5, 1.8)
+	# Mount the pull anchor directly onto the debris plug so it rides away with the plug instead of floating.
+	plug_anchor.reparent(_cistern_plug, true)
+	var plug_cb: Callable = plug_anchor.get_meta("on_winch")
+	plug_anchor.set_meta("on_winch", func(f: FieldScene) -> void:
+		plug_anchor.set_meta("disabled", true)
+		await plug_cb.call(f))
 	if not plugged:
 		_clear_cistern_plug(false)
 		plug_anchor.set_meta("disabled", true)
@@ -1487,17 +1558,18 @@ func _build_cistern() -> void:
 	_pipe_rib(Vector3(-17.8, 2.0, -1.5), 5.4, 3.8, 90.0)
 	# Two-way Winch-Hook zip between Central Island (Y=0) and West Valve Deck (Y=2.0).
 	_winch_anchor(Vector3(-11.1, 2.45, -1.5), "zip", Vector3(-12.8, 2.0, -1.5), Callable(), 11.5, 3.0)
-	_winch_anchor(Vector3(-4.9, 0.65, -5.6), "zip", Vector3(-6.4, 0.0, -5.6), Callable(), 11.5, 3.0)
+	_winch_anchor(Vector3(-4.9, 0.75, -5.6), "zip", Vector3(-3.4, 0.0, -5.6), Callable(), 11.5, 3.0)
 	_slope_slab(Vector3(-14.2, 2.0, -4.2), Vector3(-14.2, 2.0, -8.0), 2.4, 0.28, "girder", C_STEEL)
 	_platform(Vector3(-13.2, 1.75, -11.0), Vector3(6.8, 0.5, 6.4), C_CONCRETE_PALE)
 	# Pit curbs along West Valve Deck & NW Balcony.
-	_solid_box(Vector3(0.45, 1.4, 5.8), Vector3(-11.0, 2.7, -1.5))
-	_solid_box(Vector3(7.4, 1.4, 0.45), Vector3(-14.6, 2.7, 1.4))
-	_solid_box(Vector3(0.45, 1.4, 6.4), Vector3(-9.8, 2.7, -11.0))
-	_solid_box(Vector3(6.8, 1.4, 0.45), Vector3(-13.2, 2.7, -14.2))
-	_solid_box(Vector3(0.45, 1.4, 6.4), Vector3(-16.6, 2.7, -11.0))
+	_pit_curb(Vector3(0.45, 1.4, 5.8), Vector3(-11.0, 2.7, -1.5))
+	_pit_curb(Vector3(7.4, 1.4, 0.45), Vector3(-14.6, 2.7, 1.4))
+	_pit_curb(Vector3(0.45, 1.4, 6.4), Vector3(-9.8, 2.7, -11.0))
+	_pit_curb(Vector3(6.8, 1.4, 0.45), Vector3(-13.2, 2.7, -14.2))
+	_pit_curb(Vector3(0.45, 1.4, 6.4), Vector3(-16.6, 2.7, -11.0))
 
-	var baffle_anchor := _winch_anchor(Vector3(-4.8, 2.4, -10.8), "pull", Vector3.ZERO, func(f: FieldScene):
+	# Seat the baffle counterweight anchor flush against the switch chamber's west wall.
+	var baffle_anchor := _winch_anchor(Vector3(-4.05, 2.4, -10.8), "pull", Vector3.ZERO, func(f: FieldScene):
 		if FieldState.flag("forest_cistern_baffle_open"):
 			return
 		FieldState.set_flag("forest_cistern_baffle_open")
@@ -1512,12 +1584,12 @@ func _build_cistern() -> void:
 
 	# --- Island D: East Courtyard Shortcut Dock (X = +12.5..+20.5, Z = -3.6..+3.6, Y = 0.0) ---
 	_platform(Vector3(16.5, -0.25, 0.0), Vector3(8.0, 0.5, 7.2), C_CONCRETE_DARK)
-	_solid_box(Vector3(8.0, 1.4, 0.45), Vector3(16.5, 0.7, -3.6))
-	_solid_box(Vector3(8.0, 1.4, 0.45), Vector3(16.5, 0.7, 3.6))
-	_solid_box(Vector3(0.45, 1.4, 4.4), Vector3(12.5, 0.7, 0.0))
+	_pit_curb(Vector3(8.0, 1.4, 0.45), Vector3(16.5, 0.7, -3.6))
+	_pit_curb(Vector3(8.0, 1.4, 0.45), Vector3(16.5, 0.7, 3.6))
+	_pit_curb(Vector3(0.45, 1.4, 7.2), Vector3(12.5, 0.7, 0.0))
 	# Two-way Winch-Hook zip across the east chasm between Central Island and East Shortcut Dock.
 	_winch_anchor(Vector3(12.7, 0.65, -2.6), "zip", Vector3(14.2, 0.0, -2.6), Callable(), 11.5, 2.2)
-	_winch_anchor(Vector3(4.9, 0.65, -7.8), "zip", Vector3(6.4, 0.0, -7.8), Callable(), 11.5, 2.2)
+	_winch_anchor(Vector3(4.9, 0.75, -2.6), "zip", Vector3(3.2, 0.0, -2.6), Callable(), 11.5, 2.2)
 
 	# STEP 3: Marble Plate behind the grate — opens the East Shortcut Bulkhead back to Collapsed Courtyard!
 	var plate_pos := Vector3(0.0, 0.02, -11.6)
@@ -1680,9 +1752,29 @@ func _build_skyway(rng: RandomNumberGenerator) -> void:
 	# Clear ground-level avenue below (Y = 0.0) for the Frontier Crawler + dark chasm void.
 	Props.tbox(self, Vector3(44.0, 0.02, 48.0), Vector3(0.0, 0.01, 0.0), Color(0.08, 0.10, 0.12), "asphalt")
 	Props.tbox(self, Vector3(7.6, 0.024, 48.0), Vector3(0.0, 0.014, 0.0), C_CONCRETE_DARK, "concrete")
+	# Layered high-altitude mist bank drifting below the skyway to convey the sheer drop.
+	for layer_spec: Array in [
+		[1.1, Color(0.42, 0.49, 0.55, 0.58)],
+		[2.3, Color(0.50, 0.57, 0.62, 0.34)],
+		[3.4, Color(0.58, 0.64, 0.68, 0.16)],
+	]:
+		var fog_plane := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(88.0, 88.0)
+		fog_plane.mesh = pm
+		fog_plane.position = Vector3(0.0, float(layer_spec[0]), 0.0)
+		fog_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var fmat := StandardMaterial3D.new()
+		fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		fmat.albedo_color = layer_spec[1]
+		fog_plane.material_override = fmat
+		add_child(fog_plane)
 	# Elevated South Highway Deck (Z = +6..+24, Y = 5.4) & North Overlook Approach Deck (Z = -24..-6, Y = 5.4).
-	_platform(Vector3(0.0, DECK_Y - 0.22, 15.0), Vector3(28.0, 0.44, 18.0), C_CONCRETE_DARK)
-	_platform(Vector3(0.0, DECK_Y - 0.22, -15.0), Vector3(28.0, 0.44, 18.0), C_CONCRETE_DARK)
+	# All Room 9 platforms have lethal drop-off borders (unannounced — players discover ring-outs naturally).
+	_platform(Vector3(0.0, DECK_Y - 0.22, 15.0), Vector3(28.0, 0.44, 18.0), C_CONCRETE_DARK, true)
+	_platform(Vector3(0.0, DECK_Y - 0.22, -15.0), Vector3(28.0, 0.44, 18.0), C_CONCRETE_DARK, true)
 	_ruined_tower(Vector3(-18.0, 0.0, 15.0), Vector3(7.5, 13.8, 8.0), 4.0, rng)
 	_ruined_tower(Vector3(18.0, 0.0, 15.0), Vector3(7.5, 13.2, 8.0), -6.0, rng)
 	_ruined_tower(Vector3(-18.0, 0.0, -15.0), Vector3(7.5, 14.4, 8.0), -4.0, rng)
@@ -1698,10 +1790,10 @@ func _build_skyway(rng: RandomNumberGenerator) -> void:
 	# --- Enterable West Collapsed Overpass Ramp -> South Chasm Gantry (Y = 5.4 -> 7.8) ---
 	_cutaway_wall(Vector3(-13.0, DECK_Y + 2.6, 14.5), Vector3(0.6, 5.2, 7.2), Vector3(-1.0, 0.0, 0.0), C_CONCRETE)
 	_slope_slab(Vector3(-9.5, DECK_Y, 18.2), Vector3(-9.5, DECK_Y + 2.4, 11.0), 3.4, 0.36, "concrete", C_CONCRETE_PALE)
-	_platform(Vector3(-9.5, DECK_Y + 2.22, 8.2), Vector3(6.4, 0.36, 5.6), C_CONCRETE_PALE)
+	_platform(Vector3(-9.5, DECK_Y + 2.22, 8.2), Vector3(6.4, 0.36, 5.6), C_CONCRETE_PALE, true)
 	FieldLedge.make(self, Vector3(-6.6, DECK_Y + 2.4, 8.2), Vector3(-4.4, DECK_Y, 8.2), false)
 	# Optional East Gantry Cache (Y = 7.8): Winch-Hook zip across above the south skyway deck!
-	_platform(Vector3(9.5, DECK_Y + 2.22, 8.2), Vector3(6.0, 0.36, 5.6), C_CONCRETE)
+	_platform(Vector3(9.5, DECK_Y + 2.22, 8.2), Vector3(6.0, 0.36, 5.6), C_CONCRETE, true)
 	_winch_anchor(Vector3(6.7, DECK_Y + 2.85, 8.2), "zip", Vector3(8.2, DECK_Y + 2.4, 8.2), Callable(), 14.0, 2.4)
 	FieldLedge.make(self, Vector3(9.5, DECK_Y + 2.4, 10.8), Vector3(9.5, DECK_Y, 13.0), false)
 	_chest("forest_skyway_gantry_chest", Vector3(10.8, DECK_Y + 2.4, 7.6), -90.0, {"marks": 240, "pouch": {"Ether": 1}})

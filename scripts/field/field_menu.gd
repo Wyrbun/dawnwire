@@ -342,7 +342,7 @@ func note(item: String) -> String:
 		"Journal":
 			return "Albert's notebook: what to do now, your reports for the Queen, the story so far"
 		"Save":
-			return "Save in a slot (and rest)" if terminal() != null else "Stand at a save terminal to save in a slot"
+			return "Save in a slot (and rest)" if terminal() != null else "Stand at a save terminal or inn to save in a slot"
 		"Quick Save":
 			return "Save here, in the Quick Save slot (terminals heal; this doesn't)"
 		"Load":
@@ -354,12 +354,12 @@ func note(item: String) -> String:
 	return ""
 
 
-## The save terminal the party stands at (the thing Confirm would use).
+## The save station (Save Terminal or Inn) the party stands at.
 func terminal() -> Node3D:
 	if field == null or field.in_scene:
 		return null
 	var t: Node3D = field.talk_target
-	return t if t != null and t.has_meta("save_terminal") else null
+	return t if InnRestScene.is_save_station(t) else null
 
 
 # --- The card models ----------------------------------------------------------
@@ -638,7 +638,7 @@ func choose(item: String) -> void:
 	if item != "Quit to title":
 		quit_armed = false
 	if not usable(item):
-		refuse({"Equipment": "Not yet", "Quick Save": "Can't save right now"}.get(item, "Stand at a save terminal to save"))
+		refuse({"Equipment": "Not yet", "Quick Save": "Can't save right now"}.get(item, "Stand at a save terminal or inn to save"))
 		return
 	match item:
 		"Item":

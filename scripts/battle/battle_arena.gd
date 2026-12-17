@@ -5555,10 +5555,13 @@ func _begin_strike(enemy: Combatant, mods: Dictionary, reset_timeline: bool, win
 			s.markers.append(mark)
 			continue
 		if not (s.def.parryable() and _covered(target, "parry")):
-			# Can't Parry this (class or skill): no timing ring to chase, just
-			# a mark: blue if Defend works, red if nothing does.
+			# Can't Parry this (class or skill): no timing ring to chase, just a mark:
+			# crimson-magenta if the skill itself is unparryable (Defend works),
+			# blue if the class can't Parry but Defend works, red if nothing does.
 			var can_defend := s.def.blockable() and _covered(target, "block")
-			var mark_color := Color(0.35, 0.65, 1.0, 0.85) if can_defend else Color(1.0, 0.2, 0.15, 0.85)
+			var mark_color := Color(1.0, 0.2, 0.15, 0.85)
+			if can_defend:
+				mark_color = Color(EnemySkill.UNPARRYABLE_COLOR, 0.85) if not s.def.parryable() else Color(0.35, 0.65, 1.0, 0.85)
 			var plain := _make_ring(target.body_radius + 0.3, 0.12, mark_color)
 			target.add_child(plain)
 			s.markers.append(plain)

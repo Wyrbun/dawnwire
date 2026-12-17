@@ -603,7 +603,7 @@ func _set_lines() -> void:
 	# Pell's inn: a night (30 Marks) or signing the book (saving). Standing
 	# at her, the menu's Save works too (she's the save point).
 	var pell: Combatant = people["pell"]
-	pell.set_meta("save_terminal", true)
+	InnRestScene.register_inn(pell)
 	pell.set_meta("on_talk", func(f: FieldScene):
 		await at_the_inn(f, pell))
 	var osk: Combatant = people["osk"]
@@ -640,9 +640,9 @@ const SHOPS := {
 		"line": "This one's a key to something. Nobody knows what. That's the charm.",
 		"stock": ["bottle_cap_charm", "glass_bead_bracelet", "watch_face_pendant", "somebodys_key"]},
 }
-## A night at The Sleeping Engine (Thiago, 9 Dec): heals HP, refills the
-## pouch, AP untouched; signing the book (saving) is free.
-const INN_PRICE := 30
+## A night at The Sleeping Engine: free to encourage resting & camp talks.
+## Heals HP, refills the pouch, AP untouched; signing the book (saving) is free.
+const INN_PRICE := 0
 const INN_ENTRY := "from_inn"
 var shop_window: ShopWindow = null
 ## Tests: the last night's stay.
@@ -664,15 +664,12 @@ func at_the_inn(f: FieldScene, pell: Combatant) -> void:
 	await f.say("Pell", "Name in the book, boots off the bed. Breakfast's when I say it is.", "pell", pell)
 	while true:
 		var has_voucher := FieldState.flag("pouch_voucher") and not FieldState.flag("pouch_voucher_used")
-		var opts := PackedStringArray(["Stay the night (%d Marks)" % INN_PRICE, "Sign the book (save)"])
+		var opts := PackedStringArray(["Stay the night (Free)", "Sign the book (save)"])
 		if has_voucher:
 			opts.append("Redeem Item Shop Voucher (upgrade pouch)")
 		opts.append("Nothing, thanks")
 		var pick: int = await f.talk_ui.choose(opts)
 		if pick == 0:
-			if FieldState.marks < INN_PRICE:
-				await f.say("Pell", "Thirty Marks, keeper. I don't run a charity.", "pell", pell, "stern")
-				continue
 			await stay_the_night(f)
 			await f.say("Pell", "Up you get. You look less like a ghost.", "pell", pell, "happy")
 			return
@@ -704,10 +701,9 @@ func _redeem_pouch_voucher(f: FieldScene, pell: Combatant) -> void:
 		await f.say("Pell", "There. Extra pocket for an Ether, and I topped it off for you.", "pell", pell, "happy")
 
 
-## A night: Marks paid, the screen dark a moment, HP healed and the pouch
-## refilled (AP untouched); the inn's where a lost fight comes back to.
+## A night: free stay, screen dark a moment, HP healed and pouch refilled
+## (AP untouched); the inn's where a lost fight comes back to. Plays any queued CampTalk.
 func stay_the_night(f: FieldScene) -> void:
-	FieldState.marks -= INN_PRICE
 	await f._fade_to(1.0)
 	for i in FieldState.hp.size():
 		FieldState.hp[i] = -1
@@ -718,6 +714,7 @@ func stay_the_night(f: FieldScene) -> void:
 	await InnRestScene.play_note_writing(f, self)
 	await f._fade_to(0.0)
 	f.show_message("HP restored. Your Potions, Ethers and Revives are topped up.")
+	await f.try_play_camp_talk()
 
 
 ## Signing the book: the three save slots (as at a terminal).

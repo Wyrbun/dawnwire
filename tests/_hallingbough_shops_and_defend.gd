@@ -89,6 +89,9 @@ func _run_checks() -> void:
 	var decor: HallingboughDecor = hb.get_node("Decor")
 	check(decor.people.has("torin") and decor.people.has("sera"),
 			"Hallingbough Village spawns Torin (Forge) and Sera (Curio Cart)")
+	var oona: Combatant = decor.people["oona"]
+	check(InnRestScene.is_save_station(oona) and oona.has_meta("inn") and oona.has_meta("save_terminal"),
+			"Hallingbough Inn (Oona) is registered as both an Inn and a Save Station")
 
 	var sw := ShopWindow.new()
 	root.add_child(sw)

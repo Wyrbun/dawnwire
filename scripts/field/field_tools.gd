@@ -50,7 +50,7 @@ var _winch_busy := false
 var _cable: MeshInstance3D = null
 var _claw: MeshInstance3D = null
 
-## Secret of Mana-style orbiting 3D Tool Ring (hold Switch Tool >= RING_HOLD_DELAY).
+## Orbiting 3D Tool Ring around Wyr (hold Switch Tool >= RING_HOLD_DELAY).
 const RING_HOLD_DELAY := 0.18
 var ring_open := false
 var _switch_held := false
@@ -282,15 +282,32 @@ func _make_tool_ring_model(tool_id: String) -> Node3D:
 			Props.ball(m, 0.08, Vector3(0.18, -0.14, 0.14), Color(0.45, 0.78, 0.96), 6)
 			Props.ball(m, 0.07, Vector3(-0.16, -0.16, 0.16), Color(0.32, 0.88, 0.74), 6)
 		"winch_hook":
-			# Brass-and-steel tension spool + three-pronged grappling claw.
-			Props.cyl(m, 0.19, 0.19, 0.16, Vector3(0.0, 0.0, -0.06), Color(0.30, 0.34, 0.38), Vector3(90.0, 0.0, 0.0), 10)
-			Props.cyl(m, 0.22, 0.22, 0.04, Vector3(0.0, 0.0, -0.14), Color(0.88, 0.70, 0.26), Vector3(90.0, 0.0, 0.0), 10)
-			Props.cyl(m, 0.22, 0.22, 0.04, Vector3(0.0, 0.0, 0.02), Color(0.88, 0.70, 0.26), Vector3(90.0, 0.0, 0.0), 10)
-			Props.box(m, Vector3(0.11, 0.11, 0.22), Vector3(0.0, 0.0, 0.14), Color(0.88, 0.70, 0.26))
+			# Connected brass-and-steel tension spool, side frame struts, barrel collar & 3-pronged claw.
+			var steel := Color(0.30, 0.34, 0.38)
+			var dark_steel := Color(0.20, 0.23, 0.26)
+			var brass := Color(0.88, 0.70, 0.26)
+			var bright_brass := Color(0.95, 0.78, 0.32)
+			# Central steel core axle running continuously from rear cap to nose hub.
+			Props.cyl(m, 0.07, 0.07, 0.44, Vector3(0.0, 0.0, 0.02), dark_steel, Vector3(90.0, 0.0, 0.0), 8)
+			# Wound cable drum & brass spool flanges.
+			Props.cyl(m, 0.17, 0.17, 0.16, Vector3(0.0, 0.0, -0.08), steel, Vector3(90.0, 0.0, 0.0), 10)
+			Props.cyl(m, 0.21, 0.21, 0.04, Vector3(0.0, 0.0, -0.16), brass, Vector3(90.0, 0.0, 0.0), 10)
+			Props.cyl(m, 0.21, 0.21, 0.04, Vector3(0.0, 0.0, 0.00), brass, Vector3(90.0, 0.0, 0.0), 10)
+			# Side mounting frame rails bridging the spool flanges into the forward barrel.
+			for sx: float in [-0.19, 0.19]:
+				Props.box(m, Vector3(0.045, 0.08, 0.24), Vector3(sx, 0.0, -0.06), dark_steel)
+			Props.box(m, Vector3(0.42, 0.07, 0.06), Vector3(0.0, 0.0, 0.05), dark_steel)
+			# Forward brass barrel sleeve & solid claw hub.
+			Props.cyl(m, 0.10, 0.13, 0.18, Vector3(0.0, 0.0, 0.12), brass, Vector3(90.0, 0.0, 0.0), 8)
+			Props.cyl(m, 0.11, 0.11, 0.08, Vector3(0.0, 0.0, 0.22), bright_brass, Vector3(90.0, 0.0, 0.0), 8)
+			# Three two-segment grappling prongs rooted directly into the hub.
 			for p_ang: float in [0.0, 120.0, 240.0]:
-				var prong := Props.node(m, Vector3(0.0, 0.0, 0.24), 0.0)
+				var prong := Props.node(m, Vector3(0.0, 0.0, 0.22), 0.0)
 				prong.rotation_degrees.z = p_ang
-				Props.box(prong, Vector3(0.05, 0.18, 0.07), Vector3(0.0, 0.09, 0.04), Color(0.94, 0.76, 0.30), Vector3(-28.0, 0.0, 0.0))
+				# Base shoulder emerging straight out of the hub.
+				Props.box(prong, Vector3(0.055, 0.14, 0.065), Vector3(0.0, 0.08, 0.02), brass, Vector3(-22.0, 0.0, 0.0))
+				# Forward hooked tip continuing seamlessly from the shoulder.
+				Props.box(prong, Vector3(0.045, 0.12, 0.055), Vector3(0.0, 0.16, 0.09), bright_brass, Vector3(-58.0, 0.0, 0.0))
 		_:
 			Props.box(m, Vector3(0.30, 0.30, 0.30), Vector3.ZERO, Color(0.75, 0.78, 0.82), Vector3(20.0, 35.0, 0.0))
 	return m
@@ -300,11 +317,8 @@ func _tick_tool_ring(delta: float) -> void:
 	if _ring_root == null or not is_instance_valid(_ring_root) or field == null or field.leader == null:
 		_close_tool_ring(false)
 		return
-	# Allow left/right stick or keys to rotate the ring while holding Switch Tool.
-	var axis := Input.get_axis("move_left", "move_right")
-	if absf(axis) > 0.55 and _ring_stick_cool <= 0.0:
-		ring_step(1 if axis > 0.0 else -1)
-		_ring_stick_cool = 0.22
+	# Rotation is driven by discrete input events in FieldScene._unhandled_input
+	# so a single tap never double-steps on the same frame.
 	var n := maxi(FieldState.tools.size(), 1)
 	var step_ang := TAU / float(n)
 	var cam_yaw := deg_to_rad(field.camera.yaw) if field.camera != null else 0.0
@@ -652,6 +666,15 @@ func winch_target() -> Dictionary:
 	var best_score := 9999.0
 	var world := field.get_world_3d()
 	var space := world.direct_space_state if world != null else null
+	var curb_rids: Array[RID] = []
+	for cn in get_tree().get_nodes_in_group("pit_curb"):
+		if cn is CollisionObject3D:
+			curb_rids.append((cn as CollisionObject3D).get_rid())
+		elif cn is CSGShape3D:
+			# CSGBox3D creates an internal StaticBody3D child on layer 1 when use_collision is true.
+			for ch in cn.get_children():
+				if ch is CollisionObject3D:
+					curb_rids.append((ch as CollisionObject3D).get_rid())
 	for n in get_tree().get_nodes_in_group("winch_anchor"):
 		var a := n as Node3D
 		if a == null or not a.is_inside_tree() or not a.visible:
@@ -671,10 +694,12 @@ func winch_target() -> Dictionary:
 		if ang > WINCH_SNAP_ANGLE:
 			continue
 		# Require unobstructed line-of-sight so relays/anchors cannot be sniped through floors or walls.
-		if space != null and dist > 0.35:
+		# Invisible pit-edge curbs ("pit_curb") stop walking off chasms without blocking Winch-Hook shots.
+		if space != null and to.length() > 1.0:
 			var dir_to := to.normalized()
-			var q := PhysicsRayQueryParameters3D.create(from + dir_to * 0.35, a.global_position - dir_to * 0.30, 1)
+			var q := PhysicsRayQueryParameters3D.create(from + dir_to * 0.35, a.global_position - dir_to * 0.58, 1)
 			q.hit_from_inside = false
+			q.exclude = curb_rids
 			if not space.intersect_ray(q).is_empty():
 				continue
 		var score := ang + dist * 1.2
@@ -801,16 +826,18 @@ func _fire_winch() -> void:
 	var hand_pos := func() -> Vector3:
 		if field == null or field.leader == null:
 			return Vector3.ZERO
-		return field.leader.global_position + Vector3(0.0, 0.95, 0.0) + field.leader.flat_forward() * 0.35
+		var fwd := field.leader.flat_forward()
+		var right := Vector3(-fwd.z, 0.0, fwd.x)
+		return field.leader.global_position + Vector3(0.0, 0.96, 0.0) + fwd * 0.36 + right * 0.18
 	if kind != "none":
 		field.face_toward(field.leader, target_pos)
 	Actor.gesture(field.leader.figure, Actor.TOSS)
 	_beep(620.0, 0.07, -14.0)
-	# Shoot claw out along the cable.
+	# Shoot claw out cleanly from Wyr's bracer along the cable.
 	var shoot_tw := create_tween()
 	shoot_tw.tween_method(func(t: float) -> void:
 		var h: Vector3 = hand_pos.call()
-		_update_cable(h, h.lerp(target_pos, t)), 0.0, 1.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_update_cable(h, h.lerp(target_pos, t)), 0.0, 1.0, 0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	await shoot_tw.finished
 	if field == null or field.leader == null or not is_inside_tree():
 		_hide_cable()
@@ -818,19 +845,31 @@ func _fire_winch() -> void:
 		return
 	if kind == "anchor" and node != null and is_instance_valid(node):
 		_beep(1180.0, 0.05, -12.0)
+		# Brief latch beat so the hook visibly bites before pulling or zipping.
+		await get_tree().create_timer(0.08).timeout
+		if field == null or field.leader == null or not is_inside_tree():
+			_hide_cable()
+			_winch_busy = false
+			return
 		var a_kind := String(node.get_meta("kind", "pull"))
 		if a_kind == "zip":
 			var dest: Vector3 = node.get_meta("zip_to", node.global_position)
 			var start_p := field.leader.global_position
 			var face_yaw := atan2(-(dest.x - start_p.x), -(dest.z - start_p.z))
+			field.leader.facing = face_yaw
 			field._set_frozen(true)
+			var fig := field.leader.figure
 			var zip_tw := create_tween()
 			zip_tw.tween_method(func(t: float) -> void:
 				var p := start_p.lerp(dest, t)
-				p.y += sin(t * PI) * 0.55
+				p.y += sin(t * PI) * 0.42
 				field.leader.global_position = p
-				_update_cable(p + Vector3(0.0, 0.95, 0.0), target_pos), 0.0, 1.0, 0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+				if fig != null and is_instance_valid(fig):
+					fig.rotation.x = -sin(t * PI) * 0.24
+				_update_cable(hand_pos.call(), target_pos), 0.0, 1.0, 0.48).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 			await zip_tw.finished
+			if fig != null and is_instance_valid(fig):
+				fig.rotation.x = 0.0
 			_hide_cable()
 			field.leader.place(dest, face_yaw)
 			if field.party.size() > 1:
@@ -850,8 +889,16 @@ func _fire_winch() -> void:
 			_winch_busy = false
 			return
 		else:
-			# Pull / yank anchor (shutters, ladders, rubble plugs, light counterweights, tilted girders).
-			await get_tree().create_timer(0.14).timeout
+			# Pull / yank anchor: Wyr braces and leans back as the cable draws taut, then triggers the mechanism.
+			var fig := field.leader.figure
+			var yank_tw := create_tween()
+			yank_tw.tween_method(func(t: float) -> void:
+				if fig != null and is_instance_valid(fig):
+					fig.rotation.x = sin(t * PI) * 0.20
+				_update_cable(hand_pos.call(), target_pos), 0.0, 1.0, 0.30).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			await yank_tw.finished
+			if fig != null and is_instance_valid(fig):
+				fig.rotation.x = 0.0
 			_beep(340.0, 0.10, -10.0)
 			if node.has_meta("on_winch"):
 				var cb: Callable = node.get_meta("on_winch")
@@ -910,7 +957,7 @@ func _fire_winch() -> void:
 	var ret_tw := create_tween()
 	ret_tw.tween_method(func(t: float) -> void:
 		var h: Vector3 = hand_pos.call()
-		_update_cable(h, target_pos.lerp(h, t)), 0.0, 1.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_update_cable(h, target_pos.lerp(h, t)), 0.0, 1.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await ret_tw.finished
 	_hide_cable()
 	_winch_busy = false

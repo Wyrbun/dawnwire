@@ -83,10 +83,6 @@ rotation = Vector3(0, 3.14159, 0)
 position = Vector3(-20.2, 0, 0)
 rotation = Vector3(0, -1.5708, 0)
 
-[node name="from_shaft" type="Marker3D" parent="Entries"]
-position = Vector3(16.8, 2.6, 0)
-rotation = Vector3(0, 1.5708, 0)
-
 [node name="from_cistern" type="Marker3D" parent="Entries"]
 position = Vector3(-18.5, 0, -10.5)
 rotation = Vector3(0, -1.5708, 0)
@@ -114,17 +110,6 @@ to_entry = "from_courtyard"
 label = "west into Sunken Mainline"
 
 [node name="Shape" type="CollisionShape3D" parent="Doors/Door_pipes"]
-shape = SubResource("Shape_door")
-
-[node name="Door_shaft" type="Area3D" parent="Doors"]
-position = Vector3(20.6, 3.8, 0)
-rotation = Vector3(0, 1.5708, 0)
-script = ExtResource("2_door")
-to_room = "res://scenes/field/rooms/forest_shaft.tscn"
-to_entry = "from_courtyard"
-label = "east to Counterweight Shaft"
-
-[node name="Shape" type="CollisionShape3D" parent="Doors/Door_shaft"]
 shape = SubResource("Shape_door")
 
 [node name="Door_cistern" type="Area3D" parent="Doors"]

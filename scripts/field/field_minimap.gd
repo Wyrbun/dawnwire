@@ -185,7 +185,7 @@ func _scan_room() -> void:
 				max_z = maxf(max_z, dp.z + 1.5)
 	for n in get_tree().get_nodes_in_group("talkable"):
 		var nd := n as Node3D
-		if nd != null and nd.is_inside_tree() and nd.has_meta("save_terminal"):
+		if nd != null and nd.is_inside_tree() and InnRestScene.is_save_station(nd):
 			if _room.is_ancestor_of(nd):
 				_terminals.append(nd.global_position)
 	_bounds = Rect2(min_x - 2.0, min_z - 2.0, (max_x - min_x) + 4.0, (max_z - min_z) + 4.0)
