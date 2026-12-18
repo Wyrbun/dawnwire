@@ -547,7 +547,7 @@ func _hunters_meet() -> void:
 	# Everyone in view of everyone (Thiago, 6 Dec): the party faces the three.
 	await f.face_group([gritt, vessa, tamsin])
 	f.frame([gritt.global_position, vessa.global_position, tamsin.global_position] + f.party_points())
-	await f.say("Gritt", "It's back! Vessa, it's back!", "gritt", gritt, "stressed")
+	await f.say("Gritt", "{fear}It's back! Vessa, it's back!{/fear}", "gritt", gritt, "stressed")
 	await f.say("Vessa", "Behind me, Gritt. Keep it away from Tamsin.", "vessa", vessa, "stern")
 	await f.say("Albert", "Wait, wait! We're not...", "albert", f.party[1].figure, "surprised")
 	await f.say("Merlowe", "They're frightened, not dangerous. Albert, stay back.", "merlowe", f.party[2].figure, "stern")

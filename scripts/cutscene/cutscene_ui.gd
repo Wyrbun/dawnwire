@@ -65,8 +65,40 @@ var _skipped := false
 var _blip_count := 0
 var _player: AudioStreamPlayer
 var _input_guard := 0.0
-## Per letter of text: highlighted or not.
+## Inline text effects per letter:
+##   {em}...{/em}       : subtle emphasis shake
+##   {shout}...{/shout} : larger font + heavy menacing shake + punchier blip
+##   {fear}...{/fear}   : shivering letters + slower typing + longer warbling blips
+##   {c:teal}...{/c}    : Pensé / Old Mind word tinting (presets or #hex)
+##   {cut}              : interrupted line — letters crumble & fall off-screen automatically
+const FX_NONE := 0
+const FX_EM := 1
+const FX_SHOUT := 2
+const FX_FEAR := 3
+const SHOUT_SCALE := 1.35
+const COLOR_PRESETS := {
+	"teal": Color(0.28, 0.90, 0.90),
+	"aurora": Color(0.28, 0.90, 0.90),
+	"amber": Color(0.98, 0.72, 0.34),
+	"atropos": Color(0.98, 0.72, 0.34),
+	"crimson": Color(0.96, 0.34, 0.36),
+	"pandora": Color(0.96, 0.34, 0.36),
+	"ice": Color(0.68, 0.88, 1.00),
+	"oldmind": Color(0.68, 0.88, 1.00),
+	"gold": Color(0.98, 0.82, 0.38),
+	"soft": Color(0.76, 0.78, 0.84),
+}
+
+## Per letter of text: highlighted or not, effect code, and optional tint (a == 0 -> default).
 var _hl := PackedByteArray()
+var _fx := PackedByteArray()
+var _col := PackedColorArray()
+var _auto_cut := false
+var _cut_timer := -1.0
+## Recorded screen-space glyph snapshots for the current line (used by crumble/interrupt).
+var _last_glyphs: Array = []
+## Active crumbling letters falling off the game window (persists across say()/clear()).
+var _falling_letters: Array = []
 ## The choice on screen (empty when none), the one under the cursor.
 var options: PackedStringArray = []
 var choice := 0
@@ -96,20 +128,70 @@ func say(line: String, voice_name := "default", who := "") -> void:
 	_blip_count = 0
 	_input_guard = 0.15
 	_pop = 0.0
+	_cut_timer = -1.0
+	_last_glyphs.clear()
 	await line_done
 
 
-## The line without its asterisks, and which letters were between them.
+## Parses *highlights* and {em}/{shout}/{fear}/{c:...}/{cut} tags into plain `text`
+## plus per-letter metadata arrays so existing text checks never see raw tags.
 func _set_text(line: String) -> void:
 	var plain := ""
 	_hl = PackedByteArray()
-	var on := false
-	for ch in line:
+	_fx = PackedByteArray()
+	_col = PackedColorArray()
+	_auto_cut = false
+	var hl_on := false
+	var fx_stack: Array[int] = [FX_NONE]
+	var col_stack: Array[Color] = [Color(0, 0, 0, 0)]
+	var i := 0
+	var n := line.length()
+	while i < n:
+		var ch := line[i]
 		if ch == "*":
-			on = not on
+			hl_on = not hl_on
+			i += 1
 			continue
+		if ch == "{":
+			var close := line.find("}", i + 1)
+			if close > i:
+				var tag := line.substr(i + 1, close - i - 1).strip_edges()
+				var low := tag.to_lower()
+				var consumed := true
+				if low == "cut":
+					_auto_cut = true
+				elif low == "em":
+					fx_stack.append(FX_EM)
+				elif low == "/em":
+					if fx_stack.size() > 1 and fx_stack.back() == FX_EM:
+						fx_stack.pop_back()
+				elif low == "shout":
+					fx_stack.append(FX_SHOUT)
+				elif low == "/shout":
+					if fx_stack.size() > 1 and fx_stack.back() == FX_SHOUT:
+						fx_stack.pop_back()
+				elif low == "fear":
+					fx_stack.append(FX_FEAR)
+				elif low == "/fear":
+					if fx_stack.size() > 1 and fx_stack.back() == FX_FEAR:
+						fx_stack.pop_back()
+				elif low.begins_with("c:"):
+					var cname := low.substr(2).strip_edges()
+					var parsed: Color = COLOR_PRESETS.get(cname, Color.from_string(cname, Color(0, 0, 0, 0)))
+					col_stack.append(parsed)
+				elif low == "/c":
+					if col_stack.size() > 1:
+						col_stack.pop_back()
+				else:
+					consumed = false
+				if consumed:
+					i = close + 1
+					continue
 		plain += ch
-		_hl.append(1 if on else 0)
+		_hl.append(1 if hl_on else 0)
+		_fx.append(fx_stack.back())
+		_col.append(col_stack.back())
+		i += 1
 	text = plain
 
 
@@ -139,21 +221,80 @@ func clear() -> void:
 	waiting = false
 
 
+## Crumbles the current line's visible letters so they fall off the bottom of the screen.
+func crumble() -> void:
+	if _last_glyphs.is_empty() and text != "":
+		# Headless / pre-draw fallback so tests and instant interrupts still spawn particles.
+		var base_x := size.x * 0.25 if size.x > 0.0 else 240.0
+		var base_y := size.y * 0.78 if size.y > 0.0 else 540.0
+		var vis := clampi(int(shown), 0, text.length())
+		for i in vis:
+			var ch := text[i]
+			if ch == " ":
+				continue
+			_last_glyphs.append({"ch": ch, "pos": Vector2(base_x + i * 11.0, base_y), "fs": 20, "col": _char_color(i)})
+	for g in _last_glyphs:
+		_falling_letters.append({
+			"ch": String(g["ch"]),
+			"pos": Vector2(g["pos"]),
+			"vel": Vector2(randf_range(-55.0, 55.0), randf_range(-90.0, 35.0)),
+			"rot": 0.0,
+			"rot_v": randf_range(-4.5, 4.5),
+			"fs": int(g["fs"]),
+			"col": Color(g["col"]),
+			"age": 0.0,
+		})
+	_last_glyphs.clear()
+
+
+## Interrupts the active line immediately: crumbles its letters and finishes say().
+func interrupt() -> void:
+	crumble()
+	clear()
+	_cut_timer = -1.0
+	line_done.emit()
+
+
 func _process(delta: float) -> void:
 	_input_guard = maxf(_input_guard - delta, 0.0)
 	_pop = minf(_pop + delta / 0.14, 1.0)
+	if not _falling_letters.is_empty():
+		var max_y := (size.y if size.y > 0.0 else 720.0) + 96.0
+		var keep: Array = []
+		for p in _falling_letters:
+			p["age"] = float(p["age"]) + delta
+			var vel: Vector2 = p["vel"]
+			vel.y += 1050.0 * delta
+			p["vel"] = vel
+			p["pos"] = Vector2(p["pos"]) + vel * delta
+			p["rot"] = float(p["rot"]) + float(p["rot_v"]) * delta
+			if Vector2(p["pos"]).y < max_y and float(p["age"]) < 2.2:
+				keep.append(p)
+		_falling_letters = keep
 	if typing:
 		var before := int(shown)
-		shown = minf(shown + TYPE_SPEED * delta, text.length())
+		var cur_fx := _fx[before] if before < _fx.size() else FX_NONE
+		var speed := TYPE_SPEED * (0.62 if cur_fx == FX_FEAR else 1.0)
+		shown = minf(shown + speed * delta, text.length())
 		for i in range(before, int(shown)):
 			var ch := text[i]
 			if ch != " " and not ".,!?:;-\"'()".contains(ch):
+				var cfx := _fx[i] if i < _fx.size() else FX_NONE
+				var every := (BLIP_EVERY + 1) if cfx == FX_FEAR else BLIP_EVERY
 				_blip_count += 1
-				if _blip_count % BLIP_EVERY == 1:
-					_blip()
+				if _blip_count % every == 1:
+					_blip("fear" if cfx == FX_FEAR else ("shout" if cfx == FX_SHOUT else ""))
 		if shown >= text.length():
 			typing = false
-			waiting = not remark
+			if _auto_cut and not remark:
+				_cut_timer = 0.14
+				waiting = false
+			else:
+				waiting = not remark
+	elif _cut_timer >= 0.0:
+		_cut_timer -= delta
+		if _cut_timer <= 0.0:
+			interrupt()
 	if skippable and Input.is_action_pressed("menu") and not _skipped:
 		skip_held += delta
 		if skip_held >= SKIP_HOLD:
@@ -210,22 +351,27 @@ func advance() -> void:
 	if typing:
 		shown = text.length()
 		typing = false
-		waiting = true
+		if _auto_cut and not remark:
+			interrupt()
+		else:
+			waiting = true
 	elif waiting:
 		waiting = false
 		line_done.emit()
 
 
-func _blip() -> void:
+func _blip(mood := "") -> void:
 	if small or voice == "none":
 		return  # small talk is quiet; so is reading a sign
 	var percent := Settings.sound_volume() * Settings.master_volume() / 100.0
 	if percent <= 0:
 		return
-	_player.stream = Voice.blip(voice)
-	_player.volume_db = Voice.volume_db(voice) + linear_to_db(percent / 100.0)
+	_player.stream = Voice.blip(voice, mood)
+	var boost := 2.5 if mood == "shout" else (-1.0 if mood == "fear" else 0.0)
+	_player.volume_db = Voice.volume_db(voice) + boost + linear_to_db(percent / 100.0)
 	var w := Voice.wander(voice)
-	_player.pitch_scale = randf_range(1.0 - w, 1.0 + w)
+	var base_pitch := 1.04 if mood == "shout" else (0.96 if mood == "fear" else 1.0)
+	_player.pitch_scale = base_pitch * randf_range(1.0 - w, 1.0 + w)
 	_player.play()
 
 
@@ -251,6 +397,7 @@ func _draw() -> void:
 	# A line keeps the form it opened in (Thiago, 6 Dec: a camera sweep
 	# turned the bottom words into a balloon halfway through).
 	_draw_form_check()
+	_last_glyphs.clear()
 	if off_screen:
 		pass
 	elif text != "" and _form_balloon and _balloon(font):
@@ -280,9 +427,8 @@ func _draw() -> void:
 				var word: String = w[1]
 				var visible := clampi(int(shown) - start, 0, word.length())
 				if visible > 0:
-					var hl := start < _hl.size() and _hl[start] == 1
-					_outlined(font, Vector2(x, y + i * font_size * 1.3), word.substr(0, visible), font_size, HIGHLIGHT if hl else TEXT_COLOR)
-				x += font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + space
+					_draw_word(font, Vector2(x, y + i * font_size * 1.3), start, word, visible, font_size, Vector2.ZERO, 1.0)
+				x += _word_width(font, start, word, font_size) + space
 		if waiting and options.is_empty():
 			var blink := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 180.0)
 			var tip := Vector2(size.x / 2.0 + width / 2.0, y + lines.size() * font_size * 1.3 - font_size * 0.6)
@@ -317,6 +463,7 @@ func _draw() -> void:
 		if skip_held > 0.0:
 			var c := at + Vector2(-16, -hs * 0.35)
 			draw_arc(c, 8.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(skip_held / SKIP_HOLD, 0.0, 1.0), 24, TEXT_COLOR, 2.5)
+	_draw_falling_letters(font)
 
 
 ## How quickly a balloon catches up with its speaker (higher: closer).
@@ -397,7 +544,7 @@ func _balloon(font: Font) -> bool:
 	for l in lines:
 		var w := 0.0
 		for word in l:
-			w += font.get_string_size(word[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + space
+			w += _word_width(font, int(word[0]), String(word[1]), fs) + space
 		widest = maxf(widest, w - space)
 	var name_h := fs * 1.15 if speaker != "" and not small else 0.0
 	var box := Rect2(0, 0, widest + pad * 2.0, pad * 2.0 + name_h + lines.size() * fs * 1.3)
@@ -436,6 +583,7 @@ func _balloon(font: Font) -> bool:
 	if name_h > 0.0:
 		_outlined(font, Vector2(x0, y), speaker, int(fs * 0.85), NAME_COLOR)
 		y += name_h
+	var xform_off := tip * (1.0 - s)
 	for i in lines.size():
 		var x := x0
 		for w in lines[i]:
@@ -443,9 +591,8 @@ func _balloon(font: Font) -> bool:
 			var word: String = w[1]
 			var visible := clampi(int(shown) - start, 0, word.length())
 			if visible > 0:
-				var hl := start < _hl.size() and _hl[start] == 1
-				_outlined(font, Vector2(x, y + i * fs * 1.3), word.substr(0, visible), fs, HIGHLIGHT if hl else TEXT_COLOR)
-			x += font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + space
+				_draw_word(font, Vector2(x, y + i * fs * 1.3), start, word, visible, fs, xform_off, s)
+			x += _word_width(font, start, word, fs) + space
 	if waiting and options.is_empty():
 		var blink := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 180.0)
 		var arrow := Vector2(box.end.x - pad * 0.7, box.end.y - pad * 0.6)
@@ -462,7 +609,7 @@ func _wrap_words(font: Font, width: float, font_size: int) -> Array:
 	var space := font.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	var at := 0
 	for word in text.split(" "):
-		var w := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		var w := _word_width(font, at, word, font_size)
 		if not line.is_empty() and line_w + space + w > width:
 			out.append(line)
 			line = []
@@ -478,3 +625,98 @@ func _wrap_words(font: Font, width: float, font_size: int) -> Array:
 func _outlined(font: Font, pos: Vector2, s: String, font_size: int, color: Color) -> void:
 	draw_string_outline(font, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, Color(0, 0, 0, 0.9))
 	draw_string(font, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
+func _char_fs(idx: int, base_fs: int) -> int:
+	if idx < _fx.size() and _fx[idx] == FX_SHOUT:
+		return int(round(base_fs * SHOUT_SCALE))
+	return base_fs
+
+
+func _char_color(idx: int) -> Color:
+	if idx < _col.size() and _col[idx].a > 0.01:
+		return _col[idx]
+	if idx < _hl.size() and _hl[idx] == 1:
+		return HIGHLIGHT
+	return TEXT_COLOR
+
+
+func _word_width(font: Font, start: int, word: String, base_fs: int) -> float:
+	var has_shout := false
+	for k in word.length():
+		var idx := start + k
+		if idx < _fx.size() and _fx[idx] == FX_SHOUT:
+			has_shout = true
+			break
+	if not has_shout:
+		return font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, base_fs).x
+	var w := 0.0
+	for k in word.length():
+		var cfs := _char_fs(start + k, base_fs)
+		w += font.get_string_size(word[k], HORIZONTAL_ALIGNMENT_LEFT, -1, cfs).x
+	return w
+
+
+func _draw_word(font: Font, pos: Vector2, start: int, word: String, visible: int, base_fs: int, xform_off: Vector2, xform_scale: float) -> void:
+	var needs_per_char := false
+	var first_col := _char_color(start)
+	for k in visible:
+		var idx := start + k
+		if (idx < _fx.size() and _fx[idx] != FX_NONE) or _char_color(idx) != first_col:
+			needs_per_char = true
+			break
+	if not needs_per_char:
+		var sub := word.substr(0, visible)
+		_outlined(font, pos, sub, base_fs, first_col)
+		var gx := pos.x
+		for k in visible:
+			var ch := word[k]
+			_last_glyphs.append({
+				"ch": ch,
+				"pos": xform_off + Vector2(gx, pos.y) * xform_scale,
+				"fs": base_fs,
+				"col": first_col,
+			})
+			gx += font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, base_fs).x
+		return
+	var t := Time.get_ticks_msec() / 1000.0
+	var cx := pos.x
+	for k in visible:
+		var idx := start + k
+		var ch := word[k]
+		var fx := _fx[idx] if idx < _fx.size() else FX_NONE
+		var cfs := _char_fs(idx, base_fs)
+		var col := _char_color(idx)
+		var jitter := Vector2.ZERO
+		match fx:
+			FX_EM:
+				jitter = Vector2(sin(t * 42.0 + idx * 1.9), cos(t * 37.0 + idx * 2.3)) * 1.3
+			FX_SHOUT:
+				jitter = Vector2(sin(t * 58.0 + idx * 2.7) * 2.8, cos(t * 63.0 + idx * 3.1) * 3.0)
+			FX_FEAR:
+				jitter = Vector2(sin(t * 48.0 + idx * 3.7) * 1.7, absf(sin(t * 21.0 + idx * 1.3)) * 0.9)
+		var draw_pos := Vector2(cx, pos.y) + jitter
+		_outlined(font, draw_pos, ch, cfs, col)
+		_last_glyphs.append({
+			"ch": ch,
+			"pos": xform_off + draw_pos * xform_scale,
+			"fs": cfs,
+			"col": col,
+		})
+		cx += font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs).x
+
+
+func _draw_falling_letters(font: Font) -> void:
+	if _falling_letters.is_empty():
+		return
+	for p in _falling_letters:
+		var pos: Vector2 = p["pos"]
+		var rot: float = p["rot"]
+		var fs: int = p["fs"]
+		var age: float = p["age"]
+		var col: Color = p["col"]
+		var alpha := clampf(1.0 - maxf(age - 0.85, 0.0) / 0.9, 0.0, 1.0)
+		draw_set_transform(pos, rot, Vector2.ONE)
+		draw_string_outline(font, Vector2.ZERO, String(p["ch"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0, 0, 0, 0.9 * alpha))
+		draw_string(font, Vector2.ZERO, String(p["ch"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col.r, col.g, col.b, col.a * alpha))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

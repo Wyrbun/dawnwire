@@ -59,19 +59,32 @@ const RATE := 22050
 static var _cache := {}
 
 
-## The blip for a voice (made once).
-static func blip(voice: String) -> AudioStreamWAV:
-	if _cache.has(voice):
-		return _cache[voice]
+## The blip for a voice (made once). Optional `mood`:
+##   ""      : standard blip
+##   "fear"  : ~1.85x longer, with a nervous pitch vibrato & tremolo
+##   "shout" : punchier attack & fuller sustain
+static func blip(voice: String, mood := "") -> AudioStreamWAV:
+	var cache_key := voice if mood == "" else (voice + ":" + mood)
+	if _cache.has(cache_key):
+		return _cache[cache_key]
 	var v: Array = VOICES.get(voice, VOICES["default"])
 	var freq := float(v[0])
 	var seconds := float(v[2])
+	if mood == "fear":
+		seconds *= 1.85
+	elif mood == "shout":
+		seconds *= 1.12
 	var count := int(RATE * seconds)
 	var data := PackedByteArray()
 	data.resize(count * 2)
+	var acc_phase := 0.0
 	for i in count:
 		var t := float(i) / RATE
-		var phase := fmod(t * freq, 1.0)
+		var f_now := freq
+		if mood == "fear":
+			f_now = freq * (1.0 + sin(t * TAU * 18.0) * 0.055)
+		acc_phase = fmod(acc_phase + f_now / RATE, 1.0)
+		var phase := acc_phase
 		var s := 0.0
 		match String(v[1]):
 			"sine":
@@ -83,15 +96,20 @@ static func blip(voice: String) -> AudioStreamWAV:
 			_:
 				s = 1.0 - 4.0 * absf(phase - 0.5)
 		# A quick rise and a softer fall, so it doesn't click.
-		var env := minf(float(i) / (RATE * 0.004), 1.0) * pow(1.0 - float(i) / count, 1.6)
-		var sample := int(clampf(s * env * 0.55, -1.0, 1.0) * 32767.0)
+		var rise := 0.002 if mood == "shout" else 0.004
+		var decay_pow := 1.15 if mood == "shout" else (1.25 if mood == "fear" else 1.6)
+		var env := minf(float(i) / (RATE * rise), 1.0) * pow(1.0 - float(i) / count, decay_pow)
+		if mood == "fear":
+			env *= 0.85 + 0.15 * sin(t * TAU * 14.0)
+		var gain := 0.65 if mood == "shout" else 0.55
+		var sample := int(clampf(s * env * gain, -1.0, 1.0) * 32767.0)
 		data.encode_s16(i * 2, sample)
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = RATE
 	wav.stereo = false
 	wav.data = data
-	_cache[voice] = wav
+	_cache[cache_key] = wav
 	return wav
 
 

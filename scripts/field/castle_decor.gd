@@ -606,14 +606,14 @@ func _audience() -> void:
 	await field.say("Albert", "It isn't the machine. The machine's fine.", "albert", albert, "worried")
 	await field.say("Merlowe", "She's just... gone quiet.", "merlowe", merlowe, "worried")
 	_shot(Vector3(0.0, 1.6, -5.0), (KING_AT + QUEEN_AT) / 2.0 + Vector3(0, 1.2, 0), 0.6)
-	await field.say("Queen Isolde", "Put it back. Now.", "isolde", queen, "worried")
+	await field.say("Queen Isolde", "Put it back. {em}Now.{/em}", "isolde", queen, "worried")
 	_shot(Vector3(-1.9, 1.38, -3.05), CART_AT + Vector3(-0.15, 0.95, 0.1), 0.8)
 	await get_tree().create_timer(0.6).timeout
 	_core_on_bracer(true)
 	vault_case.visible = false
 	await get_tree().create_timer(1.0).timeout
 	await _screen("THERE YOU ARE.")
-	await field.say("Aurora", "Please don't do that again.", "aurora", null)
+	await field.say("Aurora", "{fear}Please don't do that again.{/fear}", "aurora", null)
 	# 5. The split.
 	field.face_toward(fig, (KING_AT + QUEEN_AT) / 2.0)
 	field.face_toward(albert, (KING_AT + QUEEN_AT) / 2.0)

@@ -637,7 +637,7 @@ func _the_machine() -> void:
 	_thud_at(machine.global_position, 0.0)
 	f.face_toward(al.figure, machine.global_position)
 	f.face_toward(me.figure, machine.global_position)
-	await f.say("Albert", "It's going for us!", "albert", al.figure, "stressed")
+	await f.say("Albert", "{fear}It's going for us!{/fear}", "albert", al.figure, "stressed")
 	# A marble from off-screen pings off its plates.
 	f.face_toward(wyr, machine.global_position)
 	var dir := machine.global_position - wyr.global_position
@@ -649,13 +649,13 @@ func _the_machine() -> void:
 	await _machine_face(wyr.global_position)
 	# And there's Wyr.
 	cam.hold_shot(to_global(to_local(wyr.global_position) + Vector3(-1.2, 1.4, 2.4)), wyr.global_position + Vector3(0, 1.0, 0), 0.4)
-	await f.say("Wyr", "Over here!", "wyr", wyr.figure, "stern")
+	await f.say("Wyr", "{shout}Over here!{/shout}", "wyr", wyr.figure, "stern")
 	# All four, from the south-west corner (under the pipes): Wyr to the
 	# left, the machine in the middle, the two cornered to the right.
 	var mid4 := (machine.global_position + wyr.global_position + al.global_position + me.global_position) / 4.0
 	cam.hold_shot(to_global(Vector3(-3.0, 3.8, 9.4)), mid4 + Vector3(-1.2, 0.9, -0.8), 0.7)
-	await f.say("Wyr", "Albert, Merlowe, go! Back to the camp!", "wyr", wyr.figure, "stressed")
-	await f.say("Merlowe", "And leave you with that thing? No!", "merlowe", me.figure, "stern")
+	await f.say("Wyr", "Albert, Merlowe, {shout}go!{/shout} Back to the camp!", "wyr", wyr.figure, "stressed")
+	await f.say("Merlowe", "And leave you with that thing? {em}No!{/em}", "merlowe", me.figure, "stern")
 	await f.say("Albert", "We can fight it together, Wyr!", "albert", al.figure, "stressed")
 	await f.say("Wyr", "I'll be fine. Getting you two out safe comes first. Go!", "wyr", wyr.figure, "stern")
 	await f.say("Merlowe", "...You'd better come back to us, Wyr.", "merlowe", me.figure, "sad")
@@ -1343,7 +1343,7 @@ func landing(f: FieldScene) -> void:
 	Actor.hold_arm(wyr)  # (still holding the arm)
 	await get_tree().create_timer(0.6).timeout
 	await f.say("Wyr", "...Ow.", "wyr", wyr, "stressed")
-	await f.say("Wyr", "My arm... I can't lift it.", "wyr", wyr, "worried")
+	await f.say("Wyr", "{fear}My arm... I can't lift it.{/fear}", "wyr", wyr, "worried")
 	f.face_toward(wyr, to_global(_at("from_fall") + Vector3(0.9, 0, 0.6)))
 	await get_tree().create_timer(0.4).timeout
 	await f.say("Wyr", "And the shield's in pieces. Great.", "wyr", wyr, "sad")
@@ -1361,14 +1361,14 @@ func landing(f: FieldScene) -> void:
 	_machine_face(f.leader.global_position)
 	_roar()
 	await _machine_walk(MACHINE_AT + Vector3(0, 0, 3.0), 1.2).finished
-	await f.say("Wyr", "No, no, no... you too?", "wyr", wyr, "surprised")
+	await f.say("Wyr", "{fear}No, no, no...{/fear} you too?", "wyr", wyr, "surprised")
 	await f.say("Wyr", "...Okay. Okay.", "wyr", wyr, "stressed")
 	# The sword out, the cracked helmet still on (it comes off after Aurora,
 	# right before the fight's second part: HelmetOff; Thiago, 30 Nov).
 	Actor.draw_weapon(wyr, true, 0.55)  # (a draw you see: Thiago, 5 Dec)
 	f.frame([wyr.global_position, machine.global_position + Vector3(0, 2.5, 0)], 1.2, Vector3(0.6, 0, 1))
 	await get_tree().create_timer(1.3).timeout
-	await f.say("Wyr", "C-come on, then! Come at me!", "wyr", wyr, "stern")
+	await f.say("Wyr", "{fear}C-come on, then!{/fear} {shout}Come at me!{/shout}", "wyr", wyr, "stern")
 	f.in_scene = false  # (the fight takes it from here)
 	f._set_frozen(false)
 	await f.start_set_fight(haywire_fight(), HAYWIRE_OPTS)

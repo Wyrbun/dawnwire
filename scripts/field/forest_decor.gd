@@ -1722,7 +1722,7 @@ func _build_balconies(rng: RandomNumberGenerator) -> void:
 		FieldState.set_flag("forest_aurora_beat2")
 		var est_fig: Combatant = f.party[1].figure if f.party.size() > 1 else null
 		await f.say("Estar", "Look at the tiled wall behind this counter... and those little painted blocks on the shelf. This was someone's kitchen.", "estar", est_fig)
-		await f.say("Aurora", "...Warm light on tile. Steam from a kettle, someone calling down a hallway...", "aurora", null)
+		await f.say("Aurora", "{c:teal}...Warm light on tile. Steam from a kettle, someone calling down a hallway...{/c}", "aurora", null)
 		await f.say("Wyr", "Aurora?", "wyr", f.leader.figure)
 		await f.say("Aurora", "...Never mind. It's nothing. Let's keep moving north.", "aurora", null))
 
@@ -1972,8 +1972,8 @@ func _play_tahba_intro_and_duel(f: FieldScene) -> void:
 	if not FieldState.flag("forest_aurora_beat3"):
 		FieldState.set_flag("forest_aurora_beat3")
 		f.camera.hold_shot(Vector3(6.5, 6.2, 11.5), Vector3(0.0, 2.4, -24.0), 1.1)
-		await f.say("Aurora", "...Look out across the valley. Hundreds of windows, all of them lit gold against the evening.", "aurora", null)
-		await f.say("Aurora", "I remember the towers after dark. Noise drifting up from the streets below—", "aurora", null)
+		await f.say("Aurora", "{c:teal}...Look out across the valley. Hundreds of windows, all of them lit gold against the evening.{/c}", "aurora", null)
+		await f.say("Aurora", "{c:teal}I remember the towers after dark. Noise drifting up from the streets below—{/c}{cut}", "aurora", null)
 	# --- Tahba leaps down onto the rooftop arena! ---
 	var tahba := _spawn_tahba_actor(Vector3(0.0, 5.2, -11.5), PI)
 	f.camera.hold_shot(Vector3(5.6, 4.4, 5.8), Vector3(0.0, 2.6, -4.2), 0.85)

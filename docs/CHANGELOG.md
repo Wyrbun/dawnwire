@@ -5,8 +5,17 @@ Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
 
+## Build fix: Save Terminal menu panel type; review handoff (18 Dec)
+
+- **`field_scene.gd` (`_term_menu_panel`):** the Save Terminal's Save / Talk / Leave menu keeps its `CanvasLayer` in `_term_menu_panel`, which was declared as a `Control`, so `field_scene.gd` failed to parse and took `field_room.gd`, `mine_decor.gd`, `mine2_decor.gd`, `title_backdrop.gd` and `title_menu.gd` down with it. It's declared as a `CanvasLayer` now. Clean import; every changed script and test passes `--check-only`.
+- **`docs/HANDOFF.md`:** brought up to date (18 Dec: 1.2.0, the Stone Forest, Inns and Camp Talks, the new invariants, which `_cam*` files are tests, known failures) and given a "Next for Gemini" section with the review findings from 16–18 Dec.
+
+
 ## Eremerth Stone Forest 10-room polish, Tahba duel & 3D Tool Ring (16 Dec)
 
+- **Expressive Dialogue Box Effects (`cutscene_ui.gd`, `voice.gd`, `forest_decor.gd`, `castle_decor.gd`, `compound_decor.gd`, `mine2_decor.gd`, `inn_rest_scene.gd`, `camp_talks.gd`, `_dialogue_fx.gd`):**
+  - Added inline markup to `CutsceneUI` (keeping plain `text` tag-free and `*highlight*` backwards-compatible): `{em}...{/em}` (subtle per-letter emphasis shake), `{shout}...{/shout}` (1.35x font scale, menacing shake, punchier louder blips), `{fear}...{/fear}` (cold trembling shiver, 0.62x typing speed, and 1.85x longer vibrato blips via `Voice.blip(voice, "fear")`), `{c:name|#hex}...{/c}` (Pensé / Old Mind color presets: `teal`/`aurora`, `amber`/`atropos`, `crimson`/`pandora`, `ice`/`oldmind`, `gold`, `soft`), and `{cut}` / `interrupt()` (visible letters crumble and tumble off the game window under gravity while the interrupting speaker's box pops in).
+  - Applied initial high-impact passes across existing scenes (`forest_decor.gd` Tahba rooftop interrupt & Aurora memories, `castle_decor.gd` Isolde & disconnected Aurora, `compound_decor.gd` rescue & injured Wyr stand, `mine2_decor.gd` Gritt panic, `inn_rest_scene.gd` Estar & Aurora recap, and `camp_talks.gd`).
 - **Hallingbough Inn Save Station Fix & Global "Every Inn Is a Save Station" Rule (`inn_rest_scene.gd`, `hallingbough_decor.gd`, `geldast_decor.gd`, `field_menu.gd`, `field_minimap.gd`, `field_scene.gd`, `DUNGEON-DESIGN-STANDARD.md`, `_hallingbough_shops_and_defend.gd`):**
   - Added `InnRestScene.register_inn(node)` (sets both `"inn"` and `"save_terminal"` metadata) and `InnRestScene.is_save_station(node)` (returns true for any `"save_terminal"` or `"inn"` node).
   - Registered Hallingbough's Innkeeper Oona (and Geldast's Pell) via `InnRestScene.register_inn()`, fixing Hallingbough Inn so it now enables `FieldMenu`'s `Save` row and appears as a Save Station on the Surveyor's Slate minimap.

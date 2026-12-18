@@ -263,10 +263,10 @@ static func play_hallingbough_recap(f: FieldScene, host: Node3D) -> void:
 
 	# 3. Estar asks what Aurora remembers of the Architects' old world -> Wyr's brevity!
 	await f.say("Estar", "Before we turn in, ask her one thing for me. What does Aurora remember about the old world? About the Architects?", "estar", estar, "surprised")
-	await f.say("Aurora", "Not nearly enough, Wyr... Only flashes. Glass towers, humming relays, streets lit bright as noon, and people who thought they were building something that would last.", "aurora", null)
+	await f.say("Aurora", "Not nearly enough, Wyr... Only flashes. {c:teal}Glass towers, humming relays, streets lit bright as noon{/c}, and people who thought they were building something that would last.", "aurora", null)
 	await f.say("Aurora", "I remember the pride in their voices when they spoke to us. Whatever happened after that... it's still dark.", "aurora", null)
 	await f.say("Wyr", "She says she doesn't remember much. Big bright cities. Helping them build a better future.", "wyr", wyr)
-	await f.say("Estar", "...That's it?! She talked for ten seconds and THAT'S all you're giving me?!", "estar", estar, "angry")
+	await f.say("Estar", "...That's it?! She talked for ten seconds and {shout}THAT'S{/shout} all you're giving me?!", "estar", estar, "angry")
 	await f.say("Wyr", "That's the gist of it.", "wyr", wyr)
 	await f.say("Estar", "Unbelievable! You are the single worst translator in the Kingdom of Geldast.", "estar", estar, "stressed")
 	await f.say("Estar", "Fine! If Albert and Merlowe cobbled together a voice rig in one night, I can build something smaller for the road. I am not relying on five-word summaries across the whole continent!", "estar", estar, "stern")
