@@ -21,11 +21,16 @@ func _run() -> void:
 
 	# Pass 1 milestones: Hallingbough night -> Forest relay -> Overlook post-Tahba
 	FieldState.set_flag("hallingbough_inn_recap")
-	var s1 := CampTalks.next_ready()
-	check(String(s1.get("id", "")) == "hallingbough_night", "hallingbough_night unlocks on hallingbough_inn_recap")
+	check(CampTalks.next_ready("terminal").is_empty(), "hallingbough_night (Inn-only) never bleeds into Save Terminals")
+	var s1 := CampTalks.next_ready("inn")
+	check(String(s1.get("id", "")) == "hallingbough_night", "hallingbough_night unlocks at Inns on hallingbough_inn_recap")
 	check(bool(s1.get("aurora_only", false)) == true, "hallingbough_night is aurora_only (teal dot)")
 	CampTalks.mark_seen(s1)
 	check(CampTalks.next_ready().is_empty(), "hallingbough_night drains after mark_seen")
+
+	FieldState.set_flag("forest_relay_1")
+	check(String(CampTalks.next_ready("terminal").get("id", "")) == "forest_relay_talk", "forest_relay_talk is eligible at Save Terminals")
+	CampTalks.mark_seen(CampTalks.next_ready("terminal"))
 
 	# Shared milestone drains one at a time (cairnwell_group -> cairnwell_night)
 	FieldState.set_flag("cairnwell_ruins_done")

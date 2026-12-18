@@ -79,6 +79,8 @@ var suspicion_seconds := 0.0
 var knock_along_track := false
 ## Held still by a scene (it can still be stunned and turned).
 var hold := false
+## Frozen while any cutscene or Save Terminal menu is active (pauses patrol, detection, and hides vision cone).
+var _scene_frozen := false
 const TRACK_SLACK := 0.55
 ## A marble's knock: seconds stunned, metres pushed.
 const STUN_SECONDS := 2.5
@@ -328,12 +330,35 @@ func is_construct() -> bool:
 	return alarm_only or (fighter_scene != null and fighter_scene.resource_path.contains("sentry"))
 
 
+func set_scene_frozen(on: bool) -> void:
+	if _scene_frozen == on:
+		return
+	_scene_frozen = on
+	if on:
+		velocity = Vector3.ZERO
+		_suspicion = 0.0
+		if state == State.NOTICED or state == State.CHASE:
+			state = State.UNAWARE
+		if _cone:
+			_cone.visible = false
+		if _alert:
+			_alert.visible = false
+	else:
+		calm_left = maxf(calm_left, 1.0)
+		if _cone and not gone and not off:
+			_cone.visible = not blind and not is_stunned()
+			_update_cone()
+
+
 func is_stunned() -> bool:
 	return stunned_left > 0.0
 
 
 func _physics_process(delta: float) -> void:
 	if gone or off:
+		return
+	if _scene_frozen:
+		velocity = Vector3.ZERO
 		return
 	var want := Vector3.ZERO
 	calm_left = maxf(calm_left - delta, 0.0)

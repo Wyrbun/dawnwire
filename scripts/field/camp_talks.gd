@@ -6,6 +6,7 @@ extends RefCounted
 ##   id:          unique key (saved as FieldState flag "talk_" + id)
 ##   need:        story milestone flag required to unlock
 ##   aurora_only: true = private Wyr/Aurora beat (shows teal dot on Save Terminals)
+##   venue:       "inn" (night/bedtime scenes, Inn only) | "terminal" | "any"
 ##   staging:     "private_bracer" | "private_warm_bracer" | "group_camp"
 ##   lines:       Array of [speaker, text, voice, expression]
 const SCENES := [
@@ -13,6 +14,7 @@ const SCENES := [
 		"id": "hallingbough_night",
 		"need": "hallingbough_inn_recap",
 		"aurora_only": true,
+		"venue": "inn",
 		"staging": "private_bracer",
 		"lines": [
 			["Aurora", "Your pulse barely went up in that bunker.", "aurora", "default"],
@@ -31,6 +33,7 @@ const SCENES := [
 		"id": "forest_relay_talk",
 		"need": "forest_relay_1",
 		"aurora_only": false,
+		"venue": "any",
 		"staging": "group_camp",
 		"lines": [
 			["Estar", "Wait—when Aurora talks to you, does it sound like someone standing next to you, or is it just inside your head?", "estar", "default"],
@@ -46,6 +49,7 @@ const SCENES := [
 		"id": "overlook_post_tahba",
 		"need": "won_forest_tahba",
 		"aurora_only": true,
+		"venue": "any",
 		"staging": "private_bracer",
 		"lines": [
 			["Aurora", "He didn't even look angry when he went over the edge.", "aurora", "default"],
@@ -63,6 +67,7 @@ const SCENES := [
 		"id": "cairnwell_group",
 		"need": "cairnwell_ruins_done",
 		"aurora_only": false,
+		"venue": "any",
 		"staging": "group_camp",
 		"lines": [
 			["Leno", "You really stopped to sketch a wall panel while that security frame was charging its baton.", "leno", "default"],
@@ -78,6 +83,7 @@ const SCENES := [
 		"id": "cairnwell_night",
 		"need": "cairnwell_ruins_done",
 		"aurora_only": true,
+		"venue": "inn",
 		"staging": "private_bracer",
 		"lines": [
 			["Aurora", "Wyr.", "aurora", "soft"],
@@ -97,6 +103,7 @@ const SCENES := [
 		"id": "tahba_group",
 		"need": "tahba_conduit_done",
 		"aurora_only": false,
+		"venue": "any",
 		"staging": "group_camp",
 		"lines": [
 			["Kirst", "Hold still. If you keep twisting like that, I'm tightening the wrap twice as hard.", "kirst", "default"],
@@ -112,6 +119,7 @@ const SCENES := [
 		"id": "tahba_cold_night",
 		"need": "tahba_conduit_done",
 		"aurora_only": true,
+		"venue": "inn",
 		"staging": "private_warm_bracer",
 		"lines": [
 			["Aurora", "Your grip's stiff.", "aurora", "default"],
@@ -126,6 +134,7 @@ const SCENES := [
 		"id": "alidurai_group",
 		"need": "alidurai_cleared",
 		"aurora_only": false,
+		"venue": "any",
 		"staging": "group_camp",
 		"lines": [
 			["Leno", "Three weeks to clear one rockslide. Geldast taxes every cart on the highway and can't even keep a shovel crew south of Hallingbough.", "leno", "default"],
@@ -140,6 +149,7 @@ const SCENES := [
 		"id": "pre_geldast_oath",
 		"need": "southern_archive_done",
 		"aurora_only": true,
+		"venue": "inn",
 		"staging": "private_bracer",
 		"lines": [
 			["Aurora", "Wyr. You haven't slept.", "aurora", "soft"],
@@ -164,10 +174,15 @@ const FIELD_REMARKS := {
 }
 
 
-static func next_ready() -> Dictionary:
+static func next_ready(venue: String = "any") -> Dictionary:
 	var aurora_lost := FieldState.flag("act2_aurora_lost")
 	for s in SCENES:
 		if bool(s["aurora_only"]) and aurora_lost:
+			continue
+		var s_venue: String = String(s.get("venue", "any"))
+		if venue == "terminal" and s_venue == "inn":
+			continue
+		if venue == "inn" and s_venue == "terminal":
 			continue
 		var seen_flag := "talk_" + String(s["id"])
 		if FieldState.flag(String(s["need"])) and not FieldState.flag(seen_flag):

@@ -1710,7 +1710,7 @@ func _talk_to(who: Node3D) -> void:
 	if not thing:
 		face_toward(who, leader.global_position)
 	var prev_room := room
-	if who.has_meta("save_terminal") and not who.has_meta("inn") and not (who is Combatant) and not CampTalks.next_ready().is_empty():
+	if who.has_meta("save_terminal") and not who.has_meta("inn") and not (who is Combatant) and not CampTalks.next_ready("terminal").is_empty():
 		await _run_terminal_menu(talk)
 	else:
 		await talk.call(self)
@@ -1758,6 +1758,9 @@ func _set_frozen(on: bool) -> void:
 	else:
 		for walker in party:
 			walker.frozen = on
+	for enemy in enemies:
+		if is_instance_valid(enemy):
+			enemy.set_scene_frozen(on)
 
 
 ## Brief non-blocking black blink for jarring cutscene camera cuts/whips.
@@ -2052,8 +2055,8 @@ func aurora_remark(key: String, force := false) -> void:
 
 
 ## Free Inn hook: call after the heal/rest fade-out to play the next queued talk (if any).
-func try_play_camp_talk() -> bool:
-	var scene := CampTalks.next_ready()
+func try_play_camp_talk(venue: String = "inn") -> bool:
+	var scene := CampTalks.next_ready(venue)
 	if scene.is_empty():
 		return false
 	await play_camp_talk(scene)
@@ -2137,7 +2140,7 @@ func _camp_speaker_figure(speaker: String) -> Combatant:
 
 func _run_terminal_menu(save_talk: Callable) -> void:
 	while is_inside_tree():
-		var next_talk := CampTalks.next_ready()
+		var next_talk := CampTalks.next_ready("terminal")
 		var opts: Array = [{"id": "save", "label": "Save", "teal_dot": false}]
 		if not next_talk.is_empty():
 			opts.append({"id": "talk", "label": "Talk", "teal_dot": bool(next_talk.get("aurora_only", false))})
