@@ -8,6 +8,7 @@ extends Node3D
 ##   3. Master Trader (NE)         — Open any town shop + All-Passives boutique + free pouch refill
 ##   4. Roster Clerk (SW)          — Live party setup switcher (1 to 4 members) + steering toggle
 ##   5. Sandbox Terminal (SE)      — Instant full heal/restock, tools, save slots, area quick-warp
+##   6. Stage Director (South)     — Preview cutscene gestures, held poses & expressive dialogue box FX
 
 const C := "res://scenes/characters/"
 const R := "res://scenes/field/rooms/"
@@ -58,6 +59,7 @@ func _build_courtyard() -> void:
 		[Vector3(8.5, 0.010, -6.5), Color(0.62, 0.48, 0.20)],   # Master Trader (gold)
 		[Vector3(-8.5, 0.010, 5.0), Color(0.45, 0.28, 0.56)],   # Party Roster Clerk (violet)
 		[Vector3(8.5, 0.010, 5.0), Color(0.20, 0.52, 0.46)],    # Terminal / Warp (teal)
+		[Vector3(0.0, 0.010, 9.5), Color(0.60, 0.34, 0.42)],    # Stage Director (coral)
 	]
 	for pd: Array in pads:
 		Props.tbox(self, Vector3(3.4, 0.016, 3.4), pd[0], pd[1], "stone")
@@ -122,6 +124,13 @@ func _spawn_stations() -> void:
 	term_use.set_meta("save_terminal", true)
 	people["terminal"] = term_use
 
+	# 6. Stage Director — Cutscene Gestures, Held Poses & Dialogue FX Showcase (South center)
+	people["director"] = _person(Vector3(0.0, 0.0, 9.5), 0.0, {
+		"species": "fox", "outfit": "cloak", "build": "slim", "height": 0.96, "hat": "cap",
+		"cloth": Color(0.62, 0.28, 0.38), "cloth2": Color(0.24, 0.16, 0.22),
+		"fur": Color(0.76, 0.44, 0.24), "light": Color(0.94, 0.88, 0.80),
+	}, "Stage Director (Gestures & FX)")
+
 
 func _wire_interactions() -> void:
 	(people["spawner"] as Combatant).set_meta("on_talk", func(f: FieldScene):
@@ -134,6 +143,8 @@ func _wire_interactions() -> void:
 		await _roster_menu(f, people["roster"]))
 	(people["terminal"] as Node3D).set_meta("on_talk", func(f: FieldScene):
 		await _terminal_menu(f))
+	(people["director"] as Combatant).set_meta("on_talk", func(f: FieldScene):
+		await _director_menu(f, people["director"]))
 
 
 # =============================================================================
@@ -728,3 +739,206 @@ func _terminal_menu(f: FieldScene) -> void:
 					return
 			_:
 				return
+
+
+# =============================================================================
+# 6. STAGE DIRECTOR (Cutscene Gestures, Held Poses & Dialogue Box FX Tester)
+# =============================================================================
+
+var _preview_subject := "npc"  # "npc" | "wyr" | "partner"
+
+
+func _resolve_preview_actor(f: FieldScene, npc: Combatant) -> Combatant:
+	match _preview_subject:
+		"wyr":
+			return f.leader.figure if f.leader != null else npc
+		"partner":
+			if f.party.size() > 1 and f.party[1] != null and f.party[1].figure != null:
+				return f.party[1].figure
+			return npc
+		_:
+			return npc
+
+
+func _subject_label() -> String:
+	match _preview_subject:
+		"wyr": return "Wyr (Leader)"
+		"partner": return "Party #2"
+		_: return "Stage Director (NPC)"
+
+
+func _director_menu(f: FieldScene, npc: Combatant) -> void:
+	while true:
+		var pick: int = await f.talk_ui.choose(PackedStringArray([
+			"Preview Actor: %s (cycle)" % _subject_label(),
+			"Test Cutscene Gestures (One-Shot)...",
+			"Toggle Held Cutscene Poses...",
+			"Play Full Gesture Showcase",
+			"Test Dialogue Box FX...",
+			"Play Combined Cutscene & FX Demo",
+			"Close",
+		]))
+		match pick:
+			0:
+				_preview_subject = "wyr" if _preview_subject == "npc" else ("partner" if _preview_subject == "wyr" else "npc")
+			1:
+				await _gesture_picker(f, npc)
+			2:
+				await _held_pose_picker(f, npc)
+			3:
+				await _gesture_showcase(f, npc)
+			4:
+				await _dialogue_fx_menu(f, npc)
+			5:
+				await _combined_fx_demo(f, npc)
+			_:
+				Actor.clear_pose(npc)
+				if f.leader != null and f.leader.figure != null:
+					Actor.clear_pose(f.leader.figure)
+				if f.party.size() > 1 and f.party[1] != null and f.party[1].figure != null:
+					Actor.clear_pose(f.party[1].figure)
+				return
+
+
+func _gesture_picker(f: FieldScene, npc: Combatant) -> void:
+	var items: Array = [
+		["Shrug", "shrug", "worried"],
+		["Cross Arms (One-Shot)", "cross_arms", "stern"],
+		["Thinking", "think", "neutral"],
+		["Startled", "startled", "surprised"],
+		["Shake Head", "shake_head", "sad"],
+		["Wave", "wave", "happy"],
+		["Point", "point", "stern"],
+		["Sigh", "sigh", "sad"],
+		["Hands on Hips", "hands_on_hips", "stern"],
+		["Laugh", "laugh", "happy"],
+		["Nod / Salute / Halt...", "__classic", "neutral"],
+	]
+	while true:
+		var opts := PackedStringArray()
+		for it in items:
+			opts.append(String((it as Array)[0]))
+		opts.append("Back")
+		var pick: int = await f.talk_ui.choose(opts)
+		if pick < 0 or pick >= items.size():
+			return
+		var chosen: Array = items[pick]
+		var gkey := String(chosen[1])
+		if gkey == "__classic":
+			var cpick: int = await f.talk_ui.choose(PackedStringArray(["Nod", "Salute", "Halt", "Talk", "Back"]))
+			var ckeys := ["nod", "salute", "halt", "talk"]
+			if cpick >= 0 and cpick < ckeys.size():
+				await _play_single_gesture(f, npc, ckeys[cpick], "neutral")
+			continue
+		await _play_single_gesture(f, npc, gkey, String(chosen[2]))
+
+
+func _play_single_gesture(f: FieldScene, npc: Combatant, gkey: String, expr: String) -> void:
+	var actor := _resolve_preview_actor(f, npc)
+	if actor == null:
+		return
+	Actor.clear_pose(actor)
+	if Face.of(actor) != null:
+		Face.of(actor).show_expression(expr)
+	Actor.gesture_by_name(actor, gkey)
+	var seq: Dictionary = Actor.GESTURES.get(gkey, {})
+	var dur := float(seq.get("len", 1.2))
+	f.show_message("Gesture: %s (%.2fs) on %s" % [gkey, dur, _subject_label()], dur + 0.5)
+	await get_tree().create_timer(dur + 0.15).timeout
+	if Face.of(actor) != null:
+		Face.of(actor).show_expression("neutral")
+
+
+func _held_pose_picker(f: FieldScene, npc: Combatant) -> void:
+	while true:
+		var actor := _resolve_preview_actor(f, npc)
+		var cur := String(actor.get_meta("cutscene_pose", "none")) if actor != null else "none"
+		var pick: int = await f.talk_ui.choose(PackedStringArray([
+			"Hold: Cross Arms (current: %s)" % cur,
+			"Hold: Hands on Hips",
+			"Hold: Thinking (Hand on Chin)",
+			"Clear Held Pose",
+			"Back",
+		]))
+		if actor == null:
+			return
+		match pick:
+			0:
+				Actor.cross_arms(actor, true)
+				f.show_message("%s holding: cross_arms" % _subject_label(), 2.0)
+			1:
+				Actor.hands_on_hips(actor, true)
+				f.show_message("%s holding: hands_on_hips" % _subject_label(), 2.0)
+			2:
+				Actor.think(actor, true)
+				f.show_message("%s holding: think" % _subject_label(), 2.0)
+			3:
+				Actor.clear_pose(actor)
+				f.show_message("Cleared held pose on %s" % _subject_label(), 1.8)
+			_:
+				return
+
+
+func _gesture_showcase(f: FieldScene, npc: Combatant) -> void:
+	var demo: Array = [
+		["shrug", "worried", "Shrug"],
+		["cross_arms", "stern", "Cross Arms"],
+		["think", "neutral", "Thinking"],
+		["startled", "surprised", "Startled"],
+		["shake_head", "sad", "Shake Head"],
+		["wave", "happy", "Wave"],
+		["point", "stern", "Point"],
+		["sigh", "sad", "Sigh"],
+		["hands_on_hips", "stern", "Hands on Hips"],
+		["laugh", "happy", "Laugh"],
+	]
+	for row in demo:
+		var r: Array = row
+		await _play_single_gesture(f, npc, String(r[0]), String(r[1]))
+	f.show_message("Gesture showcase complete!", 2.2)
+
+
+func _dialogue_fx_menu(f: FieldScene, npc: Combatant) -> void:
+	while true:
+		var pick: int = await f.talk_ui.choose(PackedStringArray([
+			"Emphasis Shake ({em})",
+			"Shout ({shout} — big & menacing)",
+			"Afraid / Shiver ({fear} — slow & long blips)",
+			"Pensé / Old Mind Colors ({c:teal/amber/crimson/ice})",
+			"Interrupt Crumble ({cut} — letters fall off-screen)",
+			"Back",
+		]))
+		match pick:
+			0:
+				Actor.gesture(npc, Actor.POINT)
+				await f.say("Stage Director", "Notice how {em}stressed words{/em} shake just enough to catch your eye without {em}blurring{/em}.", "albert", npc, "stern")
+			1:
+				Actor.gesture(npc, Actor.HALT)
+				await f.say("Stage Director", "{shout}HOLD EVERYTHING!{/shout} Shouts scale up and rattle the box!", "brask", npc, "stern")
+			2:
+				Actor.gesture(npc, Actor.STARTLED)
+				await f.say("Stage Director", "{fear}W-wait... did you hear that? Something is moving down in the dark...{/fear}", "tobin", npc, "worried")
+			3:
+				await f.say("Aurora", "{c:teal}Aurora (teal){/c}  {c:amber}Atropos (amber){/c}  {c:crimson}Pandora (crimson){/c}  {c:ice}Old Mind (ice){/c}  {c:gold}Gold{/c}", "aurora", null)
+			4:
+				Actor.gesture(npc, Actor.TALK)
+				await f.say("Stage Director", "Now, if you check the third schematic on page forty-two, you'll see that the relay—{cut}", "albert", npc, "neutral")
+				Actor.gesture(f.leader.figure, Actor.HALT)
+				await f.say("Wyr", "{em}Got it.{/em} Letters crumbled right off the window.", "wyr", f.leader.figure, "stern")
+			_:
+				return
+
+
+func _combined_fx_demo(f: FieldScene, npc: Combatant) -> void:
+	Actor.think(npc, true)
+	await f.say("Stage Director", "Hmm... let's test gestures and dialogue effects together.", "albert", npc, "neutral")
+	Actor.clear_pose(npc)
+	Actor.gesture(npc, Actor.SHRUG)
+	await f.say("Stage Director", "Could be {em}nothing{/em}, right? Just an old {c:teal}Pensé{/c} relay humming in the wall—{cut}", "albert", npc, "worried")
+	Actor.gesture(npc, Actor.STARTLED)
+	await f.say("Aurora", "{c:crimson}Warning.{/c} {fear}Something just woke up on the lower level.{/fear}", "aurora", null)
+	Actor.cross_arms(f.leader.figure, true)
+	await f.say("Wyr", "{shout}Stay behind my shield!{/shout}", "wyr", f.leader.figure, "stern")
+	Actor.clear_pose(f.leader.figure)
+	Actor.gesture(npc, Actor.LAUGH)
+	await f.say("Stage Director", "And... scene! All effects and gestures are live.", "albert", npc, "happy")

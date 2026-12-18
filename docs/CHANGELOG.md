@@ -5,13 +5,47 @@ Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
 
+## Third check of the 18 Dec fixes; HANDOFF updated (18 Dec)
+
+- **Check (Claude):** clean import, no new warnings on the changed lines, 157 tests. Escape drops in Rooms 1–8: none of the 84 checks lands in a void, a pit, inside a solid block or under a roof, and battle space and field space agree. `_platform_arenas` and `_cutscene_gestures` pass; every door and entry still resolves after Hallingbough's north exit was removed. Still open: `_forest_phase2.gd` checks `FieldRoom.entry("from_forest")`, which falls back to the room's first entry, so its Hallingbough checks can't fail or pass as meant.
+- **`docs/HANDOFF.md`:** "Next for Gemini" lists the `_forest_phase2` fix, the held cutscene poses that wipe other arm holds in `anim.extra`, and `_knockdown`'s timing under load (also added to the known flaky tests).
+
+
+## Claude review fixes: platform arenas, 7 test fixes, warnings & Camp Talk polish (18 Dec)
+
+- **Platform battle arena fixes (`field_scene.gd`, `field_room.gd`, `field_fight_director.gd`, `_platform_arenas.gd`):**
+  - Filtered enemies in raised platform fights (`FieldScene._start_fight()`) to keep only the touched enemy plus enemies inside `f.area.grow(1.0)` within `1.0 m` of `f.platform_y` (fixing Room 8 pulling Balcony Stalker B from another deck and Room 9 pulling enemies 25 m apart).
+  - Added optional `floor_y` height filtering to `FieldRoom.battle_obstacles()` (both the `obstacle` group and `CSGBox3D` loops) and passed `f.platform_y` from `FieldScene._new_fight()` so ground-floor props under raised decks never become invisible walls on rooftops.
+  - Added safe-drop raycasting (`FieldFightDirector.find_safe_platform_drop_in_space()`) to platform-escape drops in `_escape()`—checking the preferred direction first, then the other three cardinal sides for a real lower floor (`-0.6 <= room_y <= platform_y - 0.5`), and falling back to staying on the deck if no side has a safe floor.
+  - Updated `FieldFightDirector._build_zones()` so lethal decks (`platform_lethal`) draw both the crimson danger perimeter and the room's door escape zones, matching the escape hint.
+- **Claude re-check fixes: solid-block escape drops & `_platform_arenas.gd` (`field_fight_director.gd`, `field_scene.gd`, `_platform_arenas.gd`):**
+  - Updated `FieldFightDirector.find_safe_platform_drop_in_space()` to raycast down from `+6.0 m` above the deck (rejecting 3.8–4.4 m `_rubble_lockdown()` blocks from above) and added `FieldFightDirector.is_spot_inside_solid()` (testing `0.3`, `0.9`, and `1.5 m` above the landing floor against solid `CSGBox3D` colliders).
+  - Extracted the enemy inclusion filter into `FieldScene.joins_fight()` so `_start_fight()` and `tests/_platform_arenas.gd` share the exact same check.
+  - Updated `tests/_platform_arenas.gd` so Check 1 verifies `0` under-deck boxes leak onto Room 1 decks (allowing legitimate on-deck crates/relays), Check 2 calls `FieldScene.joins_fight()`, Check 3 verifies all accepted drops across Rooms 1–8 are clear of solid `CSGBox3D`s, and Check 4 verifies Room 9 lethal decks build both the crimson `PlatformArenaBorder` and door escape zones.
+- **New cutscene gestures, held poses & Debug Sandbox Stage Director (`actor.gd`, `debug_arena_decor.gd`, `_debug_arena.gd`, `_cutscene_gestures.gd`):**
+  - Added 10 new expressive one-shot cutscene gestures to `Actor` (`SHRUG`, `CROSS_ARMS`, `THINK`, `STARTLED`, `SHAKE_HEAD`, `WAVE`, `POINT`, `SIGH`, `HANDS_ON_HIPS`, `LAUGH`) plus `Actor.GESTURES` / `Actor.gesture_by_name()` and 3 persistent multi-line held poses (`Actor.cross_arms()`, `Actor.hands_on_hips()`, `Actor.think()`, `Actor.clear_pose()`).
+  - Added a 6th station to the **Debug Combat Sandbox Room** — **Stage Director (Gestures & FX)** at South Center `(0, 0, 9.5)` — to live-preview any gesture, held pose, or full gesture showcase on Wyr, Party #2, or the NPC, and test every expressive dialogue box effect (`{em}`, `{shout}`, `{fear}`, `{c:...}` Pensé colors, `{cut}` crumble interrupts, and a combined cutscene/FX demo).
+- **Removed duplicate Eremerth Stone Forest exit from Hallingbough Village (`hallingbough_village.tscn`, `hallingbough_decor.gd`, `_forest_phase2.gd`):**
+  - Removed the leftover one-way `Door_forest`, `from_forest` entry, dirt trail, gateposts, lantern, and signpost behind Oona's Inn, sealed the north perimeter solid and rocky hillside outcrop, and updated `tests/_forest_phase2.gd`. Eremerth Stone Forest is now entered solely via Hallingbough Field's northern highway exit (`fields_threshold.tscn`).
+- **Contained dialogue text shake tuning (`cutscene_ui.gd`):**
+  - Tightened per-letter shake amplitudes and frequencies in `CutsceneUI._draw_word()` so expressive text stays crisp and readable: `{em}` (`1.3 -> 0.75 px`), `{shout}` (`2.8/3.0 -> 1.6/1.8 px`), and `{fear}` (`1.7/0.9 -> 1.05/0.55 px`).
+- **Hallingbough late-night Camp Talk timing (`inn_rest_scene.gd`):**
+  - Staged `hallingbough_night` directly inside `InnRestScene.play_hallingbough_recap()` (dimmed Inn room lantern, close-up on Wyr with left-bracer teal pulse, Aurora in the bottom bar, marked seen via `CampTalks.mark_seen()`) right before the sleep fade and Oona's `"Good morning, you two!"` line.
+- **Warnings-as-errors & Winch-Hook / Camp Talk polish (`field_scene.gd`, `cutscene_ui.gd`, `field_tools.gd`, `docs/lines-to-review-camp-talks.md`):**
+  - Kept Claude's `_term_menu_panel: CanvasLayer` declaration, renamed `ready` -> `next_talk` in `FieldScene._run_terminal_menu()`, and renamed `visible` -> `shown_count` in `CutsceneUI._draw_word()`.
+  - Updated `FieldScene._camp_speaker_figure()` to return `null` for `"Aurora"` (keeping her in the bottom bar) and for speakers not currently in the party.
+  - Aligned `play_camp_talk()`'s bracer light and `FieldTools._fire_winch()`'s cable origin to Wyr's left/bracer forearm using `flat_forward()`, framed private Camp Talks from Wyr's front (`fwd`), and guarded `is_instance_valid(node)` after Winch-Hook latch/pull/zip awaits.
+- **Test suite alignment (`_tools.gd`, `_battle_ramp_and_ascent.gd`, `_forest_west_wing_redesign.gd`, `_forest_phase4.gd`, `_knockdown.gd`, `_equipment.gd`, `_path_effects.gd`, `_camp_talks.gd`, `_dialogue_fx.gd`, `_platform_arenas.gd`):**
+  - Applied the 7 test fixes previously missed in the 16 Dec commit (`_tools` release-frame wait, `_battle_ramp_and_ascent` Room 8 real-piece checks, `_forest_west_wing_redesign` Room 4 colliders & Cistern shutter latch, `_forest_phase4` `geldast_audience` flag, `_knockdown` `_strike_targets_all(g, true)` + `Body` null guard, `_equipment` Prologue-only no-passives check, `_path_effects` `_turn_start_ap_now()`), added `FAILS: n` output to `_camp_talks.gd` and `_dialogue_fx.gd`, and added `tests/_platform_arenas.gd`.
+
+
 ## Build fix: Save Terminal menu panel type; review handoff (18 Dec)
 
 - **`field_scene.gd` (`_term_menu_panel`):** the Save Terminal's Save / Talk / Leave menu keeps its `CanvasLayer` in `_term_menu_panel`, which was declared as a `Control`, so `field_scene.gd` failed to parse and took `field_room.gd`, `mine_decor.gd`, `mine2_decor.gd`, `title_backdrop.gd` and `title_menu.gd` down with it. It's declared as a `CanvasLayer` now. Clean import; every changed script and test passes `--check-only`.
 - **`docs/HANDOFF.md`:** brought up to date (18 Dec: 1.2.0, the Stone Forest, Inns and Camp Talks, the new invariants, which `_cam*` files are tests, known failures) and given a "Next for Gemini" section with the review findings from 16–18 Dec.
 
 
-## Eremerth Stone Forest 10-room polish, Tahba duel & 3D Tool Ring (16 Dec)
+## Free Inns, Camp Talks, Platform Battle Arenas & Dialogue FX (17–18 Dec)
 
 - **Expressive Dialogue Box Effects (`cutscene_ui.gd`, `voice.gd`, `forest_decor.gd`, `castle_decor.gd`, `compound_decor.gd`, `mine2_decor.gd`, `inn_rest_scene.gd`, `camp_talks.gd`, `_dialogue_fx.gd`):**
   - Added inline markup to `CutsceneUI` (keeping plain `text` tag-free and `*highlight*` backwards-compatible): `{em}...{/em}` (subtle per-letter emphasis shake), `{shout}...{/shout}` (1.35x font scale, menacing shake, punchier louder blips), `{fear}...{/fear}` (cold trembling shiver, 0.62x typing speed, and 1.85x longer vibrato blips via `Voice.blip(voice, "fear")`), `{c:name|#hex}...{/c}` (Pensé / Old Mind color presets: `teal`/`aurora`, `amber`/`atropos`, `crimson`/`pandora`, `ice`/`oldmind`, `gold`, `soft`), and `{cut}` / `interrupt()` (visible letters crumble and tumble off the game window under gravity while the interrupting speaker's box pops in).
@@ -29,6 +63,9 @@ Player-facing notes per public build are in `RELEASES.md`.
 - **Platform-shaped elevated battle arenas (`field_fight.gd`, `field_scene.gd`, `field_fight_director.gd`, `forest_decor.gd`):**
   - Elevated `_platform()` decks (`Y >= 1.5`, `>= 5x5 m`) now snap field battles to a rectangular arena matching the platform's footprint instead of an overhanging circle, and clamp attack telegraphs to the rooftop height so they never spill vertically down onto the street below.
   - Non-lethal elevated platforms draw a cyan-blue perimeter border where pushing against any edge escapes by jumping down to the lower floor (`"Escaping (jump down)..."`), while lethal/bottomless-pit platforms (`lethal_edges = true`) draw a distinct crimson-red danger border with lethal drop edges.
+
+## Eremerth Stone Forest 10-room polish, Tahba duel & 3D Tool Ring (16 Dec)
+
 - **Room 4 north Cistern door rework (`forest_decor.gd`, `_forest_west_wing_redesign.gd`):** replaced the sideways delivery truck blockade with a corrugated roll-up shutter bolted from the Cistern (north) side; arriving clockwise from Room 7 lets Wyr unlatch the lever inside the culvert (`Z < -15.4`) to open a clean one-way shortcut back into the Old Parking Lot.
 - **Courtyard east door removal (`forest_courtyard.tscn`, `_forest_phase3.gd`):** removed the leftover non-Euclidean `Door_shaft` and `from_shaft` entry from Collapsed Courtyard's east balcony now that Counterweight Shaft connects east into Sub-Cellar Cistern.
 - **Overlook Relay Winch-Hook self-occlusion fix (`field_tools.gd`, `forest_decor.gd`):** increased Winch-Hook LOS ray end-clearance (`0.30m -> 0.58m`) and capped `_overlook_relay`'s solid pedestal collider below the brass anchor ring (`Y = 1.24`) so Overlook Relays no longer block their own Winch-Hook lock-on.
@@ -45,11 +82,8 @@ Player-facing notes per public build are in `RELEASES.md`.
 - **Unparryable ring marker & test fixes (`battle_arena.gd`, `_parryring.gd`, `_specials.gd`):**
   - Unparryable-but-defendable strikes now display a crimson-magenta target ring (`EnemySkill.UNPARRYABLE_COLOR`) matching their ground telegraph, keeping blue for class-level Defend-only (e.g., Cleric) and red for unavoidable/floored targets.
   - Cleared residual `knocked` state between back-to-back test strikes in `_parryring.gd` and `_specials.gd`'s `reset()` (fixing the false Parry failure on Living Armor's Combo hit 2).
-- **Test suite & parse fixes (`field_fight_director.gd`, `_tools.gd`, `_battle_ramp_and_ascent.gd`, `_forest_west_wing_redesign.gd`, `_forest_phase3.gd`, `_forest_phase4.gd`, `_knockdown.gd`, `_equipment.gd`, `_path_effects.gd`):**
-  - Kept `battle.arena.size` / `battle.arena.lethal_rim` in `FieldFightDirector._tahba_setup()`.
-  - Updated `_tools.gd` to wait one frame after `switch_tool` release, `_battle_ramp_and_ascent.gd` and `_forest_phase3.gd` for Room 8's spiralling rooftop climb and Room 6's climb zips + light counterweight cart, `_forest_west_wing_redesign.gd` for Room 4's elevated Workshop entry (`Y = 2.4`), and `_forest_phase4.gd` to set `geldast_audience` before verifying post-Tahba `Journal.goals()`.
-  - Fixed `_knockdown.gd` hang by calling `a._strike_targets_all(g, true)` instead of nonexistent `_targets_of(g)` and guarding `kn.get_node_or_null("Body")`.
-  - Scoped `_equipment.gd`'s no-passives check to Prologue items and updated `_path_effects.gd` to use `a._turn_start_ap_now()`.
+- **Tahba arena & `_forest_phase3` fixes (`field_fight_director.gd`, `_forest_phase3.gd`):**
+  - Kept `battle.arena.size` / `battle.arena.lethal_rim` in `FieldFightDirector._tahba_setup()` and updated `_forest_phase3.gd` for Room 6's climb zips + light counterweight cart. *(The remaining 7 test updates were applied in the 18 Dec review-fix pass above.)*
 - **Hotfix — Room 4→5 deck seam & Room 6/7 Winch-Hook LOS (`forest_decor.gd`, `field_tools.gd`, `forest_junction.tscn`):** extended Room 4's West Upper Parking Deck flush to `X = -23.4` so you can no longer fall off before `Door_lift_room`, and moved bottomless-pit edge curbs onto a dedicated `_pit_curb()` helper excluded from Winch-Hook line-of-sight raycasts (plus added a return zip anchor on Room 6's South Entry Dock).
 - **Orbiting 3D Tool Ring (`field_tools.gd`, `field_scene.gd`):**
   - Quick-tapping `Switch Tool` (`I`) cycles to the next tool on release; holding `Switch Tool` (`>= 0.18s`) freezes exploration and opens an orbiting 3D model ring around Wyr (`A`/`D` or stick/D-Pad rotates, releasing equips).

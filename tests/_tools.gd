@@ -67,13 +67,16 @@ func _process(d) -> bool:
 		4:
 			if t < 0.1: return false
 			press("switch_tool", false)
+			step = 5
+			t = 0.0
+		5:
 			check(f.tools.held() == "marble_bag", "Switch Tool: back to the Marble Bag")
 			check(f.tools._panel.text.contains("Switch"), "two tools: the panel shows Switch too (%s)" % f.tools._panel.text)
 			f.tools.throw_marble(f.leader.global_position + Vector3(0, 0, -1), Vector3(0, 0, -1))
 			f.go_to("res://scenes/field/rooms/mine_tunnel.tscn", "from_cave")
-			step = 5
+			step = 6
 			t = 0.0
-		5:
+		6:
 			if t < 1.5 or f.changing: return false
 			check(f.tools.marbles.is_empty(), "a new room: the old room's marbles are gone")
 			print("FAILS: ", fails)

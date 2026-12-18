@@ -657,19 +657,19 @@ func _word_width(font: Font, start: int, word: String, base_fs: int) -> float:
 	return w
 
 
-func _draw_word(font: Font, pos: Vector2, start: int, word: String, visible: int, base_fs: int, xform_off: Vector2, xform_scale: float) -> void:
+func _draw_word(font: Font, pos: Vector2, start: int, word: String, shown_count: int, base_fs: int, xform_off: Vector2, xform_scale: float) -> void:
 	var needs_per_char := false
 	var first_col := _char_color(start)
-	for k in visible:
+	for k in shown_count:
 		var idx := start + k
 		if (idx < _fx.size() and _fx[idx] != FX_NONE) or _char_color(idx) != first_col:
 			needs_per_char = true
 			break
 	if not needs_per_char:
-		var sub := word.substr(0, visible)
+		var sub := word.substr(0, shown_count)
 		_outlined(font, pos, sub, base_fs, first_col)
 		var gx := pos.x
-		for k in visible:
+		for k in shown_count:
 			var ch := word[k]
 			_last_glyphs.append({
 				"ch": ch,
@@ -681,7 +681,7 @@ func _draw_word(font: Font, pos: Vector2, start: int, word: String, visible: int
 		return
 	var t := Time.get_ticks_msec() / 1000.0
 	var cx := pos.x
-	for k in visible:
+	for k in shown_count:
 		var idx := start + k
 		var ch := word[k]
 		var fx := _fx[idx] if idx < _fx.size() else FX_NONE
@@ -690,11 +690,11 @@ func _draw_word(font: Font, pos: Vector2, start: int, word: String, visible: int
 		var jitter := Vector2.ZERO
 		match fx:
 			FX_EM:
-				jitter = Vector2(sin(t * 42.0 + idx * 1.9), cos(t * 37.0 + idx * 2.3)) * 1.3
+				jitter = Vector2(sin(t * 34.0 + idx * 1.9), cos(t * 31.0 + idx * 2.3)) * 0.75
 			FX_SHOUT:
-				jitter = Vector2(sin(t * 58.0 + idx * 2.7) * 2.8, cos(t * 63.0 + idx * 3.1) * 3.0)
+				jitter = Vector2(sin(t * 46.0 + idx * 2.7) * 1.6, cos(t * 50.0 + idx * 3.1) * 1.8)
 			FX_FEAR:
-				jitter = Vector2(sin(t * 48.0 + idx * 3.7) * 1.7, absf(sin(t * 21.0 + idx * 1.3)) * 0.9)
+				jitter = Vector2(sin(t * 42.0 + idx * 3.7) * 1.05, absf(sin(t * 18.0 + idx * 1.3)) * 0.55)
 		var draw_pos := Vector2(cx, pos.y) + jitter
 		_outlined(font, draw_pos, ch, cfs, col)
 		_last_glyphs.append({

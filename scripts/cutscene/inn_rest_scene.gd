@@ -179,6 +179,7 @@ static func play_hallingbough_recap(f: FieldScene, host: Node3D) -> void:
 	var root: Node3D = room["root"]
 	var wyr: Combatant = room["wyr"]
 	var estar: Combatant = room["estar"]
+	var lantern: OmniLight3D = room["lantern"]
 	var panel_layer := CanvasLayer.new()
 	panel_layer.layer = 5  # under dialogue boxes, matching debriefing.gd
 	host.add_child(panel_layer)
@@ -273,12 +274,47 @@ static func play_hallingbough_recap(f: FieldScene, host: Node3D) -> void:
 	await f.say("Aurora", "I like her already, Wyr.", "aurora", null)
 	await f.say("Wyr", "Get some sleep, Estar. We'll ask Elder Rowan about the southern road in the morning.", "wyr", wyr, "happy")
 
-	# 4. Fade to rest, restore HP & pouch, set flag, clean up set.
+	# 3b. Late-night private Wyr & Aurora beat (hallingbough_night) inside the dimmed
+	# Inn room before waking up to Oona's "Good morning".
+	FieldState.set_flag("hallingbough_inn_recap")
+	var night_talk: Dictionary = CampTalks.next_ready()
+	if String(night_talk.get("id", "")) == "hallingbough_night":
+		await f._fade_to(1.0, 0.35)
+		if lantern != null and is_instance_valid(lantern):
+			lantern.light_energy = 0.55
+		if estar != null and is_instance_valid(estar) and Face.of(estar) != null:
+			Face.of(estar).eyes_closed = true
+		var wyr_at: Vector3 = wyr.global_position
+		var fwd: Vector3 = Vector3(-sin(wyr.rotation.y), 0.0, -cos(wyr.rotation.y))
+		var left_dir: Vector3 = Vector3(fwd.z, 0.0, -fwd.x)
+		var bracer_light := OmniLight3D.new()
+		bracer_light.light_color = Color(0.25, 0.85, 0.85)
+		bracer_light.light_energy = 0.0
+		bracer_light.omni_range = 2.4
+		bracer_light.position = root.to_local(wyr_at + left_dir * 0.28 + fwd * 0.14 + Vector3(0.0, 0.86, 0.0))
+		root.add_child(bracer_light)
+		f.camera.hold_shot(wyr_at + fwd * 1.65 + left_dir * 0.45 + Vector3(0.0, 1.35, 0.0), wyr_at + Vector3(0.0, 0.92, 0.0), 0.0)
+		await f._fade_to(0.0, 0.35)
+		var night_lines: Array = night_talk.get("lines", [])
+		for raw_entry in night_lines:
+			var entry: Array = raw_entry
+			var spk := String(entry[0])
+			var txt := String(entry[1])
+			var vox := String(entry[2]) if entry.size() > 2 else "default"
+			var expr := String(entry[3]) if entry.size() > 3 else "default"
+			var ptw := bracer_light.create_tween()
+			ptw.tween_property(bracer_light, "light_energy", 0.90 if spk == "Aurora" else 0.18, 0.22)
+			var who: Combatant = wyr if spk == "Wyr" else null
+			await f.say(spk, txt, vox, who, expr)
+		CampTalks.mark_seen(night_talk)
+		if is_instance_valid(bracer_light):
+			bracer_light.queue_free()
+
+	# 4. Fade to rest, restore HP & pouch, clean up set.
 	await f._fade_to(1.0)
 	for i in FieldState.hp.size():
 		FieldState.hp[i] = -1
 	FieldState.restock()
-	FieldState.set_flag("hallingbough_inn_recap")
 	FieldState.respawn_room = (host.get_parent() as Node).scene_file_path
 	FieldState.respawn_entry = "from_inn"
 	f.camera.release_shot()

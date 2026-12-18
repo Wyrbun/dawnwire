@@ -80,7 +80,7 @@ func _process(delta: float) -> void:
 			_play_village_story_beat(field)
 	elif not FieldState.flag("hallingbough_north_objective") and not _inn_gate_busy:
 		var at := field.leader.global_position
-		if at.z < -20.2 or (FieldState.flag("bandit_scholars_rescued") and at.x < -22.6):
+		if FieldState.flag("bandit_scholars_rescued") and at.x < -22.6:
 			_nudge_to_inn(field)
 
 
@@ -418,6 +418,7 @@ func _perimeter(rng: RandomNumberGenerator) -> void:
 	for r_edge: Array in [
 		[Vector3(-19.0, 0.80, -21.2), Vector3(8.0, 3.0, 4.8)],
 		[Vector3(-9.5, 0.85, -21.6), Vector3(9.4, 3.2, 4.8)],
+		[Vector3(1.5, 0.85, -21.6), Vector3(9.2, 3.2, 4.8)],
 		[Vector3(12.2, 0.90, -21.4), Vector3(9.8, 3.4, 4.8)],
 		[Vector3(21.5, 0.85, -20.8), Vector3(7.6, 3.2, 5.0)],
 		[Vector3(24.5, 0.90, -11.5), Vector3(4.8, 3.4, 8.2)],
@@ -431,17 +432,7 @@ func _perimeter(rng: RandomNumberGenerator) -> void:
 	]:
 		Props.rock(self, r_edge[1], r_edge[0], C_STONE.darkened(rng.randf_range(0.05, 0.18)),
 				Vector3(rng.randf_range(-5, 5), rng.randf_range(-16, 16), rng.randf_range(-5, 5)), "rock")
-	# Split north perimeter solid to leave X = -1.7..+4.7 clear for the North Forest trailhead.
-	_solid(Vector3(23.3, 3.2, 2.6), Vector3(-13.35, 1.6, -21.5))
-	_solid(Vector3(20.3, 3.2, 2.6), Vector3(14.85, 1.6, -21.5))
-	# Dirt trail, timber trailhead posts, and lantern leading north to Eremerth Stone Forest.
-	Props.tbox(self, Vector3(4.6, 0.018, 13.5), Vector3(1.5, 0.009, -15.8), C_DIRT, "dirt")
-	for gx: float in [-1.4, 4.4]:
-		Props.tbox(self, Vector3(0.32, 1.9, 0.32), Vector3(gx, 0.95, -21.2), C_WOOD_DARK, "wood")
-		_solid(Vector3(0.45, 1.9, 0.45), Vector3(gx, 0.95, -21.2))
-	Props.lantern(self, Vector3(-1.4, 0.0, -20.2), 2.15)
-	Props.tbox(self, Vector3(0.14, 1.45, 0.14), Vector3(4.2, 0.725, -19.2), C_WOOD_DARK, "wood")
-	Props.tbox(self, Vector3(1.15, 0.30, 0.08), Vector3(3.75, 1.22, -19.2), C_WOOD, "wood")
+	_solid(Vector3(50.0, 3.2, 2.6), Vector3(0.0, 1.6, -21.5))
 	_solid(Vector3(50.0, 3.2, 2.6), Vector3(0.0, 1.6, 21.5))
 	_solid(Vector3(2.8, 3.2, 44.0), Vector3(24.6, 1.6, 0.0))
 	_solid(Vector3(1.2, 2.2, 16.0), Vector3(-23.8, 1.1, -13.0))

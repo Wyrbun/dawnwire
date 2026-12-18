@@ -2,7 +2,7 @@ extends SceneTree
 ## Verifies Eremerth Stone Forest Phase 2 (First Half, Rooms 1-5 + Hallingbough North Exit):
 ## - All 5 room scenes load with music = "dark_forest", fog-of-war (not pre-charted),
 ##   and dungeon_group_of() == "northern_forest".
-## - Hallingbough Village has Door_forest -> forest_trailhead.tscn & from_forest entry.
+## - Hallingbough Field (fields_threshold) has Door_forest -> forest_trailhead.tscn & from_forest entry (Village does not).
 ## - Save Terminal #1 in Collapsed Courtyard, Marble Bag plate in Sunken Mainline,
 ##   and Winch-Hook anchors in Trailhead, Courtyard, Junction, and Lift Maintenance Room.
 
@@ -47,8 +47,8 @@ func _run_checks() -> void:
 		var hb := hb_scn.instantiate() as FieldRoom
 		host.add_child(hb)
 		var df := hb.get_node_or_null("Doors/Door_forest") as FieldDoor
-		check(df != null and df.to_room.ends_with("forest_trailhead.tscn"), "Hallingbough Door_forest -> forest_trailhead.tscn")
-		check(hb.entry("from_forest") != null, "Hallingbough has from_forest entry")
+		check(df == null, "Hallingbough Village has no duplicate Door_forest")
+		check(hb.entry("from_forest") == null, "Hallingbough Village has no duplicate from_forest entry")
 		hb.queue_free()
 
 	var rooms := [

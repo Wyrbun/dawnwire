@@ -1788,17 +1788,27 @@ func _fade_to(alpha: float, seconds := FADE) -> void:
 
 # --- Fights ----------------------------------------------------------------
 
+## Whether field enemy `e` should join fight `f` initiated by touching `touched`.
+static func joins_fight(f: FieldFight, e: FieldEnemy, touched: FieldEnemy) -> bool:
+	if e == null or e.gone or e.fighter_scene == null:
+		return false
+	if e == touched:
+		return true
+	if f.circular:
+		var flat_d := Vector2(e.global_position.x - f.circle_center.x, e.global_position.z - f.circle_center.z).length()
+		return flat_d <= f.circle_radius + 3.0 and absf(e.global_position.y - f.circle_center.y) <= 2.0
+	if f.platform_escape or f.platform_lethal:
+		var deck_rect: Rect2 = f.area.grow(1.0)
+		return deck_rect.has_point(Vector2(e.global_position.x, e.global_position.z)) and absf(e.global_position.y - f.platform_y) < 1.0
+	return true
+
+
 ## Everything the battle needs, a short transition, then the battle scene.
 func _start_fight(enemy: FieldEnemy, how: String) -> void:
 	var f := _new_fight(how, enemy.global_position if enemy else leader.global_position)
 	for e in enemies:
-		if e.gone or e.fighter_scene == null:
+		if not joins_fight(f, e, enemy):
 			continue
-		# In open-area rooms, only pull nearby enemies into the circular arena.
-		if f.circular and e != enemy:
-			var flat_d := Vector2(e.global_position.x - f.circle_center.x, e.global_position.z - f.circle_center.z).length()
-			if flat_d > f.circle_radius + 3.0 or absf(e.global_position.y - f.circle_center.y) > 2.0:
-				continue
 		if e == enemy and how == CAUGHT:
 			f.catcher = f.enemies.size()
 		f.enemies.append({"scene": e.fighter_scene.resource_path, "pos": e.global_position, "facing": e.facing, "name": String(e.name)})
@@ -1853,7 +1863,7 @@ func _new_fight(how: String, enemy_anchor := Vector3.INF) -> FieldFight:
 		f.platform_y = float(plat_node.get_meta("platform_y", 0.0))
 		f.platform_lethal = bool(plat_node.get_meta("lethal_edges", false))
 		f.platform_escape = not f.platform_lethal
-		f.obstacles = room.battle_obstacles(f.area)
+		f.obstacles = room.battle_obstacles(f.area, Vector3.ZERO, 0.0, f.platform_y)
 	elif room.open_battle_radius > 0.0:
 		var r := room.open_battle_radius_for(party.size())
 		var lp := leader.global_position
@@ -2066,12 +2076,14 @@ func play_camp_talk(scene: Dictionary) -> void:
 			var dtw := create_tween()
 			dtw.tween_property(_camp_dim, "color:a", 0.34, 0.35).set_trans(Tween.TRANS_SINE)
 		if leader != null:
-			frame([leader.global_position + Vector3(0.0, 1.05, 0.0)], 0.45, -leader.flat_forward())
+			var fwd := leader.flat_forward()
+			var left_dir := Vector3(fwd.z, 0.0, -fwd.x)
+			frame([leader.global_position + Vector3(0.0, 1.05, 0.0)], 0.45, fwd)
 			bracer_light = OmniLight3D.new()
 			bracer_light.light_color = Color(0.25, 0.85, 0.85)
 			bracer_light.light_energy = 0.0
 			bracer_light.omni_range = 2.4
-			var left_off := -leader.global_transform.basis.x * 0.32 + Vector3(0.0, 0.92, 0.0)
+			var left_off := left_dir * 0.32 + fwd * 0.14 + Vector3(0.0, 0.92, 0.0)
 			bracer_light.position = leader.global_position + left_off
 			room.add_child(bracer_light)
 	var lines: Array = scene.get("lines", [])
@@ -2109,7 +2121,9 @@ func play_camp_talk(scene: Dictionary) -> void:
 
 
 func _camp_speaker_figure(speaker: String) -> Combatant:
-	if speaker == "Aurora" or speaker == "Wyr":
+	if speaker == "Aurora":
+		return null
+	if speaker == "Wyr":
 		return leader.figure if leader != null else null
 	var target := speaker.to_lower()
 	for i in party.size():
@@ -2118,15 +2132,15 @@ func _camp_speaker_figure(speaker: String) -> Combatant:
 			continue
 		if FieldState.member_name(i).to_lower() == target or w.figure.display_name.to_lower() == target:
 			return w.figure
-	return leader.figure if leader != null else null
+	return null
 
 
 func _run_terminal_menu(save_talk: Callable) -> void:
 	while is_inside_tree():
-		var ready := CampTalks.next_ready()
+		var next_talk := CampTalks.next_ready()
 		var opts: Array = [{"id": "save", "label": "Save", "teal_dot": false}]
-		if not ready.is_empty():
-			opts.append({"id": "talk", "label": "Talk", "teal_dot": bool(ready.get("aurora_only", false))})
+		if not next_talk.is_empty():
+			opts.append({"id": "talk", "label": "Talk", "teal_dot": bool(next_talk.get("aurora_only", false))})
 		opts.append({"id": "leave", "label": "Leave", "teal_dot": false})
 		var choice := await _prompt_terminal_menu(opts)
 		match choice:
@@ -2134,9 +2148,9 @@ func _run_terminal_menu(save_talk: Callable) -> void:
 				await save_talk.call(self)
 				return
 			"talk":
-				if not ready.is_empty():
-					await play_camp_talk(ready)
-					CampTalks.mark_seen(ready)
+				if not next_talk.is_empty():
+					await play_camp_talk(next_talk)
+					CampTalks.mark_seen(next_talk)
 			_:
 				return
 

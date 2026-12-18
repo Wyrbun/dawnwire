@@ -189,7 +189,7 @@ func _process(d) -> bool:
 	check(al.has_meta("rallied") and not me.has_meta("rallied"), "Rally: allies within 6 m")
 	a.ap = 0.0
 	a._party_turn_gains(al)
-	check(is_equal_approx(a.ap, minf(a.turn_start_ap + 10.0, a.current_max_ap)), "get 10 more AP when their turn starts (%.0f)" % a.ap)
+	check(is_equal_approx(a.ap, minf(a._turn_start_ap_now() + 10.0, a.current_max_ap)), "get 10 more AP when their turn starts (%.0f)" % a.ap)
 	give(wyr, ["second_oath"])
 	wyr.hp = wyr.max_hp - 40
 	al.hp = 10

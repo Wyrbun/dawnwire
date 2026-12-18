@@ -113,7 +113,8 @@ func _process(d):
 		4:
 			frame(d, "d")
 			if t < 1.6: return false
-			check(kn.get_node("Body").global_position.y > 0.6, "standing (%.2f)" % kn.get_node("Body").global_position.y)
+			var kn_body := kn.get_node_or_null("Body") as Node3D
+			check(kn_body != null and kn_body.global_position.y > 0.6, "standing (%.2f)" % (kn_body.global_position.y if kn_body != null else -1.0))
 			check(kn.timeline_pos > tl0, "timeline resumed once back on feet (%.1f -> %.1f)" % [tl0, kn.timeline_pos])
 			# A defended Smash (even baseline 0% recoverable): no knockdown.
 			g.forced_skill = g.skills.filter(func(s): return s.skill_name == "Left Golem Smash")[0]
@@ -140,7 +141,7 @@ func _process(d):
 			var pin_rig = kn.get_node_or_null("Limp") as Ragdoll
 			check(pin_rig != null and not pin_rig.blending(), "grounded victim stays physically on the floor (not blending upright)")
 			kn.global_position = Vector3(12, 0, 12)  # far outside the AoE
-			var hit_mods: Dictionary = a._targets_of(g)
+			var hit_mods: Dictionary = a._strike_targets_all(g, true)
 			check(hit_mods.has(kn), "grounded victim is still guaranteed to be hit by the 2nd step")
 			# Re-launching a blending ragdoll must sync bodies & never detach parts like Legos!
 			if pin_rig != null:

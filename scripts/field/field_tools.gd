@@ -828,7 +828,7 @@ func _fire_winch() -> void:
 			return Vector3.ZERO
 		var fwd := field.leader.flat_forward()
 		var right := Vector3(-fwd.z, 0.0, fwd.x)
-		return field.leader.global_position + Vector3(0.0, 0.96, 0.0) + fwd * 0.36 + right * 0.18
+		return field.leader.global_position + Vector3(0.0, 0.96, 0.0) + fwd * 0.36 - right * 0.18
 	if kind != "none":
 		field.face_toward(field.leader, target_pos)
 	Actor.gesture(field.leader.figure, Actor.TOSS)
@@ -847,7 +847,7 @@ func _fire_winch() -> void:
 		_beep(1180.0, 0.05, -12.0)
 		# Brief latch beat so the hook visibly bites before pulling or zipping.
 		await get_tree().create_timer(0.08).timeout
-		if field == null or field.leader == null or not is_inside_tree():
+		if field == null or field.leader == null or not is_inside_tree() or not is_instance_valid(node):
 			_hide_cable()
 			_winch_busy = false
 			return
@@ -882,7 +882,7 @@ func _fire_winch() -> void:
 						fw.place(spot, face_yaw)
 				field.leader.lay_trail_through([last_safe, field.leader.global_position])
 			field._set_frozen(false)
-			if node.has_meta("on_winch"):
+			if is_instance_valid(node) and node.has_meta("on_winch"):
 				var zcb: Callable = node.get_meta("on_winch")
 				if zcb.is_valid():
 					await zcb.call(field)
@@ -900,7 +900,7 @@ func _fire_winch() -> void:
 			if fig != null and is_instance_valid(fig):
 				fig.rotation.x = 0.0
 			_beep(340.0, 0.10, -10.0)
-			if node.has_meta("on_winch"):
+			if is_instance_valid(node) and node.has_meta("on_winch"):
 				var cb: Callable = node.get_meta("on_winch")
 				if cb.is_valid():
 					await cb.call(field)

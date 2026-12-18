@@ -76,10 +76,6 @@ position = Vector3(-10.5, 0, -5.2)
 [node name="from_transport" type="Marker3D" parent="Entries"]
 position = Vector3(-17.0, 0, 1.4)
 
-[node name="from_forest" type="Marker3D" parent="Entries"]
-position = Vector3(1.5, 0, -18.5)
-rotation = Vector3(0, 3.14159, 0)
-
 [node name="Door_threshold" type="Area3D" parent="Doors"]
 position = Vector3(-25.4, 1.5, 0)
 rotation = Vector3(0, 1.5708, 0)
@@ -91,12 +87,3 @@ label = "west to Hallingbough Field"
 [node name="Shape" type="CollisionShape3D" parent="Doors/Door_threshold"]
 shape = SubResource("Shape_door")
 
-[node name="Door_forest" type="Area3D" parent="Doors"]
-position = Vector3(1.5, 1.5, -22.4)
-script = ExtResource("2_door")
-to_room = "res://scenes/field/rooms/forest_trailhead.tscn"
-to_entry = "from_hallingbough"
-label = "north to Eremerth Stone Forest"
-
-[node name="Shape" type="CollisionShape3D" parent="Doors/Door_forest"]
-shape = SubResource("Shape_door")

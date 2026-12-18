@@ -45,6 +45,5 @@ func _run() -> void:
 	check(y1 > y0, "crumbled letters accelerate downward under gravity (%.1f -> %.1f)" % [y0, y1])
 
 	ui.queue_free()
-	if fails == 0:
-		print("ALL DIALOGUE FX CHECKS PASSED")
+	print("FAILS: ", fails)
 	quit(fails)

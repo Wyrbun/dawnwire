@@ -34,8 +34,10 @@ func _run_checks() -> void:
 	check(r4.sub_name == "Old Parking Lot", "Room 4 sub_name == Old Parking Lot")
 	var bodies4 := r4.find_children("*", "StaticBody3D", true, false)
 	var anchors4 := get_nodes_in_group("winch_anchor").filter(func(n): return r4.is_ancestor_of(n))
-	check(bodies4.size() >= 3, "Room 4 has crushed hood ramp, fallen ceiling pipe, and upper deck colliders (%d)" % bodies4.size())
-	check(anchors4.size() >= 4, "Room 4 has chasm zips, Overlook Relay #3, and north truck tow-rig pull (%d)" % anchors4.size())
+	var latches4 := get_nodes_in_group("talkable").filter(func(n): return r4.is_ancestor_of(n) and String(n.get_meta("examine", "")) == "Unlatch")
+	check(bodies4.size() >= 2, "Room 4 has crushed hood ramp and fallen ceiling pipe colliders (%d)" % bodies4.size())
+	check(anchors4.size() >= 3, "Room 4 has chasm zips and Overlook Relay #3 (%d)" % anchors4.size())
+	check(latches4.size() >= 1, "Room 4 has north Cistern shutter unlatch lever (%d)" % latches4.size())
 	r4.queue_free()
 
 	# Room 5: Abandoned Workshop

@@ -31,13 +31,16 @@ func _run_checks() -> void:
 	var host := Node3D.new()
 	root.add_child(host)
 
-	# 2. Verify Room 8 (Overgrown Balconies) has convex StaticBody3D ramps/girders & cutaway walls.
+	# 2. Verify Room 8 (Overgrown Balconies) has its entry ramp, cutaway lobby/apartment walls, and elevated battle decks.
 	var r8 := (load("res://scenes/field/rooms/forest_balconies.tscn") as PackedScene).instantiate() as FieldRoom
 	host.add_child(r8)
 	var bodies8 := r8.find_children("*", "StaticBody3D", true, false)
 	var walls8 := get_nodes_in_group("wall").filter(func(n): return r8.is_ancestor_of(n))
-	check(bodies8.size() >= 2, "Room 8 Overgrown Balconies uses convex StaticBody3D ramp/girder (%d)" % bodies8.size())
-	check(walls8.size() >= 3, "Room 8 Overgrown Balconies has cutaway interior walls (%d)" % walls8.size())
+	var decks8 := get_nodes_in_group("battle_platform").filter(func(n): return r8.is_ancestor_of(n))
+	var zips8 := get_nodes_in_group("winch_anchor").filter(func(n): return r8.is_ancestor_of(n))
+	check(bodies8.size() >= 1, "Room 8 Overgrown Balconies has convex StaticBody3D entry ramp (%d)" % bodies8.size())
+	check(walls8.size() >= 2, "Room 8 Overgrown Balconies has cutaway lobby & apartment walls (%d)" % walls8.size())
+	check(decks8.size() >= 4 and zips8.size() >= 6, "Room 8 Overgrown Balconies has spiralling battle decks (%d) and Winch-Hook zips (%d)" % [decks8.size(), zips8.size()])
 	r8.queue_free()
 
 	# 3. Verify Room 9 (Skyway Girder Crossing) has Overpass ramp, canopy booth roof, and Save Terminal #2.

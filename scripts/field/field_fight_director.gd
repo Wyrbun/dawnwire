@@ -599,9 +599,12 @@ func _build_zones(center: Vector3) -> void:
 	if fight.circular:
 		_build_ring()
 		return
-	if fight.platform_escape or fight.platform_lethal:
+	if fight.platform_escape:
 		_build_rect_border()
 		return
+	if fight.platform_lethal:
+		_build_rect_border()
+		# Lethal decks escape through room doors: fall through to draw the door zones.
 	if not fight.can_escape:
 		return
 	for i in fight.exits.size():
@@ -702,13 +705,94 @@ func _escape() -> void:
 	elif fight.platform_escape:
 		var out := _escape_dir if _escape_dir.length() > 0.01 else Vector3.BACK
 		var c := _arena_center()
-		var reach := (fight.area.size.x * 0.5 if absf(out.x) > 0.5 else fight.area.size.y * 0.5) + 1.6
-		var drop := c + out * reach
-		drop.y = 0.0
-		fight.escape_pos = drop
-		fight.escape_facing = atan2(-out.x, -out.z)
-		fight.has_escape_pos = true
+		var safe := _find_safe_platform_drop(out, c)
+		if bool(safe.get("ok", false)):
+			var chosen_dir: Vector3 = safe["dir"]
+			fight.escape_pos = Vector3(safe["pos"])
+			fight.escape_facing = atan2(-chosen_dir.x, -chosen_dir.z)
+			fight.has_escape_pos = true
+		else:
+			# No safe lower floor on any side: keep the party on the deck where they stood.
+			var lead: Combatant = battle.party[0]
+			var stay := lead.global_position + c
+			stay.y = c.y
+			fight.escape_pos = stay
+			fight.escape_facing = lead.rotation.y
+			fight.has_escape_pos = true
 	_finish_and_return()
+
+
+## Raycasts down from well above each candidate side of a non-lethal battle deck
+## (preferred direction first, then the other 3 cardinal sides) to find an open
+## street/lower floor in room space, rejecting voids, pits (room Y < -0.6), and
+## spots inside solid CSGBox3D blocks (e.g. dead-space rubble lockdowns).
+func _find_safe_platform_drop(preferred: Vector3, center: Vector3) -> Dictionary:
+	var world := battle.get_world_3d() if battle != null and battle.is_inside_tree() else null
+	if world == null:
+		return {"ok": false}
+	return FieldFightDirector.find_safe_platform_drop_in_space(world.direct_space_state, fight.area, center, preferred, true, room)
+
+
+## True if standing at `floor_pt` (in `room_node`'s world space) would place a
+## character inside any solid CSGBox3D collider at 0.3, 0.9, or 1.5 m up.
+static func is_spot_inside_solid(room_node: Node3D, floor_pt: Vector3) -> bool:
+	if room_node == null or not is_instance_valid(room_node):
+		return false
+	var boxes := room_node.find_children("*", "CSGBox3D", true, false)
+	for node in boxes:
+		var box := node as CSGBox3D
+		if box == null or not box.use_collision or box.get_parent() is CSGShape3D:
+			continue
+		var half := box.size * 0.5
+		for dy: float in [0.3, 0.9, 1.5]:
+			var lp := box.to_local(Vector3(floor_pt.x, floor_pt.y + dy, floor_pt.z))
+			if absf(lp.x) < half.x + 0.15 and absf(lp.y) < half.y and absf(lp.z) < half.z + 0.15:
+				return true
+	return false
+
+
+static func find_safe_platform_drop_in_space(space: PhysicsDirectSpaceState3D, area: Rect2, center: Vector3, preferred: Vector3, in_battle_space := true, room_node: Node3D = null) -> Dictionary:
+	if space == null:
+		return {"ok": false}
+	var dirs: Array[Vector3] = []
+	var pref := Vector3(preferred.x, 0.0, preferred.z)
+	if pref.length() > 0.01:
+		dirs.append(pref.normalized())
+	for d in [Vector3.BACK, Vector3.FORWARD, Vector3.RIGHT, Vector3.LEFT]:
+		var dup := false
+		for ex in dirs:
+			if ex.dot(d) > 0.95:
+				dup = true
+				break
+		if not dup:
+			dirs.append(d)
+	for d in dirs:
+		var reach := (area.size.x * 0.5 if absf(d.x) > 0.5 else area.size.y * 0.5) + 1.6
+		var rx := center.x + d.x * reach
+		var rz := center.z + d.z * reach
+		var qx := (d.x * reach) if in_battle_space else rx
+		var qz := (d.z * reach) if in_battle_space else rz
+		# Start well above any surrounding lockdown block (3.8–4.4 m) so the first
+		# hit is only accepted when it's an open lower floor, not the top of a block.
+		var top_y := 6.0 if in_battle_space else (center.y + 6.0)
+		var bot_y := (-center.y - 1.0) if in_battle_space else -1.0
+		var q := PhysicsRayQueryParameters3D.create(Vector3(qx, top_y, qz), Vector3(qx, bot_y, qz))
+		q.collision_mask = 1
+		q.hit_from_inside = false
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			continue
+		var nrm := Vector3(hit["normal"])
+		if nrm.y < 0.64:
+			continue
+		var hit_y := float(Vector3(hit["position"]).y)
+		var room_y := (hit_y + center.y) if in_battle_space else hit_y
+		if room_y < -0.6 or room_y > center.y - 0.5:
+			continue
+		if room_node != null and is_spot_inside_solid(room_node, Vector3(qx, hit_y, qz)):
+			continue
+		return {"ok": true, "pos": Vector3(rx, room_y, rz), "dir": d}
+	return {"ok": false}
 
 
 ## The battle's end wait is over: the Victory or the defeat panel.

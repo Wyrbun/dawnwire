@@ -44,7 +44,7 @@ func _run_checks() -> void:
 	check(f.party.size() == 2, "Sandbox starts with Wyr + Estar (size %d)" % f.party.size())
 
 	var decor: DebugArenaDecor = f.room.get_node("Decor")
-	for key in ["spawner", "trainer", "trader", "roster", "terminal"]:
+	for key in ["spawner", "trainer", "trader", "roster", "terminal", "director"]:
 		check(decor.people.has(key) and (decor.people[key] as Node).has_meta("on_talk"),
 				"Station '%s' spawned and wired" % key)
 

@@ -60,7 +60,8 @@ func _initialize():
 	check(int(after["def"]) == int(before["def"]) + 4 and int(after["res"]) == int(before["res"]) + 3 and int(after["hp"]) == int(before["hp"]) + 12
 		and int(after["luck"]) == int(before["luck"]) + 3 and is_equal_approx(float(after["spd"]), snappedf(float(before["spd"]) + 0.4, 0.1)),
 		"Salvaged Plating: Def +4, Res +3, HP +12; Miner's Token: Luck +3, Spd +0.4 (stats only, no passives)")
-	check(Equipment.ITEMS.values().all(func(it): return String(it.get("passive", "")) == ""), "the Prologue's gear has no passives")
+	var prologue_ids := ["imperial_sword", "imperial_plate", "salvaged_plating", "miners_token"]
+	check(prologue_ids.all(func(id): return String((Equipment.ITEMS[id] as Dictionary).get("passive", "")) == ""), "the Prologue's gear has no passives")
 	# A slot node refunded: what was in the extra slot comes off.
 	FieldState.skills = one.duplicate()
 	FieldState.equip("miners_token", 1)

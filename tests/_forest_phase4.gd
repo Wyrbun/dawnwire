@@ -78,6 +78,7 @@ func _run_checks() -> void:
 	# 4. Frontier Crawler Eremerth stop & Journal report unlock on won_forest_tahba.
 	var before_ids := TransportService.unlocked_towns().map(func(t): return String(t["id"]))
 	check(not before_ids.has("eremerth"), "Eremerth Crawler stop locked before Tahba")
+	FieldState.set_flag("geldast_audience")
 	FieldState.set_flag("won_forest_tahba")
 	var after_ids := TransportService.unlocked_towns().map(func(t): return String(t["id"]))
 	check(after_ids.has("eremerth"), "Eremerth Crawler stop unlocked after won_forest_tahba")

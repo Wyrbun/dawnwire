@@ -44,6 +44,5 @@ func _run() -> void:
 	CampTalks.mark_seen(t1)
 	check(CampTalks.next_ready().is_empty(), "tahba_cold_night (aurora_only) locked out by act2_aurora_lost")
 
-	if fails == 0:
-		print("ALL CAMP TALKS CHECKS PASSED")
+	print("FAILS: ", fails)
 	quit(fails)

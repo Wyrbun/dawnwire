@@ -356,18 +356,29 @@ func resolve_open_arena(anchor: Vector3, radius: float, must_include: Array = []
 	return {"center": center, "radius": radius}
 
 
-func battle_obstacles(custom_area: Rect2 = Rect2(), circle_center := Vector3.ZERO, circle_radius := 0.0) -> Array:
+func battle_obstacles(custom_area: Rect2 = Rect2(), circle_center := Vector3.ZERO, circle_radius := 0.0, floor_y := NAN) -> Array:
 	var list: Array = []
+	var has_floor_filter := not is_nan(floor_y)
 	for node in get_tree().get_nodes_in_group("obstacle"):
 		if not is_ancestor_of(node) or not node is Node3D:
 			continue
+		var n3 := node as Node3D
 		var r := 0.6
+		var half_h := 1.0
 		if node is CSGBox3D:
 			var box := (node as CSGBox3D).size
 			r = maxf(box.x, box.z) * 0.62
+			half_h = (n3.global_basis.y * box.y).length() * 0.5
 		elif node is CSGCylinder3D:
-			r = (node as CSGCylinder3D).radius
-		list.append([(node as Node3D).global_position, r])
+			var cyl := node as CSGCylinder3D
+			r = cyl.radius
+			half_h = (n3.global_basis.y * cyl.height).length() * 0.5
+		if has_floor_filter:
+			var top_y := n3.global_position.y + half_h
+			var bot_y := n3.global_position.y - half_h
+			if top_y <= floor_y + 0.05 or bot_y >= floor_y + 2.2:
+				continue
+		list.append([Vector3(n3.global_position.x, floor_y if has_floor_filter else n3.global_position.y, n3.global_position.z), r])
 	# (Thiago, 8 Dec: shelves and bars could be run through in fights; no
 	# room had tagged anything.) Every solid box standing in the fight's
 	# area counts too, walls and floors aside: a long one (a shelf, a run of
@@ -390,6 +401,11 @@ func battle_obstacles(custom_area: Rect2 = Rect2(), circle_center := Vector3.ZER
 		var tall := (basis.y * box.size.y).length()
 		if tall < 0.5 or minf(along_x.length(), along_z.length()) > 4.0:
 			continue  # (a kerb, or something room-sized)
+		if has_floor_filter:
+			var box_top := box.global_position.y + tall * 0.5
+			var box_bot := box.global_position.y - tall * 0.5
+			if box_top <= floor_y + 0.05 or box_bot >= floor_y + 2.2:
+				continue
 		var long := along_x if along_x.length() >= along_z.length() else along_z
 		var short := minf(along_x.length(), along_z.length())
 		var r := maxf(short / 2.0 + 0.05, 0.15)
@@ -405,7 +421,8 @@ func battle_obstacles(custom_area: Rect2 = Rect2(), circle_center := Vector3.ZER
 				if flat_d <= circle_radius + 0.5 and absf(at.y - circle_center.y) < 2.2:
 					list.append([Vector3(at.x, circle_center.y, at.z), r])
 			elif area.has_point(Vector2(here.x, here.z)):
-				list.append([Vector3(at.x, global_position.y, at.z), r])
+				var out_y := floor_y if has_floor_filter else global_position.y
+				list.append([Vector3(at.x, out_y, at.z), r])
 	return list
 
 
