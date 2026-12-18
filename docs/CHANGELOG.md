@@ -5,6 +5,13 @@ Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
 
+## Third check fixes: `_forest_phase2`, held pose preservation & `_knockdown` (18 Dec)
+
+- **`tests/_forest_phase2.gd`:** checked `get_node_or_null("Entries/from_forest")` directly instead of `FieldRoom.entry("from_forest")` (which falls back to the room's first entry when missing) for both `fields_threshold.tscn` and `hallingbough_village.tscn`.
+- **Non-destructive held cutscene poses (`actor.gd`, `_cutscene_gestures.gd`):** `Actor.cross_arms()`, `Actor.hands_on_hips()`, `Actor.think()`, and `Actor.clear_pose()` now snapshot any pre-existing `ArmL`/`ArmR`/`ForearmL`/`ForearmR`/`Chest` entries in `anim.extra` before overriding them and restore them on clear (making `clear_pose()` a safe no-op when no `cutscene_pose` is active, so `hold_pole()` / `hold_arm()` / carry holds are never wiped).
+- **`tests/_knockdown.gd`:** kept non-Knight allies (including the Cleric) held during steps 2–3 so the Cleric can no longer reach her turn and re-freeze the battle before the `"battle unfroze cleanly after turn ended"` check.
+
+
 ## Third check of the 18 Dec fixes; HANDOFF updated (18 Dec)
 
 - **Check (Claude):** clean import, no new warnings on the changed lines, 157 tests. Escape drops in Rooms 1–8: none of the 84 checks lands in a void, a pit, inside a solid block or under a roof, and battle space and field space agree. `_platform_arenas` and `_cutscene_gestures` pass; every door and entry still resolves after Hallingbough's north exit was removed. Still open: `_forest_phase2.gd` checks `FieldRoom.entry("from_forest")`, which falls back to the room's first entry, so its Hallingbough checks can't fail or pass as meant.
@@ -18,6 +25,9 @@ Player-facing notes per public build are in `RELEASES.md`.
   - Added optional `floor_y` height filtering to `FieldRoom.battle_obstacles()` (both the `obstacle` group and `CSGBox3D` loops) and passed `f.platform_y` from `FieldScene._new_fight()` so ground-floor props under raised decks never become invisible walls on rooftops.
   - Added safe-drop raycasting (`FieldFightDirector.find_safe_platform_drop_in_space()`) to platform-escape drops in `_escape()`—checking the preferred direction first, then the other three cardinal sides for a real lower floor (`-0.6 <= room_y <= platform_y - 0.5`), and falling back to staying on the deck if no side has a safe floor.
   - Updated `FieldFightDirector._build_zones()` so lethal decks (`platform_lethal`) draw both the crimson danger perimeter and the room's door escape zones, matching the escape hint.
+- **Shoulder-lift channel & Shrug / Cross Arms / Thinking pose rework (`figure_anim.gd`, `actor.gd`, `_cutscene_gestures.gd`):**
+  - Added a `"shrug"` `Vector3` offset channel to `FigureAnim` (`rest_pos` recorded in `attach()`, applied to `ArmL`/`ArmR` positions with a subtle `-0.42x` `Head` dip in `_apply()`, and smoothly damped in `_smooth_pose()`).
+  - Reworked `Actor.SHRUG`, `Actor.CROSS_ARMS` / `Actor.cross_arms()`, and `Actor.THINK` / `Actor.think()` using proper upper-arm Y-axis twist and forward chest clearance so forearms splay outward cleanly on shrug, stack horizontally in front of the torso on crossed arms, and place the right hand directly under the chin/muzzle on thinking.
 - **Claude re-check fixes: solid-block escape drops & `_platform_arenas.gd` (`field_fight_director.gd`, `field_scene.gd`, `_platform_arenas.gd`):**
   - Updated `FieldFightDirector.find_safe_platform_drop_in_space()` to raycast down from `+6.0 m` above the deck (rejecting 3.8–4.4 m `_rubble_lockdown()` blocks from above) and added `FieldFightDirector.is_spot_inside_solid()` (testing `0.3`, `0.9`, and `1.5 m` above the landing floor against solid `CSGBox3D` colliders).
   - Extracted the enemy inclusion filter into `FieldScene.joins_fight()` so `_start_fight()` and `tests/_platform_arenas.gd` share the exact same check.

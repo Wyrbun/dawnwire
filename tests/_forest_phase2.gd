@@ -38,7 +38,7 @@ func _run_checks() -> void:
 		host.add_child(ft)
 		var df_t := ft.get_node_or_null("Doors/Door_forest") as FieldDoor
 		check(df_t != null and df_t.to_room.ends_with("forest_trailhead.tscn"), "Hallingbough Field Door_forest -> forest_trailhead.tscn")
-		check(ft.entry("from_forest") != null, "Hallingbough Field has from_forest entry")
+		check(ft.get_node_or_null("Entries/from_forest") != null, "Hallingbough Field has from_forest entry")
 		ft.queue_free()
 
 	var hb_scn := load("res://scenes/field/rooms/hallingbough_village.tscn") as PackedScene
@@ -48,7 +48,7 @@ func _run_checks() -> void:
 		host.add_child(hb)
 		var df := hb.get_node_or_null("Doors/Door_forest") as FieldDoor
 		check(df == null, "Hallingbough Village has no duplicate Door_forest")
-		check(hb.entry("from_forest") == null, "Hallingbough Village has no duplicate from_forest entry")
+		check(hb.get_node_or_null("Entries/from_forest") == null, "Hallingbough Village has no duplicate from_forest entry")
 		hb.queue_free()
 
 	var rooms := [

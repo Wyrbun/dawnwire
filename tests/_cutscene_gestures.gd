@@ -35,6 +35,14 @@ func _run() -> void:
 		check(Actor.gesture_by_name(wyr, gname), "Actor.gesture_by_name('%s') plays cleanly" % gname)
 		await process_frame
 
+	# 1b. Shrug shoulder-lift channel raises ArmL/ArmR in Y and dips Head slightly.
+	var arm_l := wyr.anim.joints.get("ArmL") as Node3D
+	var rest_y := float(Vector3(wyr.anim.rest_pos["ArmL"]).y) if arm_l != null else 0.0
+	Actor.gesture(wyr, Actor.SHRUG)
+	wyr.anim._process(0.28)
+	check(arm_l != null and arm_l.position.y > rest_y + 0.03,
+			"Actor.SHRUG lifts shoulders via FigureAnim shrug channel (%.3f -> %.3f)" % [rest_y, arm_l.position.y if arm_l else 0.0])
+
 	# 2. Persistent held poses set metadata & extra keys, and clear_pose() wipes them.
 	Actor.cross_arms(wyr, true)
 	check(String(wyr.get_meta("cutscene_pose", "")) == "cross_arms" and wyr.anim.extra.has("ArmL") and wyr.anim.extra.has("ArmR"),
@@ -45,6 +53,19 @@ func _run() -> void:
 	check(String(wyr.get_meta("cutscene_pose", "")) == "think", "Actor.think() applies held pose")
 	Actor.clear_pose(wyr)
 	check(not wyr.has_meta("cutscene_pose") and not wyr.anim.extra.has("ArmL"), "Actor.clear_pose() clears held pose cleanly")
+
+	# 3. Held cutscene poses save and restore prior arm holds (e.g. hold_arm) and clear_pose is a no-op without a pose.
+	Actor.hold_arm(wyr, true)
+	var saved_arm_l: Vector3 = wyr.anim.extra["ArmL"]
+	Actor.clear_pose(wyr)
+	check(wyr.anim.extra.has("ArmL") and wyr.anim.extra["ArmL"] == saved_arm_l,
+			"Actor.clear_pose() does not wipe hold_arm when no cutscene_pose is set")
+	Actor.cross_arms(wyr, true)
+	Actor.think(wyr, true)
+	Actor.clear_pose(wyr)
+	check(wyr.anim.extra.has("ArmL") and wyr.anim.extra["ArmL"] == saved_arm_l,
+			"Held cutscene pose -> clear_pose() restores prior hold_arm cleanly")
+	Actor.hold_arm(wyr, false)
 
 	host.queue_free()
 	print("FAILS: ", fails)

@@ -293,33 +293,35 @@ const HALT := {"len": 1.8, "impact": 0.3, "keys": [
 	[1.4, {"ArmR": Vector3(-60, 0, 2), "ForearmR": Vector3(-85, 0, 0), "Head": Vector3(-4, 0, 0), "Chest": Vector3(-2, -4, 0), "lean": Vector3(-2, 0, 0)}],
 ]}
 
-## Shrug: both upper arms lift slightly out, forearms open upward, head tilts
-## to one side ("beats me"), held a beat, then relaxed.
+## Shrug: shoulders hike up toward the ears, head dips & tilts ("beats me"),
+## upper arms twist outward so forearms splay open to the sides.
 const SHRUG := {"len": 1.45, "impact": 0.35, "keys": [
-	[0.28, {"ArmL": Vector3(-18, 0, -28), "ForearmL": Vector3(-88, 0, -18), "ArmR": Vector3(-18, 0, 28), "ForearmR": Vector3(-88, 0, 18),
-			"Chest": Vector3(-4, 0, 0), "Head": Vector3(-4, 6, 12), "step": Vector3(0, 0.02, 0)}],
-	[0.95, {"ArmL": Vector3(-16, 0, -26), "ForearmL": Vector3(-84, 0, -16), "ArmR": Vector3(-16, 0, 26), "ForearmR": Vector3(-84, 0, 16),
-			"Chest": Vector3(-3, 0, 0), "Head": Vector3(-3, 6, 10), "step": Vector3(0, 0.015, 0)}],
+	[0.26, {"ArmL": Vector3(-24, 60, 0), "ForearmL": Vector3(-87, 0, 0), "ArmR": Vector3(-24, -60, 0), "ForearmR": Vector3(-87, 0, 0),
+			"shrug": Vector3(0.0, 0.065, 0.0), "Chest": Vector3(-3, 0, 0), "Head": Vector3(-4, 6, 12)}],
+	[0.95, {"ArmL": Vector3(-22, 56, 0), "ForearmL": Vector3(-84, 0, 0), "ArmR": Vector3(-22, -56, 0), "ForearmR": Vector3(-84, 0, 0),
+			"shrug": Vector3(0.0, 0.055, 0.0), "Chest": Vector3(-2, 0, 0), "Head": Vector3(-3, 6, 10)}],
 ]}
 
-## Crossed arms (one-shot beat): folds both forearms across the chest, holds,
-## then lowers. Use `Actor.cross_arms(c, true)` to hold across multiple lines.
+## Crossed arms (one-shot beat): shoulders twist inward and pitch forward so
+## both forearms fold flat in front of the chest (right stacked above left).
+## Use `Actor.cross_arms(c, true)` to hold across multiple lines.
 const CROSS_ARMS := {"len": 2.4, "impact": 0.4, "keys": [
-	[0.35, {"ArmL": Vector3(-34, 0, 28), "ForearmL": Vector3(-104, 0, 24), "ArmR": Vector3(-38, 0, -28), "ForearmR": Vector3(-108, 0, -24),
+	[0.35, {"ArmL": Vector3(-30, -78, -24), "ForearmL": Vector3(-63, 0, 0), "ArmR": Vector3(-36, 78, 30), "ForearmR": Vector3(-63, 0, 0),
 			"Chest": Vector3(-3, -4, 0), "Head": Vector3(-2, 4, 0)}],
-	[1.85, {"ArmL": Vector3(-34, 0, 28), "ForearmL": Vector3(-104, 0, 24), "ArmR": Vector3(-38, 0, -28), "ForearmR": Vector3(-108, 0, -24),
+	[1.85, {"ArmL": Vector3(-30, -78, -24), "ForearmL": Vector3(-63, 0, 0), "ArmR": Vector3(-36, 78, 30), "ForearmR": Vector3(-63, 0, 0),
 			"Chest": Vector3(-3, -4, 0), "Head": Vector3(-2, 4, 0)}],
 ]}
 
-## Thinking (one-shot beat): right hand up to the chin, left arm folded under
-## the elbow, head tilted thoughtfully. Use `Actor.think(c, true)` to hold.
+## Thinking (one-shot beat): left arm folded across the chest supporting the
+## right elbow, right hand raised right up to the chin/muzzle, head tilted.
+## Use `Actor.think(c, true)` to hold across multiple lines.
 const THINK := {"len": 2.6, "impact": 0.45, "keys": [
-	[0.42, {"ArmR": Vector3(-32, 0, -22), "ForearmR": Vector3(-128, 0, 0), "ArmL": Vector3(-22, 0, 28), "ForearmL": Vector3(-82, 0, 0),
-			"Head": Vector3(-6, 6, 10), "Chest": Vector3(0, -4, 0)}],
-	[1.35, {"ArmR": Vector3(-34, 0, -22), "ForearmR": Vector3(-132, 0, 0), "ArmL": Vector3(-22, 0, 28), "ForearmL": Vector3(-82, 0, 0),
-			"Head": Vector3(-8, -4, 12), "Chest": Vector3(0, -2, 0)}],
-	[2.05, {"ArmR": Vector3(-32, 0, -22), "ForearmR": Vector3(-128, 0, 0), "ArmL": Vector3(-22, 0, 28), "ForearmL": Vector3(-82, 0, 0),
-			"Head": Vector3(-6, 4, 10), "Chest": Vector3(0, -4, 0)}],
+	[0.42, {"ArmL": Vector3(-42, -90, -30), "ForearmL": Vector3(-45, 0, 0), "ArmR": Vector3(-54, 84, 42), "ForearmR": Vector3(-87, 0, 0),
+			"Head": Vector3(-4, 6, 10), "Chest": Vector3(0, -4, 0)}],
+	[1.35, {"ArmL": Vector3(-42, -90, -30), "ForearmL": Vector3(-45, 0, 0), "ArmR": Vector3(-56, 84, 42), "ForearmR": Vector3(-90, 0, 0),
+			"Head": Vector3(-6, -4, 12), "Chest": Vector3(0, -2, 0)}],
+	[2.05, {"ArmL": Vector3(-42, -90, -30), "ForearmL": Vector3(-45, 0, 0), "ArmR": Vector3(-54, 84, 42), "ForearmR": Vector3(-87, 0, 0),
+			"Head": Vector3(-4, 4, 10), "Chest": Vector3(0, -4, 0)}],
 ]}
 
 ## Startled: sharp flinch back with a tiny hop, forearms snapping up in front,
@@ -1059,65 +1061,78 @@ static func gesture_by_name(c: Combatant, gesture_name: String) -> bool:
 	return true
 
 
-## Clears any held upper-body cutscene pose (cross_arms / hands_on_hips / think).
-static func clear_pose(c: Combatant) -> void:
+const _CUTSCENE_POSE_KEYS := ["ArmL", "ArmR", "ForearmL", "ForearmR", "Chest"]
+
+
+static func _apply_cutscene_pose(c: Combatant, pose_name: String, values: Dictionary) -> void:
 	_when_ready(c, func():
 		if not c.anim:
 			return
-		for key in ["ArmL", "ArmR", "ForearmL", "ForearmR", "Chest"]:
+		if not c.has_meta("cutscene_pose"):
+			var prev := {}
+			for key in _CUTSCENE_POSE_KEYS:
+				if c.anim.extra.has(key):
+					prev[key] = c.anim.extra[key]
+			c.set_meta("_cutscene_pose_prev", prev)
+		for key in _CUTSCENE_POSE_KEYS:
 			c.anim.extra.erase(key)
-		c.remove_meta("cutscene_pose"))
+		for key in values:
+			c.anim.extra[key] = values[key]
+		c.set_meta("cutscene_pose", pose_name))
+
+
+## Clears any held upper-body cutscene pose (cross_arms / hands_on_hips / think)
+## and restores any prior arm hold (hold_pole, hold_arm, etc.). No-op if none set.
+static func clear_pose(c: Combatant) -> void:
+	_when_ready(c, func():
+		if not c.anim or not c.has_meta("cutscene_pose"):
+			return
+		for key in _CUTSCENE_POSE_KEYS:
+			c.anim.extra.erase(key)
+		var prev: Dictionary = c.get_meta("_cutscene_pose_prev", {})
+		for key in prev:
+			c.anim.extra[key] = prev[key]
+		c.remove_meta("cutscene_pose")
+		c.remove_meta("_cutscene_pose_prev"))
 
 
 ## Held cutscene pose: arms crossed over the chest across multiple lines.
 static func cross_arms(c: Combatant, on := true) -> void:
-	_when_ready(c, func():
-		if not c.anim:
-			return
-		for key in ["ArmL", "ArmR", "ForearmL", "ForearmR", "Chest"]:
-			c.anim.extra.erase(key)
-		if on:
-			c.anim.extra["ArmL"] = Vector3(-34, 0, 28)
-			c.anim.extra["ForearmL"] = Vector3(-104, 0, 24)
-			c.anim.extra["ArmR"] = Vector3(-38, 0, -28)
-			c.anim.extra["ForearmR"] = Vector3(-108, 0, -24)
-			c.anim.extra["Chest"] = Vector3(-3, -4, 0)
-			c.set_meta("cutscene_pose", "cross_arms")
-		else:
-			c.remove_meta("cutscene_pose"))
+	if not on:
+		clear_pose(c)
+		return
+	_apply_cutscene_pose(c, "cross_arms", {
+		"ArmL": Vector3(-30, -78, -24),
+		"ForearmL": Vector3(-63, 0, 0),
+		"ArmR": Vector3(-36, 78, 30),
+		"ForearmR": Vector3(-63, 0, 0),
+		"Chest": Vector3(-3, -4, 0),
+	})
 
 
 ## Held cutscene pose: hands planted on hips across multiple lines.
 static func hands_on_hips(c: Combatant, on := true) -> void:
-	_when_ready(c, func():
-		if not c.anim:
-			return
-		for key in ["ArmL", "ArmR", "ForearmL", "ForearmR", "Chest"]:
-			c.anim.extra.erase(key)
-		if on:
-			c.anim.extra["ArmL"] = Vector3(10, 0, -36)
-			c.anim.extra["ForearmL"] = Vector3(-86, 0, 44)
-			c.anim.extra["ArmR"] = Vector3(10, 0, 36)
-			c.anim.extra["ForearmR"] = Vector3(-86, 0, -44)
-			c.anim.extra["Chest"] = Vector3(-5, 0, 0)
-			c.set_meta("cutscene_pose", "hands_on_hips")
-		else:
-			c.remove_meta("cutscene_pose"))
+	if not on:
+		clear_pose(c)
+		return
+	_apply_cutscene_pose(c, "hands_on_hips", {
+		"ArmL": Vector3(10, 0, -36),
+		"ForearmL": Vector3(-86, 0, 44),
+		"ArmR": Vector3(10, 0, 36),
+		"ForearmR": Vector3(-86, 0, -44),
+		"Chest": Vector3(-5, 0, 0),
+	})
 
 
 ## Held cutscene pose: hand to chin thinking pose across multiple lines.
 static func think(c: Combatant, on := true) -> void:
-	_when_ready(c, func():
-		if not c.anim:
-			return
-		for key in ["ArmL", "ArmR", "ForearmL", "ForearmR", "Chest"]:
-			c.anim.extra.erase(key)
-		if on:
-			c.anim.extra["ArmR"] = Vector3(-32, 0, -22)
-			c.anim.extra["ForearmR"] = Vector3(-128, 0, 0)
-			c.anim.extra["ArmL"] = Vector3(-22, 0, 28)
-			c.anim.extra["ForearmL"] = Vector3(-82, 0, 0)
-			c.anim.extra["Chest"] = Vector3(0, -4, 0)
-			c.set_meta("cutscene_pose", "think")
-		else:
-			c.remove_meta("cutscene_pose"))
+	if not on:
+		clear_pose(c)
+		return
+	_apply_cutscene_pose(c, "think", {
+		"ArmL": Vector3(-42, -90, -30),
+		"ForearmL": Vector3(-45, 0, 0),
+		"ArmR": Vector3(-54, 84, 42),
+		"ForearmR": Vector3(-87, 0, 0),
+		"Chest": Vector3(0, -4, 0),
+	})

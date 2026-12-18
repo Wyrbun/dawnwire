@@ -27,6 +27,7 @@ var fighter: Combatant
 var body: Node3D
 var joints := {}
 var rest := {}
+var rest_pos := {}
 var body_rest := Vector3.ZERO
 
 var _time := 0.0
@@ -131,6 +132,7 @@ static func attach(c: Combatant) -> FigureAnim:
 		if node:
 			anim.joints[j] = node
 			anim.rest[j] = node.rotation_degrees
+			anim.rest_pos[j] = node.position
 	anim.body_rest = anim.body.position
 	c.add_child(anim)
 	# Weapon trails, where the figure marks a weapon's base and tip.
@@ -276,7 +278,7 @@ func _seq_pose(t: float) -> Dictionary:
 	var end := {}
 	for k in last:
 		# Full turns stay turned (a spin, a twirl): it ends where it started.
-		if k != "dash" and k != "step":
+		if k != "dash" and k != "step" and k != "shrug":
 			var v := Vector3(last[k])
 			end[k] = Vector3(roundf(v.x / 360.0), roundf(v.y / 360.0), roundf(v.z / 360.0)) * 360.0
 	keys.append([float(_seq["len"]), end])
@@ -1316,8 +1318,9 @@ func _smooth_pose(target: Dictionary, delta: float) -> Dictionary:
 			continue
 		var want: Vector3 = Vector3(target.get(key, Vector3.ZERO))
 		var cur: Vector3 = Vector3(_pose_now.get(key, Vector3.ZERO))
-		var next_v: Vector3 = cur.lerp(want, k_step if key == "step" else k_rot)
-		if not target.has(key) and next_v.length() < 0.02:
+		var is_pos_key := key == "step" or key == "shrug"
+		var next_v: Vector3 = cur.lerp(want, k_step if is_pos_key else k_rot)
+		if not target.has(key) and next_v.length() < (0.002 if is_pos_key else 0.02):
 			_pose_now.erase(key)
 		else:
 			_pose_now[key] = next_v
@@ -1389,6 +1392,12 @@ func _apply(pose: Dictionary) -> void:
 	var flip := Vector3(-1, 1, 1)
 	for j in joints:
 		(joints[j] as Node3D).rotation_degrees = Vector3(rest[j]) + Vector3(pose.get(j, Vector3.ZERO)) * flip
+	var shrug := Vector3(pose.get("shrug", Vector3.ZERO))
+	for j in ["ArmL", "ArmR"]:
+		if joints.has(j) and rest_pos.has(j):
+			(joints[j] as Node3D).position = Vector3(rest_pos[j]) + shrug
+	if joints.has("Head") and rest_pos.has("Head"):
+		(joints["Head"] as Node3D).position = Vector3(rest_pos["Head"]) + Vector3(0.0, -shrug.y * 0.42, 0.0)
 	_apply_grips(pose)
 	_apply_bow(pose)
 	var lean := Vector3(pose.get("lean", Vector3.ZERO)) * flip

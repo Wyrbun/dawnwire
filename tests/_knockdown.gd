@@ -65,8 +65,8 @@ func _process(d):
 			h0 = kn.get_node("Limp").torso.global_position.y
 			kn.timeline_pos = 10.0
 			tl0 = kn.timeline_pos
-			for c in a.combatants: c.hold = false
-			g.hold = true; ar.hold = true
+			for c in a.combatants: c.hold = true
+			kn.hold = false
 			step = 2; t = 0
 		2:
 			frame(d, "b")
