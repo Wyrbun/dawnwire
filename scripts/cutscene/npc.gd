@@ -195,14 +195,7 @@ static func restyle(c: Combatant, look: Dictionary) -> void:
 	c._body_rest_position = body.position
 	if c.anim:
 		# The animator keeps going with the new joints (and the same trails).
-		c.anim.joints.clear()
-		c.anim.rest.clear()
-		for j in FigureAnim.JOINTS:
-			var node := body.find_child(j, true, false) as Node3D
-			if node:
-				c.anim.joints[j] = node
-				c.anim.rest[j] = node.rotation_degrees
-		c.anim.body_rest = body.position
+		c.anim.refresh_joints()
 	else:
 		c.anim = FigureAnim.attach(c)
 

@@ -5,6 +5,68 @@ Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
 
+## Skyway marble rail & `pit_curb` marble pass-through fix (18 Dec)
+
+- **`scripts/field/field_tools.gd`:** added `_marble_exclude()` (party walkers + `pit_curb` `CollisionObject3D`s) and used it in both marble `_process()` and `aim_path()` so invisible chasm curbs never bounce marbles or deflect their dotted aim line.
+- **`scripts/field/forest_decor.gd` (`_build_skyway`):** extended `_sky_girder` 1.2 m south onto the South Highway Deck (`Z = +7.2`) and added `SkywayGirderFunnel` (`marble_groove` + `marble_target` with `bank_node = SkywayMarbleLatch`) at `(-4.2, DECK_Y + 0.04, 7.0)` so aiming snaps cleanly into the girder mouth, previews the full rail path across the chasm, and smoothly carries the marble into the latch to drop the drawbridge.
+
+
+## Skyway Girder Crossing devnote fixes: floating Winch-Hook anchor & deck-edge wedge trap (18 Dec)
+
+- **`scripts/field/forest_decor.gd` (`_build_skyway`, `_lower_skyway_bridge`):**
+  - Bolted the Skyway girder pull `WinchAnchor` directly onto `_sky_girder` (reparented at local `(0.0, 0.80, -2.0)`, flush with the I-beam top `0.36` minus the `0.44` pedestal offset) so it no longer floats midair over the chasm and rotates cleanly with the girder.
+  - Replaced the recessed `_sky_gap_blocker` (`Z = -5.3..+5.3`, which left a `0.7 m` trap gap along `Z = 5.3..6.0` where Wyr could slide down to `Y = 5.07` and get stuck) with flush `Z = +/-6.0` `_pit_curb()` barriers (`_sky_gap_blocker` typed `StaticBody3D`, disabled via `collision_layer = 0` when the drawbridge lowers), plus permanent side/chasm `_pit_curb()` guards along the outer highway deck edges and upper gantries.
+
+
+## Dev-only in-game F1 bug/note overlay with screenshot annotations (18 Dec)
+
+- **`scripts/dev/dev_note_overlay.gd` & `project.godot`:** added the `DevNotes` autoload (`class_name DevNoteOverlay`), strictly guarded with `OS.is_debug_build()` so it is never active in exported player builds. Pressing **F1** captures the clean viewport before showing UI, downscales to `<= 960 px` wide, pauses gameplay and blocks all underlying inputs, and opens an interactive preview with bright-red **Box** (default), **Arrow**, **Freehand**, **Undo** (right-click / `Ctrl+Z`), and **Clear** annotation tools plus a note field (`Ctrl+Enter` to send, `Esc` to cancel). On Send, bakes annotations directly onto the PNG and writes matching `<timestamp>.png` + `<timestamp>.json` (with note, `processed: false`, `has_annotations`, `git_commit`, `scene_path`, `in_scene`/`in_battle`, `FieldScene` room/position/camera/tool/party state, and active `BattleArena` state) into `res://.devnotes/`.
+- **`.gitignore`:** ignored `.devnotes/`.
+- **`AGENTS.md`:** added section 6 describing the `"process devnotes"` batch workflow.
+- **`tests/_dev_notes.gd`:** added headless unit tests covering downscaling, Box/Arrow/Freehand annotation rasterization, JSON payload capture, and save/cleanup.
+
+
+## Antigravity workflow tools, skills & 6 pre-existing test failures cleared (18 Dec)
+
+- **`tools/run_tests.ps1`:** added a Windows PowerShell test runner that auto-resolves Godot (`godot` on `PATH`, `$env:GODOT_BIN`, or `D:\Godot\Godot_v4.7.2-stable_win64_console.exe`), runs `--headless --import` first, skips recorders (`_shot*`, `_gif*`, `_cam.gd`, `*sim`), and supports `-Tests`, `-Match`, `-Suite prologue|all`, `-ImportOnly`, `-SkipImport`, and `-RetryFlaky`.
+- **`.agents/skills/`:** added two project-scoped Antigravity skills—`verify-dawnwire` (import + test verification workflow) and `review-diff` (fresh-eyes review + direct fix + logging checklist).
+- **Cleared all 6 pre-existing test failures (now 0 known failures):**
+  - **`scripts/battle/enemy_figure.gd` (`_forest_phase1`):** set `c.set_meta("figure_style", "biped")` on `"tahba_monk"` before returning early from `Figure.build(c)`.
+  - **`scenes/field/rooms/fields_bandit_camp.tscn` (`_patrols`):** shifted `CampArcanist`'s patrol line slightly south (`(7.5, 0, -3.0)` to `(-2.0, 0, -3.0)`) so it no longer clips the courtyard Scrap-Bell collider at `(6.4, 0, -4.6)`.
+  - **`tests/_party_stats.gd`:** updated the Haywire Automaton HP check from `200` to `260` to match the Prologue balance pass.
+  - **`tests/_mousekeys.gd`:** updated `Settings.option_rows()` counts and `Debug:` index (`14`/`13` with Renderer, `13`/`12` without) to account for the two minimap option rows (`map_orient`, `map_corner`).
+  - **`tests/_arts.gd` & `tests/_archer_arts.gd`:** updated Double Slash and Triple Shot expected damage to apply `g.mitigate(..., false)` now that Boss Rush enemies carry `defence`, and equalized `g2.defence` during the Piercing Arrow 75% falloff check.
+- **`AGENTS.md` & `docs/HANDOFF.md`:** documented `tools/run_tests.ps1` and `.agents/skills/`, and cleared the old pre-existing failures list.
+
+
+## Claude now fixes what it finds; HANDOFF updated (18 Dec)
+
+- **`AGENTS.md`:** under Multi-AI roles, Claude now fixes errors it identifies itself, then records them in `docs/HANDOFF.md` (or `AGENTS.md` for rule changes) and logs them here.
+- **`docs/HANDOFF.md`:** replaced "Next for Gemini: Claude's fourth check" with a resolved status: both fourth-check items fixed by Gemini and verified by Claude (clean import; `_cutscene_gestures`, `_face`, `_hands`, `_mage2`, `_weapon_models`, `_cutscene_limbs` all `FAILS: 0`), plus Claude's doc comment fix and the new workflow.
+
+
+## `figure_anim.gd` doc comment fix (18 Dec)
+
+- **`scripts/battle/figure_anim.gd`:** moved the `## Sets up the animator on a fighter whose figure was built.` doc comment back above `attach()`; it had ended up above the new `refresh_joints()` when that function was extracted. Comment only, no behaviour change.
+
+
+## Root project instructions file (`AGENTS.md`) (18 Dec)
+
+- **`AGENTS.md`:** added a root project instructions file summarizing Dawnwire's workflow and rules—strict GDScript typing (warnings as errors), canonical character pronouns (Wyr = they/them, Estar = she), key technical invariants, git hygiene (never auto-committing), mandatory dated `docs/CHANGELOG.md` entries, and required `godot --path . --headless --import` plus relevant headless test verification before finishing.
+
+
+## Fourth check fixes: `figure_anim.gd` strict bool type & `Npc.restyle()` `rest_pos` refresh (18 Dec)
+
+- **`scripts/battle/figure_anim.gd`:** explicitly typed `var is_pos_key: bool = key == "step" or key == "shrug"` in `_smooth_pose()`, fixing the GDScript type-inference parse error, and extracted `FigureAnim.refresh_joints()` so `joints`, `rest`, `rest_pos`, and `body_rest` are always refreshed together.
+- **`scripts/cutscene/npc.gd`:** updated `Npc.restyle()` to call `c.anim.refresh_joints()`, ensuring `anim.rest_pos` is rebuilt alongside `joints` and `rest` when restyling an existing figure.
+
+
+## Fourth check of the 18 Dec fixes; HANDOFF updated (18 Dec)
+
+- **Check (Claude):** `figure_anim.gd` line 1321 (`var is_pos_key := key == "step" or key == "shrug"`) doesn't compile ("Cannot infer the type"), so `combatant.gd`, `figure.gd`, the arenas and the title menu don't load and the game doesn't start. With that line typed as `bool` in Claude's own copy, all 157 tests ran and only the six older failures remain, with no new warnings on the changed lines. `_forest_phase2` passes, a held cutscene pose restores the arm hold it covered, and `_knockdown`'s turn-menu failure is gone: the unheld Cleric could reach her turn, which failed the old test in 7 of 30 runs and the new one in 0 of 30. `Npc.restyle()` doesn't refresh the new `anim.rest_pos`; harmless today, since every figure has the same shoulder and head spots.
+- **`docs/HANDOFF.md`:** "Next for Gemini" lists the parse error and the `rest_pos` refresh. The known flaky tests now name `_knockdown`'s ragdoll landing check ("about where it was hit", once in 60 runs) instead of its turn-menu check.
+
+
 ## Third check fixes: `_forest_phase2`, held pose preservation & `_knockdown` (18 Dec)
 
 - **`tests/_forest_phase2.gd`:** checked `get_node_or_null("Entries/from_forest")` directly instead of `FieldRoom.entry("from_forest")` (which falls back to the room's first entry when missing) for both `fields_threshold.tscn` and `hallingbough_village.tscn`.

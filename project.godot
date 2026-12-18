@@ -17,6 +17,10 @@ config/project_settings_override="user://renderer.cfg"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
 
+[autoload]
+
+DevNotes="*res://scripts/dev/dev_note_overlay.gd"
+
 [display]
 
 window/size/viewport_width=1600

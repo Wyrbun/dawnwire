@@ -428,9 +428,7 @@ func _physics_process(delta: float) -> void:
 	if marbles.is_empty() or field == null:
 		return
 	var space := field.get_world_3d().direct_space_state
-	var party_rids: Array[RID] = []
-	for w in field.party:
-		party_rids.append(w.get_rid())
+	var party_rids: Array[RID] = _marble_exclude()
 	for m in marbles.duplicate():
 		var node: Node3D = m[0]
 		if not is_instance_valid(node):
@@ -584,6 +582,19 @@ func _chute(marble: Node3D, vel: Vector3) -> Vector3:
 	return vel
 
 
+## Party walkers plus invisible pit-edge curbs ("pit_curb") so curbs stop
+## walking off chasms without bouncing marbles or deflecting their aim line.
+func _marble_exclude() -> Array[RID]:
+	var rids: Array[RID] = []
+	if field != null:
+		for w in field.party:
+			rids.append(w.get_rid())
+	for cn in get_tree().get_nodes_in_group("pit_curb"):
+		if cn is CollisionObject3D:
+			rids.append((cn as CollisionObject3D).get_rid())
+	return rids
+
+
 ## The aim line: dots along the path a marble would take now (bounces and
 ## all), up to a groove's funnel, a plate, an enemy it'd hit, or AIM_LENGTH.
 func aim_path() -> Array:
@@ -591,9 +602,7 @@ func aim_path() -> Array:
 	if field == null or field.leader == null or field.room == null:
 		return points
 	var space := field.get_world_3d().direct_space_state
-	var rids: Array[RID] = []
-	for w in field.party:
-		rids.append(w.get_rid())
+	var rids: Array[RID] = _marble_exclude()
 	var pos := throw_from()
 	pos.y = pos.y + MARBLE_R
 	var vel := aim_dir(pos, field.leader.flat_forward()) * THROW_SPEED

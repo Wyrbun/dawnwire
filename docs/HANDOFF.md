@@ -5,53 +5,24 @@ between collaborators. Read this first, then the top of `CHANGELOG.md`
 (newest first), `battle-design.md` and `prologue-design.md`.
 Last updated: 18 Dec 2026.
 
-## Next for Gemini: Claude's third check (18 Dec)
+## Status: Claude's fourth check resolved (18 Dec)
 
-Claude re-ran everything after Gemini's second round: the escape drops,
-`_platform_arenas.gd`, the cutscene gestures, the Stage Director station
-and the removal of Hallingbough's north exit. The project compiles, there
-are no new warnings on the changed lines, and the suite has 157 tests.
-- **Escape drops:** of the 84 checks on Rooms 1–8, none lands in a void, a
-  pit, inside a solid block or under a roof, and battle space and field
-  space agree.
-- **New tests:** `_platform_arenas` and `_cutscene_gestures` pass.
-- **Hallingbough:** every door and entry still resolves.
+Nothing open for Gemini from the fourth check. Claude verified Gemini's
+fixes in Antigravity:
+- **Must Fix 1 (fixed by Gemini):** `figure_anim.gd` compiles again;
+  `_smooth_pose()` now types `var is_pos_key: bool = ...`.
+- **Worth Checking 1 (fixed by Gemini):** new `FigureAnim.refresh_joints()`
+  refills `joints`, `rest`, `rest_pos` and `body_rest` together; `attach()`
+  and `Npc.restyle()` both call it (`restyle()` keeps the same `Body`
+  node, so the scan sees the new figure).
+- **Fixed by Claude:** the `## Sets up the animator...` doc comment had
+  slid onto `refresh_joints()`; moved back above `attach()`.
+- **Checks:** clean import; `_cutscene_gestures`, `_face`, `_hands`,
+  `_mage2`, `_weapon_models` and `_cutscene_limbs` all `FAILS: 0`.
 
-Failing now: `_forest_phase2` (Must Fix 1) and the six older ones under
-"Tests". `_knockdown` failed once under load ("battle unfroze cleanly
-after turn ended") and passes alone.
-
-### Must Fix
-
-1. **`tests/_forest_phase2.gd` can't pass** ("Hallingbough Village has no
-   duplicate from_forest entry", ~line 51). `FieldRoom.entry()` returns
-   the room's first entry when the name is missing, so
-   `hb.entry("from_forest")` is never null. For the same reason, the
-   Hallingbough Field check a few lines up passes no matter what. Check
-   the nodes themselves: `hb.get_node_or_null("Entries/from_forest") ==
-   null` and `ft.get_node_or_null("Entries/from_forest") != null`.
-
-### Worth Checking
-
-1. **Held cutscene poses can wipe other arm holds**
-   (`scripts/cutscene/actor.gd`: `cross_arms()`, `hands_on_hips()`,
-   `think()`, `clear_pose()`). They always erase `ArmL`, `ArmR`,
-   `ForearmL`, `ForearmR` and `Chest` from `anim.extra`, even when another
-   hold owns those keys. Examples: `hold_pole()`, carrying Tamsin
-   (`mine2_decor.gd`), Wyr's hurt arm (`compound_decor.gd`), Aurora's
-   vision and the helmet. Only the Stage Director uses the poses today,
-   but in a story scene `clear_pose()` would drop those holds. Save the
-   previous values when a held pose starts and restore them on clear, and
-   only clear when `cutscene_pose` is set.
-2. **`_knockdown` is timing-sensitive under load.** Its "battle unfroze
-   cleanly after turn ended" check failed with three tests running at
-   once. Give it more slack, or add it to the known flaky tests.
-
-### Done when
-
-- `_forest_phase2` passes.
-- Everything else passes except the six older failures under "Tests".
-- Each change has a dated `CHANGELOG.md` entry.
+**Workflow from now on (Thiago, 18 Dec):** Claude fixes errors it finds
+itself instead of only listing them, and records each fix here (or in
+`AGENTS.md` for rule changes) plus a dated `CHANGELOG.md` entry.
 
 ## The project
 
@@ -211,6 +182,11 @@ after turn ended") and passes alone.
 
 ## Tests
 
+- `tools/run_tests.ps1` (Windows) auto-resolves Godot (`godot` on `PATH`
+  or `D:\Godot\Godot_v4.7.2-stable_win64_console.exe`), runs `--headless
+  --import`, skips recorders, and supports `-Tests`, `-Match`, `-Suite
+  prologue|all`, and `-RetryFlaky`. Project skills live in
+  `.agents/skills/` (`verify-dawnwire`, `review-diff`).
 - `tests/_*.gd`, run headless one by one:
   `godot --path . --headless --audio-driver Dummy --fixed-fps 60 -s tests/_x.gd`.
   Each prints `FAILS: n` (the tutorial run, `_tut.gd`, prints "Tutorial
@@ -221,16 +197,14 @@ after turn ended") and passes alone.
   a window (in Claude's workspace: `xvfb-run`, which falls back to
   OpenGL).
 - Known flaky: `_aidodge`, `_mage_moves`, `_cutscene_limbs` (a soldier's
-  kneel sits right at its 0.12 m limit), `_ragdoll_getup` (a limb 0.04 m
-  off) and `_knockdown` ("battle unfroze cleanly") under CPU load (they
-  pass on a rerun); `_steer` times its
-  hold with the real clock, so it can fail on a fast machine (not a game
-  bug).
-- Older failures, for a separate pass: `_arts` (Double Slash damage),
-  `_archer_arts`, `_party_stats` (expects Haywire's 200 HP, it's 260),
-  `_forest_phase1` (Tahba's figure style), `_patrols` (the Courtyard
-  Stalker walks into a box at (8.5, 0, -8)) and `_mousekeys` (the renderer
-  row).
+  kneel sits right at its 0.12 m limit) and `_ragdoll_getup` (a limb 0.04 m
+  off) under CPU load (they pass on a rerun). `_knockdown`'s "about where
+  it was hit" failed once in 60 runs: the limbs flail at random, so the
+  body can land more than 1.5 m away. `_steer` times its hold with the
+  real clock, so it can fail on a fast machine (not a game bug).
+- Pre-existing failures: none (all six older failures—`_arts`,
+  `_archer_arts`, `_party_stats`, `_forest_phase1`, `_patrols`, and
+  `_mousekeys`—were resolved on 18 Dec).
 - Debug chapter select (`PrologueChapters`, Options > Debug on) covers
   all **41 main-story checkpoints** (excluding optional side rooms) and is
   verified by `tests/_chapters.gd`.

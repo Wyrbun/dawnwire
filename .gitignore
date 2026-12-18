@@ -25,3 +25,9 @@ review.diff
 # OS clutter
 Thumbs.db
 .DS_Store
+
+#API Key
+key.env
+
+# Dev-only in-game bug notes & annotated screenshots
+.devnotes/

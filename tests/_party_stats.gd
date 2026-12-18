@@ -4,7 +4,7 @@ extends SceneTree
 # for spells, Defence and Resistance cutting damage taken (x 50 / (50 + it)),
 # heals adding the healer's Magic, Luck on Perfect hits (not drops), the
 # level-up list,
-# and the Haywire Automaton's HP for the Prologue (200).
+# and the Haywire Automaton's HP for the Prologue (260).
 var fails := 0
 func check(c, l):
 	print(("OK   " if c else "FAIL ") + l)
@@ -51,7 +51,7 @@ func _initialize():
 	check(least and PartyStats.at("knight", 20)["luck"] <= 6, "Luck grows the least of all the stats (Wyr's: 5, %d at Lv 20)" % PartyStats.at("knight", 20)["luck"])
 	# The boss, for the Prologue.
 	var boss := (load("res://scenes/characters/haywire_automaton.tscn") as PackedScene).instantiate() as Combatant
-	check(boss.max_hp == 200, "the Haywire Automaton: 200 HP for the Prologue (90 was too little)")
+	check(boss.max_hp == 260, "the Haywire Automaton: 260 HP for the Prologue (90 was too little)")
 	for c in [wyr, albert, merlowe, sentry, plain, boss]:
 		c.free()
 	# Estar gets 50 base AP; Albert (guest NPC) keeps 25.

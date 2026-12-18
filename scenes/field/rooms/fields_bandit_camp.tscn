@@ -92,7 +92,7 @@ label = "east to Hallingbough Field"
 shape = SubResource("Shape_door")
 
 [node name="CampArcanist" type="CharacterBody3D" parent="Enemies"]
-position = Vector3(7.5, 0, -4.5)
+position = Vector3(7.5, 0, -3.0)
 script = ExtResource("4_enemy")
 fighter_scene = ExtResource("5_arcanist")
 sight_range = 6.5
@@ -107,7 +107,7 @@ pause_at_points = 1.6
 position = Vector3(0, 0, 0)
 
 [node name="P1" type="Marker3D" parent="Enemies/CampArcanist/Patrol"]
-position = Vector3(-9.5, 0, 1.5)
+position = Vector3(-9.5, 0, 0.0)
 
 [node name="CampRaider" type="CharacterBody3D" parent="Enemies"]
 position = Vector3(2.5, 0, 9.5)

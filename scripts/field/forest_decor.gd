@@ -54,7 +54,7 @@ var _cistern_gate_solid: CSGBox3D = null
 var _sky_girder: Node3D = null
 var _sky_bridge: Node3D = null
 var _sky_bridge_solid: CSGBox3D = null
-var _sky_gap_blocker: CSGBox3D = null
+var _sky_gap_blocker: StaticBody3D = null
 const TAHBA_SCENE := "res://scenes/characters/tahba_monk.tscn"
 
 var _winch_bench_prop: Node3D = null
@@ -1798,18 +1798,30 @@ func _build_skyway(rng: RandomNumberGenerator) -> void:
 	FieldLedge.make(self, Vector3(9.5, DECK_Y + 2.4, 10.8), Vector3(9.5, DECK_Y, 13.0), false)
 	_chest("forest_skyway_gantry_chest", Vector3(10.8, DECK_Y + 2.4, 7.6), -90.0, {"marks": 240, "pouch": {"Ether": 1}})
 
-	# Invisible chasm barrier blocking walking straight across until the highway bridge drops.
-	_sky_gap_blocker = _solid_box(Vector3(28.0, 3.6, 10.6), Vector3(0.0, DECK_Y + 1.8, 0.0))
+	# Chasm pit curbs flush with Z = +/-6.0 so Wyr can never slip off the deck edge into a narrow gap,
+	# while keeping Winch-Hook line-of-sight rays unblocked (pit_curb group).
+	_pit_curb(Vector3(12.2, 4.0, 12.0), Vector3(-8.3, DECK_Y + 2.0, 0.0))
+	_pit_curb(Vector3(10.2, 4.0, 12.0), Vector3(9.3, DECK_Y + 2.0, 0.0))
+	_sky_gap_blocker = _pit_curb(Vector3(6.8, 4.0, 12.0), Vector3(1.0, DECK_Y + 2.0, 0.0))
+	# Outer deck side curbs & upper gantry chasm curbs to prevent sliding off deck sides.
+	for sx: float in [-14.15, 14.15]:
+		_pit_curb(Vector3(0.3, 3.6, 18.0), Vector3(sx, DECK_Y + 1.8, 15.0))
+		_pit_curb(Vector3(0.3, 3.6, 18.0), Vector3(sx, DECK_Y + 1.8, -15.0))
+	_pit_curb(Vector3(6.6, 2.4, 0.3), Vector3(-9.5, DECK_Y + 3.6, 5.25))
+	_pit_curb(Vector3(0.3, 2.4, 5.8), Vector3(-12.85, DECK_Y + 3.6, 8.2))
+	_pit_curb(Vector3(6.2, 2.4, 0.3), Vector3(9.5, DECK_Y + 3.6, 5.25))
+	_pit_curb(Vector3(0.3, 2.4, 5.8), Vector3(12.65, DECK_Y + 3.6, 8.2))
 
 	# --- Signature Combo Step 1: Winch-Hook swings the Rusted I-Beam Rail into alignment ---
 	var aligned := FieldState.flag("forest_skyway_girder_aligned")
 	_sky_girder = Props.node(self, Vector3(-4.2, DECK_Y, 6.0))
-	Props.tbox(_sky_girder, Vector3(0.95, 0.36, 13.6), Vector3(0.0, 0.18, -6.8), C_RUST, "metal")
-	Props.box(_sky_girder, Vector3(0.10, 0.18, 13.4), Vector3(-0.42, 0.42, -6.8), C_GOLD)
-	Props.box(_sky_girder, Vector3(0.10, 0.18, 13.4), Vector3(0.42, 0.42, -6.8), C_GOLD)
+	# Extend south end 1.2 m onto the South Highway Deck (Z = +7.2) so rolling a marble into the rail is effortless.
+	Props.tbox(_sky_girder, Vector3(0.95, 0.36, 14.8), Vector3(0.0, 0.18, -6.2), C_RUST, "metal")
+	Props.box(_sky_girder, Vector3(0.10, 0.18, 14.6), Vector3(-0.42, 0.42, -6.2), C_GOLD)
+	Props.box(_sky_girder, Vector3(0.10, 0.18, 14.6), Vector3(0.42, 0.42, -6.2), C_GOLD)
 	_sky_girder.rotation_degrees.y = 0.0 if aligned else -34.0
 
-	var girder_anchor := _winch_anchor(Vector3(-4.2, DECK_Y + 1.25, 4.2), "pull", Vector3.ZERO, func(f: FieldScene):
+	var girder_anchor := _winch_anchor(Vector3.ZERO, "pull", Vector3.ZERO, func(f: FieldScene):
 		if FieldState.flag("forest_skyway_girder_aligned"):
 			return
 		FieldState.set_flag("forest_skyway_girder_aligned")
@@ -1817,6 +1829,10 @@ func _build_skyway(rng: RandomNumberGenerator) -> void:
 		var tw := _sky_girder.create_tween()
 		tw.tween_property(_sky_girder, "rotation_degrees:y", 0.0, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		f.show_message("I-beam rail locked across the chasm.", 3.0), 11.5, 2.6)
+	# Bolt the anchor directly onto the top of the I-beam (beam top local Y = 0.36, anchor base offset = -0.44 -> Y = 0.80)
+	# so it sits firmly on the girder and swings with it instead of floating midair.
+	girder_anchor.reparent(_sky_girder, false)
+	girder_anchor.position = Vector3(0.0, 0.80, -2.0)
 	if aligned:
 		girder_anchor.set_meta("disabled", true)
 
@@ -1825,13 +1841,7 @@ func _build_skyway(rng: RandomNumberGenerator) -> void:
 	Props.cyl(self, 0.62, 0.66, 0.10, latch_pos, C_STEEL, Vector3.ZERO, 10)
 	var latch_glow := Props.glow(self, Vector3(0.58, 0.06, 0.58), latch_pos + Vector3(0.0, 0.06, 0.0),
 			C_GOLD if FieldState.flag("forest_skyway_bridge_open") else C_TEAL)
-	var latch_node := Props.node(self, latch_pos)
-	latch_node.name = "SkywayMarbleLatch"
-	latch_node.add_to_group("marble_plate")
-	latch_node.add_to_group("marble_target")
-	latch_node.set_meta("radius", 0.78)
-	latch_node.set_meta("reach", 16.5)
-	latch_node.set_meta("on_marble", func() -> bool:
+	var trigger_bridge := func() -> bool:
 		if not FieldState.flag("forest_skyway_girder_aligned") or FieldState.flag("forest_skyway_bridge_open"):
 			return false
 		FieldState.set_flag("forest_skyway_bridge_open")
@@ -1844,6 +1854,38 @@ func _build_skyway(rng: RandomNumberGenerator) -> void:
 				gmat.emission = C_GOLD
 		if field != null:
 			field.show_message("Highway drawbridge lowered.", 3.0)
+		return true
+	var latch_node := Props.node(self, latch_pos)
+	latch_node.name = "SkywayMarbleLatch"
+	latch_node.add_to_group("marble_plate")
+	latch_node.add_to_group("marble_target")
+	latch_node.set_meta("radius", 0.78)
+	latch_node.set_meta("reach", 16.5)
+	latch_node.set_meta("on_marble", trigger_bridge)
+
+	# South-deck marble intake funnel on the girder's south mouth (Z = +7.0) so aiming & rolling
+	# a marble onto the aligned I-beam smoothly guides it straight across into SkywayMarbleLatch.
+	var mouth_pos := Vector3(-4.2, DECK_Y + 0.04, 7.0)
+	var girder_funnel := Props.node(self, mouth_pos)
+	girder_funnel.name = "SkywayGirderFunnel"
+	girder_funnel.add_to_group("marble_groove")
+	girder_funnel.add_to_group("marble_target")
+	girder_funnel.set_meta("radius", 0.85)
+	girder_funnel.set_meta("reach", 11.5)
+	girder_funnel.set_meta("max_dy", 1.2)
+	girder_funnel.set_meta("bank_node", latch_node)
+	girder_funnel.set_meta("on_marble_node", func(m: Node3D) -> bool:
+		if not FieldState.flag("forest_skyway_girder_aligned") or FieldState.flag("forest_skyway_bridge_open"):
+			return false
+		var start_pt := Vector3(-4.2, DECK_Y + 0.42, 7.0)
+		var end_pt := Vector3(-4.2, DECK_Y + 0.42, -7.2)
+		var tw := m.create_tween()
+		tw.tween_property(m, "global_position", start_pt, 0.08)
+		tw.tween_property(m, "global_position", end_pt, 1.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_callback(func() -> void:
+			trigger_bridge.call()
+			if is_instance_valid(m):
+				m.queue_free())
 		return true)
 
 	# Highway drawbridge deck spanning X = -2.2..+4.2 across Z = -6..+6 at Y = 5.4.
@@ -1879,7 +1921,7 @@ func _build_skyway(rng: RandomNumberGenerator) -> void:
 
 func _lower_skyway_bridge(animate: bool) -> void:
 	if _sky_gap_blocker and is_instance_valid(_sky_gap_blocker):
-		_sky_gap_blocker.use_collision = false
+		_sky_gap_blocker.collision_layer = 0
 	if _sky_bridge and is_instance_valid(_sky_bridge):
 		if animate:
 			var tw := _sky_bridge.create_tween()

@@ -68,10 +68,10 @@ func _process(d):
 	check(names() == ["Shoot(10)", "Shoot(10)", "Shoot(10)"], "undiscovered: three plain Shoots")
 	play()
 	check(ArtsBook.known("archer", "Triple Shot") and not ArtsBook.known("archer", "Double Shot"), "plays as Triple Shot (longest recipe), Double Shot stays hidden")
-	check(g.max_hp - g.hp == ceili(12 * 0.95) * 2 + ceili(12 * 1.5), "Triple Shot damage (%d)" % (g.max_hp - g.hp))
+	check(g.max_hp - g.hp == g.mitigate(ceili(12 * 0.95), false) * 2 + g.mitigate(ceili(12 * 1.5), false), "Triple Shot damage (%d)" % (g.max_hp - g.hp))
 	# Triple Shot vs Defense: first two blocked, the last arrow pierces
 	open_bar(ar, g); g.stance = Skills.Kind.DEFENSE; add("Shoot"); add("Shoot"); add("Shoot"); play()
-	check(g.max_hp - g.hp == ceili(12 * 1.5), "vs Defense only the last arrow lands (%d)" % (g.max_hp - g.hp))
+	check(g.max_hp - g.hp == g.mitigate(ceili(12 * 1.5), false), "vs Defense only the last arrow lands (%d)" % (g.max_hp - g.hp))
 	g.stance = Skills.NONE
 	# Shoot chains never get worse by adding a Shoot
 	var per = [1.0, 2.3, 3.4]
@@ -110,9 +110,12 @@ func _process(d):
 	# Piercing Arrow goes through a line
 	ArtsBook.discover("archer", "Piercing Arrow")
 	open_bar(ar, g); g2.global_position = Vector3(0, 0, -2.0)
+	var prev_g2_def: int = g2.defence
+	g2.defence = g.defence
 	add("Shoot"); add("Power Draw")
 	check(names() == ["Piercing Arrow(30)"], "Shoot + Power Draw = Piercing Arrow")
 	play_hold()
+	g2.defence = prev_g2_def
 	check(g2.hp < g2.max_hp and absf((g2.max_hp - g2.hp) - (g.max_hp - g.hp) * 0.75) <= 1.0, "Piercing Arrow hits both in the line: full, then 75%% (%d, %d)" % [g.max_hp - g.hp, g2.max_hp - g2.hp])
 	# Gale Shot pushes back
 	ArtsBook.discover("archer", "Gale Shot")

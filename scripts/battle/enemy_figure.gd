@@ -653,6 +653,8 @@ static func build(c: Combatant) -> bool:
 			c.class_id = "monk"
 			var ok := F.build(c)
 			c.class_id = prev_cid
+			if ok:
+				c.set_meta("figure_style", "biped")
 			return ok
 		"vine_stalker":
 			# Overgrown forest quad predator: moss-dark pelt, bark-brown spine, thorny vines, bright amber eyes.

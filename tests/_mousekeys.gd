@@ -43,7 +43,7 @@ func _initialize():
 	var before := Settings.renderer()
 	Settings.renderer_row = true
 	var rows := Settings.option_rows()
-	check(rows.size() == 12 and rows[10].begins_with("Renderer: ") and rows[11].begins_with("Debug: "), "Options lists the renderer: %s" % rows[10])
+	check(rows.size() == 14 and rows[10].begins_with("Renderer: ") and rows[13].begins_with("Debug: "), "Options lists the renderer: %s" % rows[10])
 	Settings.set_renderer("vulkan")
 	Settings.change_option(10)
 	check(Settings.renderer() == "d3d12", "the row switches to Direct3D 12")
@@ -56,7 +56,7 @@ func _initialize():
 			"the project reads that file at start-up")
 	Settings.set_renderer(before)
 	Settings.renderer_row = false
-	check(Settings.option_rows().size() == 11 and Settings.option_rows()[10].begins_with("Debug: "), "no row off Windows (Debug last)")
+	check(Settings.option_rows().size() == 13 and Settings.option_rows()[12].begins_with("Debug: "), "no row off Windows (Debug last)")
 	# Single Target / Area icons: which moves hit several.
 	var fire = Moves.attacks("mage").filter(func(m): return m["name"] == "Fire")[0]
 	var slash = Moves.attacks("knight").filter(func(m): return m["name"] == "Slash")[0]

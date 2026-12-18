@@ -78,7 +78,7 @@ func _process(d):
 	check(ArtsBook.known("knight", "Double Slash"), "and it's discovered")
 	gg = 0
 	while a._exec_outro < 0.0 and gg < 3000: a._update_combo(1.0 / 120.0); gg += 1
-	check(g.max_hp - g.hp == ceili(15 * 1.10) * 2, "it plays as Double Slash (%d)" % (g.max_hp - g.hp))
+	check(g.max_hp - g.hp == g.mitigate(ceili(15 * 1.10), false) * 2, "it plays as Double Slash (%d)" % (g.max_hp - g.hp))
 	open_bar(k, g)
 	check(a.battle_menu.arts.size() == 1 and a.battle_menu.arts[0]["recipe"] == "Slash + Slash" and a.battle_menu.arts_hidden == 5, "now listed with its recipe; 5 hidden")
 	add("Slash"); add("Slash")

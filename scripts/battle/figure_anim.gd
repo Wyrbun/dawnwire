@@ -121,19 +121,27 @@ const JOINTS := ["Head", "ArmL", "ArmR", "LegL", "LegR", "Tail", "LegBL", "LegBR
 		"Chest", "ForearmL", "ForearmR", "ShinL", "ShinR"]
 
 
+## Scans `body` for all known rig joints and records their rest rotations and positions.
+func refresh_joints() -> void:
+	joints.clear()
+	rest.clear()
+	rest_pos.clear()
+	for j in JOINTS:
+		var node := body.find_child(j, true, false) as Node3D
+		if node:
+			joints[j] = node
+			rest[j] = node.rotation_degrees
+			rest_pos[j] = node.position
+	body_rest = body.position
+
+
 ## Sets up the animator on a fighter whose figure was built.
 static func attach(c: Combatant) -> FigureAnim:
 	var anim := FigureAnim.new()
 	anim.name = "FigureAnim"
 	anim.fighter = c
 	anim.body = c.get_node("Body")
-	for j in JOINTS:
-		var node := anim.body.find_child(j, true, false) as Node3D
-		if node:
-			anim.joints[j] = node
-			anim.rest[j] = node.rotation_degrees
-			anim.rest_pos[j] = node.position
-	anim.body_rest = anim.body.position
+	anim.refresh_joints()
 	c.add_child(anim)
 	# Weapon trails, where the figure marks a weapon's base and tip.
 	for pair in [["TrailBase", "TrailTip"], ["TrailBase2", "TrailTip2"]]:
@@ -1318,7 +1326,7 @@ func _smooth_pose(target: Dictionary, delta: float) -> Dictionary:
 			continue
 		var want: Vector3 = Vector3(target.get(key, Vector3.ZERO))
 		var cur: Vector3 = Vector3(_pose_now.get(key, Vector3.ZERO))
-		var is_pos_key := key == "step" or key == "shrug"
+		var is_pos_key: bool = key == "step" or key == "shrug"
 		var next_v: Vector3 = cur.lerp(want, k_step if is_pos_key else k_rot)
 		if not target.has(key) and next_v.length() < (0.002 if is_pos_key else 0.02):
 			_pose_now.erase(key)
