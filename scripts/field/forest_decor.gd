@@ -1815,10 +1815,11 @@ func _build_skyway(rng: RandomNumberGenerator) -> void:
 	# --- Signature Combo Step 1: Winch-Hook swings the Rusted I-Beam Rail into alignment ---
 	var aligned := FieldState.flag("forest_skyway_girder_aligned")
 	_sky_girder = Props.node(self, Vector3(-4.2, DECK_Y, 6.0))
-	# Extend south end 1.2 m onto the South Highway Deck (Z = +7.2) so rolling a marble into the rail is effortless.
-	Props.tbox(_sky_girder, Vector3(0.95, 0.36, 14.8), Vector3(0.0, 0.18, -6.2), C_RUST, "metal")
-	Props.box(_sky_girder, Vector3(0.10, 0.18, 14.6), Vector3(-0.42, 0.42, -6.2), C_GOLD)
-	Props.box(_sky_girder, Vector3(0.10, 0.18, 14.6), Vector3(0.42, 0.42, -6.2), C_GOLD)
+	# Extend south end 1.2 m onto the South Highway Deck (Z = +7.2) and stop north end at Z = -7.0
+	# right in front of the upright SkywayMarbleLatch switch so the switch is never hidden under the beam.
+	Props.tbox(_sky_girder, Vector3(0.95, 0.36, 14.2), Vector3(0.0, 0.18, -5.9), C_RUST, "metal")
+	Props.box(_sky_girder, Vector3(0.10, 0.18, 14.0), Vector3(-0.42, 0.42, -5.9), C_GOLD)
+	Props.box(_sky_girder, Vector3(0.10, 0.18, 14.0), Vector3(0.42, 0.42, -5.9), C_GOLD)
 	_sky_girder.rotation_degrees.y = 0.0 if aligned else -34.0
 
 	var girder_anchor := _winch_anchor(Vector3.ZERO, "pull", Vector3.ZERO, func(f: FieldScene):
@@ -1837,21 +1838,26 @@ func _build_skyway(rng: RandomNumberGenerator) -> void:
 		girder_anchor.set_meta("disabled", true)
 
 	# --- Signature Combo Step 2: Roll a Marble along the aligned I-Beam to drop the Highway Bridge ---
-	var latch_pos := Vector3(-4.2, DECK_Y + 0.02, -7.2)
-	Props.cyl(self, 0.62, 0.66, 0.10, latch_pos, C_STEEL, Vector3.ZERO, 10)
-	var latch_glow := Props.glow(self, Vector3(0.58, 0.06, 0.58), latch_pos + Vector3(0.0, 0.06, 0.0),
-			C_GOLD if FieldState.flag("forest_skyway_bridge_open") else C_TEAL)
+	var bridge_open := FieldState.flag("forest_skyway_bridge_open")
+	var latch_pos := Vector3(-4.2, DECK_Y, -7.45)
+	var latch_col: Color = C_GOLD if bridge_open else C_TEAL
+	# Raised upright switch housing + glowing bullseye + beacon lamp so it reads clearly from the default camera.
+	Props.tbox(self, Vector3(1.05, 0.30, 1.05), latch_pos + Vector3(0.0, 0.15, 0.0), C_STEEL, "metal")
+	Props.tbox(self, Vector3(1.05, 1.20, 0.30), latch_pos + Vector3(0.0, 0.60, -0.38), C_STEEL, "metal")
+	var latch_glow := Props.glow(self, Vector3(0.76, 0.14, 0.76), latch_pos + Vector3(0.0, 0.34, 0.05), latch_col)
+	var latch_beacon := Props.glow(self, Vector3(0.46, 0.46, 0.46), latch_pos + Vector3(0.0, 1.42, -0.38), latch_col)
 	var trigger_bridge := func() -> bool:
 		if not FieldState.flag("forest_skyway_girder_aligned") or FieldState.flag("forest_skyway_bridge_open"):
 			return false
 		FieldState.set_flag("forest_skyway_bridge_open")
 		Sfx.play("menu_confirm")
 		_lower_skyway_bridge(true)
-		if latch_glow and is_instance_valid(latch_glow):
-			var gmat := latch_glow.material_override as StandardMaterial3D
-			if gmat:
-				gmat.albedo_color = C_GOLD
-				gmat.emission = C_GOLD
+		for glow_n in [latch_glow, latch_beacon]:
+			if glow_n and is_instance_valid(glow_n):
+				var gmat := (glow_n as MeshInstance3D).material_override as StandardMaterial3D
+				if gmat:
+					gmat.albedo_color = C_GOLD
+					gmat.emission = C_GOLD
 		if field != null:
 			field.show_message("Highway drawbridge lowered.", 3.0)
 		return true
@@ -1878,7 +1884,7 @@ func _build_skyway(rng: RandomNumberGenerator) -> void:
 		if not FieldState.flag("forest_skyway_girder_aligned") or FieldState.flag("forest_skyway_bridge_open"):
 			return false
 		var start_pt := Vector3(-4.2, DECK_Y + 0.42, 7.0)
-		var end_pt := Vector3(-4.2, DECK_Y + 0.42, -7.2)
+		var end_pt := Vector3(-4.2, DECK_Y + 0.42, -7.45)
 		var tw := m.create_tween()
 		tw.tween_property(m, "global_position", start_pt, 0.08)
 		tw.tween_property(m, "global_position", end_pt, 1.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -1893,6 +1899,8 @@ func _build_skyway(rng: RandomNumberGenerator) -> void:
 	Props.tbox(_sky_bridge, Vector3(6.4, 0.36, 12.6), Vector3(0.0, -0.16, 6.3), C_CONCRETE_PALE, "concrete")
 	Props.box(_sky_bridge, Vector3(0.18, 0.55, 12.4), Vector3(-3.1, 0.30, 6.3), C_RUST)
 	Props.box(_sky_bridge, Vector3(0.18, 0.55, 12.4), Vector3(3.1, 0.30, 6.3), C_RUST)
+	_sky_bridge_solid = _solid_box(Vector3(6.4, 0.36, 12.6), Vector3(1.0, DECK_Y - 0.18, 0.0))
+	_sky_bridge_solid.use_collision = FieldState.flag("forest_skyway_bridge_open")
 	_sky_bridge.rotation_degrees.x = 0.0 if FieldState.flag("forest_skyway_bridge_open") else 78.0
 	if FieldState.flag("forest_skyway_bridge_open"):
 		_lower_skyway_bridge(false)
@@ -1920,6 +1928,8 @@ func _build_skyway(rng: RandomNumberGenerator) -> void:
 
 
 func _lower_skyway_bridge(animate: bool) -> void:
+	if _sky_bridge_solid and is_instance_valid(_sky_bridge_solid):
+		_sky_bridge_solid.use_collision = true
 	if _sky_gap_blocker and is_instance_valid(_sky_gap_blocker):
 		_sky_gap_blocker.collision_layer = 0
 	if _sky_bridge and is_instance_valid(_sky_bridge):

@@ -5,6 +5,11 @@ Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
 
+## Skyway drawbridge floor collider fix (18 Dec)
+
+- **`scripts/field/forest_decor.gd` (`_build_skyway`, `_lower_skyway_bridge`):** instantiated `_sky_bridge_solid` (`Vector3(6.4, 0.36, 12.6)` at `Vector3(1.0, DECK_Y - 0.18, 0.0)`, top flush at `Y = 5.4`) and enabled `use_collision = true` in `_lower_skyway_bridge()`, fixing falling straight through the lowered drawbridge.
+
+
 ## Skyway marble rail & `pit_curb` marble pass-through fix (18 Dec)
 
 - **`scripts/field/field_tools.gd`:** added `_marble_exclude()` (party walkers + `pit_curb` `CollisionObject3D`s) and used it in both marble `_process()` and `aim_path()` so invisible chasm curbs never bounce marbles or deflect their dotted aim line.
