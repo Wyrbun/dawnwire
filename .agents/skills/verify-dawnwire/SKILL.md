@@ -48,4 +48,4 @@ godot --path . --headless --audio-driver Dummy --fixed-fps 60 -s tests/_<name>.g
 
 - Every test prints `FAILS: n`, except `tests/_tut.gd`, which prints `Tutorial complete!`.
 - `_camspeed`, `_camp`, and `_camp_talks` **are** tests; `_shot*`, `_gif*`, `_cam.gd`, and `*sim` are recorders/simulators.
-- Known flaky under CPU load (pass on rerun): `_aidodge`, `_mage_moves`, `_cutscene_limbs`, `_ragdoll_getup`, `_knockdown`, `_steer`.
+- Known flaky under CPU load (pass on rerun): `_aidodge`, `_mage_moves`, `_monk_moves`, `_cutscene_limbs`, `_ragdoll_getup`, `_knockdown`, `_steer`.

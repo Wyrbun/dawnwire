@@ -60,6 +60,23 @@ const SIDE_WEST := 8
 var _floor: MeshInstance3D = null
 ## Death-wall skulls drift slowly along their edges: [{node, from, dir, length, offset}].
 var _edge_skulls: Array[Dictionary] = []
+## Non-lethal escape-zone spans along lethal rectangular edges: [{side, min, max}].
+var safe_spans: Array[Dictionary] = []
+## Persists hidden state for the procedural floor mesh across _rebuild_floor()
+## (used by field fights so the room's own floor shows without z-fighting).
+var hide_floor := false:
+	set(value):
+		hide_floor = value
+		if _floor != null and is_instance_valid(_floor):
+			_floor.visible = not hide_floor
+
+
+func _in_safe_span(side: int, coord: float) -> bool:
+	for sp in safe_spans:
+		if int(sp.get("side", 0)) == side:
+			if coord >= float(sp.get("min", 0.0)) and coord <= float(sp.get("max", 0.0)):
+				return true
+	return false
 ## The drop edges' stone lips (the scenery recolours them).
 var _lip_materials: Array[StandardMaterial3D] = []
 
@@ -145,8 +162,12 @@ func keep_inside(fighter: Node3D, body_radius: float, lethal_open: bool = false)
 	else:
 		var b := _bounds()
 		var open := lethal_sides if lethal_open else 0
-		p.x = clampf(p.x, -INF if open & SIDE_WEST else b[0] + body_radius, INF if open & SIDE_EAST else b[1] - body_radius)
-		p.z = clampf(p.z, -INF if open & SIDE_NORTH else b[2] + body_radius, INF if open & SIDE_SOUTH else b[3] - body_radius)
+		var open_w := (open & SIDE_WEST) != 0 and not _in_safe_span(SIDE_WEST, p.z)
+		var open_e := (open & SIDE_EAST) != 0 and not _in_safe_span(SIDE_EAST, p.z)
+		var open_n := (open & SIDE_NORTH) != 0 and not _in_safe_span(SIDE_NORTH, p.x)
+		var open_s := (open & SIDE_SOUTH) != 0 and not _in_safe_span(SIDE_SOUTH, p.x)
+		p.x = clampf(p.x, -INF if open_w else b[0] + body_radius, INF if open_e else b[1] - body_radius)
+		p.z = clampf(p.z, -INF if open_n else b[2] + body_radius, INF if open_s else b[3] - body_radius)
 	fighter.global_position = p
 
 
@@ -159,8 +180,10 @@ func lethal_at(point: Vector3) -> bool:
 	if shape == Shape.CIRCLE:
 		return lethal_rim and Vector2(p.x, p.z).length() > size.x / 2.0
 	var b := _bounds()
-	return (lethal_sides & SIDE_EAST and p.x > b[1]) or (lethal_sides & SIDE_WEST and p.x < b[0]) \
-			or (lethal_sides & SIDE_SOUTH and p.z > b[3]) or (lethal_sides & SIDE_NORTH and p.z < b[2])
+	return ((lethal_sides & SIDE_EAST) != 0 and p.x > b[1] and not _in_safe_span(SIDE_EAST, p.z)) \
+			or ((lethal_sides & SIDE_WEST) != 0 and p.x < b[0] and not _in_safe_span(SIDE_WEST, p.z)) \
+			or ((lethal_sides & SIDE_SOUTH) != 0 and p.z > b[3] and not _in_safe_span(SIDE_SOUTH, p.x)) \
+			or ((lethal_sides & SIDE_NORTH) != 0 and p.z < b[2] and not _in_safe_span(SIDE_NORTH, p.x))
 
 
 ## Which way is back to safety from a point at (or over) a lethal drop.
@@ -313,16 +336,20 @@ func _rebuild_floor() -> void:
 
 	var mesh := ArrayMesh.new()
 	for part in [[ground, floor_material], [edge, edge_material]]:
+		var verts: PackedVector3Array = part[0]
+		if verts.is_empty():
+			continue
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = part[0]
+		arrays[Mesh.ARRAY_VERTEX] = verts
 		var normals := PackedVector3Array()
-		normals.resize(part[0].size())
+		normals.resize(verts.size())
 		normals.fill(Vector3.UP)
 		arrays[Mesh.ARRAY_NORMAL] = normals
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, part[1])
 	_floor.mesh = mesh
+	_floor.visible = not hide_floor
 	add_child(_floor)
 	_add_death_walls()
 	if scenery:

@@ -90,6 +90,8 @@ func _ready() -> void:
 			_build_skyway(rng)
 		"overlook":
 			_build_overlook(rng)
+		"border_gate":
+			_build_border_gate(rng)
 
 
 func field_enter(f: FieldScene) -> void:
@@ -130,12 +132,13 @@ func field_enter(f: FieldScene) -> void:
 					[f.leader.figure, "The old elevated highway... If we can swing that girder across, we might reach the far overlook."],
 				])
 		"overlook":
-			if not _transport_stop.is_empty() and await TransportService.play_arrival_if_pending(f, _transport_stop):
-				return
 			if FieldState.flag("won_tahba_duel") and not FieldState.flag("won_forest_tahba"):
 				await _play_tahba_aftermath(f)
 			elif not FieldState.flag("won_forest_tahba") and not _tahba_busy:
 				await _play_tahba_intro_and_duel(f)
+		"border_gate":
+			if not _transport_stop.is_empty() and await TransportService.play_arrival_if_pending(f, _transport_stop):
+				return
 		"pipes":
 			if not FieldState.flag("forest_pipes_seen"):
 				FieldState.set_flag("forest_pipes_seen")
@@ -591,12 +594,24 @@ func _build_trailhead(rng: RandomNumberGenerator) -> void:
 
 	# --- Massive Collapsed Facade Choking the Main Avenue (Z = +3.6, capped at Y = 2.00) ---
 	# Impassable from ground level while staying cleanly underneath the Y = 2.4 Overpass & steel girder!
-	Props.tbox(self, Vector3(14.2, 1.95, 2.6), Vector3(-0.4, 0.975, 3.6), C_CONCRETE_DARK, "concrete", Vector3.ZERO, true)
-	Props.tbox(self, Vector3(5.2, 1.55, 2.0), Vector3(-4.6, 0.85, 3.5), C_CONCRETE, "concrete", Vector3(-5.0, 8.0, 4.0), true)
-	Props.tbox(self, Vector3(4.6, 1.55, 1.9), Vector3(4.4, 0.85, 3.8), C_CONCRETE_PALE, "concrete", Vector3(6.0, -7.0, -4.0), true)
-	for rx: float in [-6.2, -4.6, 4.8, 6.2]:
-		Props.cyl(self, 0.04, 0.04, 1.1, Vector3(rx, 1.75, 4.5), C_RUST, Vector3(24.0, 0.0, -10.0), 5)
-	_solid_box(Vector3(14.8, 2.0, 2.8), Vector3(-0.2, 1.0, 3.6))
+	# Once Tahba is defeated and the Frontier Crawler route opens, the right-hand section under the steel
+	# footbridge is visibly breached so the Crawler can drive through without disrupting the upper bridge.
+	if FieldState.flag("won_forest_tahba"):
+		Props.tbox(self, Vector3(8.6, 1.95, 2.6), Vector3(-3.2, 0.975, 3.6), C_CONCRETE_DARK, "concrete", Vector3.ZERO, true)
+		Props.tbox(self, Vector3(5.2, 1.55, 2.0), Vector3(-4.6, 0.85, 3.5), C_CONCRETE, "concrete", Vector3(-5.0, 8.0, 4.0), true)
+		_solid_box(Vector3(8.8, 2.0, 2.8), Vector3(-3.2, 1.0, 3.6))
+		# Pushed-aside rubble & bent rebar framing the Crawler's breach under the steel girder.
+		Props.tbox(self, Vector3(1.4, 0.65, 1.6), Vector3(1.5, 0.32, 4.6), C_CONCRETE_PALE, "concrete", Vector3(8.0, -16.0, -12.0))
+		Props.tbox(self, Vector3(1.3, 0.72, 1.5), Vector3(6.6, 0.36, 2.8), C_CONCRETE, "concrete", Vector3(-10.0, 22.0, 14.0))
+		for rx: float in [-6.2, -4.6, 1.1, 6.5]:
+			Props.cyl(self, 0.04, 0.04, 1.0, Vector3(rx, 1.35 if rx > 0.0 else 1.75, 4.4), C_RUST, Vector3(32.0, 0.0, -18.0), 5)
+	else:
+		Props.tbox(self, Vector3(14.2, 1.95, 2.6), Vector3(-0.4, 0.975, 3.6), C_CONCRETE_DARK, "concrete", Vector3.ZERO, true)
+		Props.tbox(self, Vector3(5.2, 1.55, 2.0), Vector3(-4.6, 0.85, 3.5), C_CONCRETE, "concrete", Vector3(-5.0, 8.0, 4.0), true)
+		Props.tbox(self, Vector3(4.6, 1.55, 1.9), Vector3(4.4, 0.85, 3.8), C_CONCRETE_PALE, "concrete", Vector3(6.0, -7.0, -4.0), true)
+		for rx: float in [-6.2, -4.6, 4.8, 6.2]:
+			Props.cyl(self, 0.04, 0.04, 1.1, Vector3(rx, 1.75, 4.5), C_RUST, Vector3(24.0, 0.0, -10.0), 5)
+		_solid_box(Vector3(14.8, 2.0, 2.8), Vector3(-0.2, 1.0, 3.6))
 
 	# --- Enterable East Apartment Block ("Block 4B", X = +7.5..+18.5, Z = -6.0..+10.5) ---
 	# Ground-floor lobby floor & interior storytelling props.
@@ -685,8 +700,17 @@ func _build_trailhead(rng: RandomNumberGenerator) -> void:
 	# West 2nd-Floor Balcony (Y = 2.4): Zip across from the Overpass with Winch-Hook!
 	_platform(Vector3(-11.2, 2.22, -1.6), Vector3(7.2, 0.36, 7.2), C_CONCRETE_PALE)
 	_winch_anchor(Vector3(-7.6, 2.85, 0.4), "zip", Vector3(-9.4, 2.4, 0.4), Callable(), 8.8, 1.4)
-	# One-way drop through a collapsed floor hole into the barred utility room below!
-	Props.box(self, Vector3(1.6, 0.04, 1.6), Vector3(-10.2, 2.41, -3.4), Color(0.06, 0.07, 0.08))
+	# One-way drop through an open broken steel service grate into the barred utility room below!
+	var grate_at := Vector3(-10.2, 2.41, -3.4)
+	Props.box(self, Vector3(1.56, 0.04, 1.56), grate_at, Color(0.05, 0.06, 0.07))
+	# Heavy rusted iron grate frame & snapped/bent bars jutting inward so it clearly reads as a drop-in shaft.
+	Props.tbox(self, Vector3(1.76, 0.09, 0.12), grate_at + Vector3(0.0, 0.03, -0.78), C_RUST, "metal")
+	Props.tbox(self, Vector3(1.76, 0.09, 0.12), grate_at + Vector3(0.0, 0.03, 0.78), C_RUST, "metal")
+	Props.tbox(self, Vector3(0.12, 0.09, 1.76), grate_at + Vector3(-0.78, 0.03, 0.0), C_RUST, "metal")
+	Props.tbox(self, Vector3(0.12, 0.09, 1.76), grate_at + Vector3(0.78, 0.03, 0.0), C_RUST, "metal")
+	Props.cyl(self, 0.035, 0.035, 0.65, grate_at + Vector3(-0.46, 0.14, -0.45), C_STEEL, Vector3(48.0, 12.0, 22.0), 5)
+	Props.cyl(self, 0.035, 0.035, 0.58, grate_at + Vector3(0.48, 0.12, -0.22), C_STEEL, Vector3(-35.0, -18.0, -40.0), 5)
+	Props.cyl(self, 0.035, 0.035, 0.62, grate_at + Vector3(-0.36, 0.10, 0.48), C_RUST, Vector3(-52.0, 8.0, 16.0), 5)
 	FieldLedge.make(self, Vector3(-10.2, 2.4, -2.6), Vector3(-10.2, 0.0, -3.4), false)
 	FieldLedge.make(self, Vector3(-8.2, 2.4, 1.2), Vector3(-5.8, 0.0, 1.2), false)
 	_chest("forest_trailhead_balcony_chest", Vector3(-12.6, 2.4, -2.6), 90.0, {"item": "crawler_compass", "marks": 80})
@@ -1675,12 +1699,33 @@ func _build_balconies(rng: RandomNumberGenerator) -> void:
 	_ruined_tower(Vector3(18.5, 0.0, -16.0), Vector3(7.5, 9.0, 7.5), 6.0, rng)
 
 	# --- Step 1: Enterable South-West Ruined Tower -> Immediate Stairwell Climb (Y = 0.0 -> 1.8) ---
-	# Block walking straight up the lower road on foot (barricade sits above crawler axle height or
-	# diverts foot traffic straight into the flanking buildings).
-	_solid_box(Vector3(8.0, 2.2, 0.55), Vector3(0.0, 1.1, 16.2))
-	Props.tbox(self, Vector3(7.8, 0.32, 0.32), Vector3(0.0, 1.25, 16.2), C_RUST, "rust")
-	Props.tbox(self, Vector3(0.45, 2.4, 0.45), Vector3(-3.7, 1.2, 16.2), C_CONCRETE_DARK, "concrete")
-	Props.tbox(self, Vector3(0.45, 2.4, 0.45), Vector3(3.7, 1.2, 16.2), C_CONCRETE_DARK, "concrete")
+	# Block walking straight up the lower road on foot before Tahba is defeated; once the Frontier
+	# Crawler route opens (won_forest_tahba), the crossbar is visibly smashed open and pushed aside.
+	if FieldState.flag("won_forest_tahba"):
+		Props.tbox(self, Vector3(0.45, 1.35, 0.45), Vector3(-3.7, 0.65, 16.2), C_CONCRETE_DARK, "concrete", Vector3(0.0, 0.0, 14.0))
+		Props.tbox(self, Vector3(0.45, 1.15, 0.45), Vector3(3.7, 0.55, 16.2), C_CONCRETE_DARK, "concrete", Vector3(0.0, 0.0, -18.0))
+		Props.tbox(self, Vector3(3.2, 0.30, 0.30), Vector3(-2.6, 0.18, 15.1), C_RUST, "rust", Vector3(0.0, 34.0, 8.0))
+		Props.tbox(self, Vector3(3.6, 0.30, 0.30), Vector3(3.1, 0.18, 14.8), C_RUST, "rust", Vector3(0.0, -42.0, -6.0))
+	else:
+		_solid_box(Vector3(8.0, 2.2, 0.55), Vector3(0.0, 1.1, 16.2))
+		Props.tbox(self, Vector3(7.8, 0.32, 0.32), Vector3(0.0, 1.25, 16.2), C_RUST, "rust")
+		Props.tbox(self, Vector3(0.45, 2.4, 0.45), Vector3(-3.7, 1.2, 16.2), C_CONCRETE_DARK, "concrete")
+		Props.tbox(self, Vector3(0.45, 2.4, 0.45), Vector3(3.7, 1.2, 16.2), C_CONCRETE_DARK, "concrete")
+
+	# Flooded storm-drain washout & steep fractured concrete slabs beneath the north underpass:
+	# clearly explains why Wyr & Estar take the balconies on foot even after the tracked Crawler churns through.
+	# Stacked cleanly >= 6 mm above the Y = 0.026 concrete highway (pool top 0.032, grates top 0.038) to prevent z-fighting.
+	Props.tbox(self, Vector3(7.6, 0.012, 6.4), Vector3(0.0, 0.026, -16.0), Color(0.14, 0.24, 0.26), "water")
+	for gx_w: float in [-2.0, 0.0, 2.0]:
+		Props.tbox(self, Vector3(1.1, 0.012, 0.75), Vector3(gx_w, 0.032, -14.2), C_RUST, "metal")
+	Props.tbox(self, Vector3(3.4, 0.85, 2.6), Vector3(-1.9, 0.36, -15.4), C_CONCRETE, "concrete", Vector3(22.0, 12.0, -8.0))
+	Props.tbox(self, Vector3(3.2, 0.95, 2.8), Vector3(1.8, 0.42, -16.0), C_CONCRETE_DARK, "concrete", Vector3(26.0, -14.0, 10.0))
+	Props.tbox(self, Vector3(2.2, 0.60, 1.8), Vector3(0.0, 0.28, -14.8), C_CONCRETE_PALE, "concrete", Vector3(18.0, 6.0, -5.0))
+	_solid_box(Vector3(8.2, 1.8, 1.6), Vector3(0.0, 0.9, -14.2))
+	var washout_look := Props.node(self, Vector3(0.0, 0.0, -12.6))
+	_examine(washout_look, "Inspect", func(f: FieldScene):
+		await f.say("Wyr", "Flooded drainage washout and steep shattered slabs. We'd lose our footing down there.", "wyr", f.leader.figure)
+		await f.say("Aurora", "Heavy treads like the Frontier Crawler could churn right through it, though. Best keep to the rooftops on foot.", "aurora", null))
 
 	# Enterable SW tower ground vestibule -> concrete stairwell ramp rising to Rooftop 1 (Y = 1.8).
 	Props.tbox(self, Vector3(9.5, 0.03, 10.5), Vector3(-9.2, 0.015, 15.2), C_CONCRETE, "concrete")
@@ -1820,6 +1865,19 @@ func _build_skyway(rng: RandomNumberGenerator) -> void:
 	Props.tbox(_sky_girder, Vector3(0.95, 0.36, 14.2), Vector3(0.0, 0.18, -5.9), C_RUST, "metal")
 	Props.box(_sky_girder, Vector3(0.10, 0.18, 14.0), Vector3(-0.42, 0.42, -5.9), C_GOLD)
 	Props.box(_sky_girder, Vector3(0.10, 0.18, 14.0), Vector3(0.42, 0.42, -5.9), C_GOLD)
+	# Solid collider attached to _sky_girder (in pit_curb group so Wyr can't walk through the beam
+	# while marbles and Winch-Hook line-of-sight rays still pass cleanly).
+	var girder_body := StaticBody3D.new()
+	girder_body.position = Vector3(0.0, 0.32, -5.9)
+	girder_body.collision_layer = 1
+	girder_body.collision_mask = 0
+	girder_body.add_to_group("pit_curb")
+	var girder_cs := CollisionShape3D.new()
+	var girder_shape := BoxShape3D.new()
+	girder_shape.size = Vector3(0.95, 0.64, 14.2)
+	girder_cs.shape = girder_shape
+	girder_body.add_child(girder_cs)
+	_sky_girder.add_child(girder_body)
 	_sky_girder.rotation_degrees.y = 0.0 if aligned else -34.0
 
 	var girder_anchor := _winch_anchor(Vector3.ZERO, "pull", Vector3.ZERO, func(f: FieldScene):
@@ -1844,6 +1902,7 @@ func _build_skyway(rng: RandomNumberGenerator) -> void:
 	# Raised upright switch housing + glowing bullseye + beacon lamp so it reads clearly from the default camera.
 	Props.tbox(self, Vector3(1.05, 0.30, 1.05), latch_pos + Vector3(0.0, 0.15, 0.0), C_STEEL, "metal")
 	Props.tbox(self, Vector3(1.05, 1.20, 0.30), latch_pos + Vector3(0.0, 0.60, -0.38), C_STEEL, "metal")
+	_pit_curb(Vector3(1.10, 1.50, 1.10), latch_pos + Vector3(0.0, 0.75, -0.05))
 	var latch_glow := Props.glow(self, Vector3(0.76, 0.14, 0.76), latch_pos + Vector3(0.0, 0.34, 0.05), latch_col)
 	var latch_beacon := Props.glow(self, Vector3(0.46, 0.46, 0.46), latch_pos + Vector3(0.0, 1.42, -0.38), latch_col)
 	var trigger_bridge := func() -> bool:
@@ -1927,6 +1986,32 @@ func _build_skyway(rng: RandomNumberGenerator) -> void:
 	Props.lantern(self, Vector3(3.4, DECK_Y, -20.2), 2.2)
 
 
+func extra_battle_exits(area: Rect2, platform_y: float) -> Array:
+	var out: Array = []
+	if kind == "skyway" and FieldState.flag("forest_skyway_bridge_open") and absf(platform_y - 5.4) < 0.8:
+		if area.position.y < -10.0:
+			# North Skyway Deck: lowered drawbridge at south edge (X = -2.2..+4.2, Z = -6.0).
+			out.append({
+				"pos": Vector3(1.0, 5.4, -6.0),
+				"inside": Vector3(1.0, 5.4, 7.2),
+				"facing": PI,
+				"width": 6.0,
+				"inward": Vector3(0.0, 0.0, -1.0),
+				"label": "south across the drawbridge",
+			})
+		elif area.end.y > 10.0:
+			# South Skyway Deck: lowered drawbridge at north edge (X = -2.2..+4.2, Z = +6.0).
+			out.append({
+				"pos": Vector3(1.0, 5.4, 6.0),
+				"inside": Vector3(1.0, 5.4, -7.2),
+				"facing": 0.0,
+				"width": 6.0,
+				"inward": Vector3(0.0, 0.0, 1.0),
+				"label": "north across the drawbridge",
+			})
+	return out
+
+
 func _lower_skyway_bridge(animate: bool) -> void:
 	if _sky_bridge_solid and is_instance_valid(_sky_bridge_solid):
 		_sky_bridge_solid.use_collision = true
@@ -1941,60 +2026,179 @@ func _lower_skyway_bridge(animate: bool) -> void:
 
 
 # =============================================================================
-# ROOM 10 — HIGH OVERLOOK PLAZA (One-Way Rooftop Climb + Tahba Ring-Out Duel + Crawler Stop)
+# ROOM 10 — HIGH OVERLOOK PLAZA (Sky-High 16x16 Square Rooftop Arena + Tahba Duel)
 # =============================================================================
 func _build_overlook(rng: RandomNumberGenerator) -> void:
-	# South approach landing (Z = +10..+18, Y = 0.0) -> one-way climb ramp up onto the elevated
-	# High Overlook Rooftop Plaza (Y = 1.6, centered at (0, 1.6, -1.0), radius 8.6m).
-	Props.tbox(self, Vector3(14.0, 0.02, 10.0), Vector3(0.0, 0.01, 14.5), C_CONCRETE_DARK, "concrete")
-	_slope_slab(Vector3(0.0, 0.0, 11.4), Vector3(0.0, 1.6, 8.2), 4.8, 0.36, "concrete", C_CONCRETE_PALE)
-	# Elevated circular rooftop dueling stage (Y = 1.6, radius 8.6m) towering over the border canyon.
-	Props.tcyl(self, 8.6, 8.8, 1.6, Vector3(0.0, 0.8, -1.0), C_CONCRETE_DARK, "concrete", Vector3.ZERO, 28)
-	Props.tcyl(self, 8.4, 8.6, 0.04, Vector3(0.0, 1.62, -1.0), C_CONCRETE_PALE, "concrete", Vector3.ZERO, 28)
-	# Broken parapet pillars framing the south approach & distant skyline towers across the valley.
-	for gx: float in [-4.5, 4.5]:
-		Props.tbox(self, Vector3(1.1, 3.8, 1.1), Vector3(gx, 1.9, 17.5), C_CONCRETE_DARK, "concrete", Vector3.ZERO, true)
-		_solid_box(Vector3(1.1, 3.8, 1.1), Vector3(gx, 1.9, 17.5))
-	Props.lantern(self, Vector3(-3.6, 0.0, 16.0), 2.2)
-	Props.lantern(self, Vector3(3.6, 0.0, 16.0), 2.2)
-	# Distant valley spires & far mountain ridges beyond the northern drop-off.
+	const STAGE_Y := 1.6
+	var pad_c := Vector3(0.0, STAGE_Y, -1.0)
+	# Multi-layer canyon mist bank far below so the sky-high altitude reads immediately.
+	for layer_spec: Array in [
+		[-6.0, Color(0.56, 0.54, 0.58, 0.22)],
+		[-9.0, Color(0.52, 0.50, 0.55, 0.42)],
+		[-12.0, Color(0.48, 0.47, 0.52, 0.68)],
+	]:
+		var fog_plane := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(110.0, 110.0)
+		fog_plane.mesh = pm
+		fog_plane.position = Vector3(0.0, float(layer_spec[0]), 0.0)
+		fog_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var fmat := StandardMaterial3D.new()
+		fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		fmat.albedo_color = layer_spec[1]
+		fog_plane.material_override = fmat
+		add_child(fog_plane)
+
+	# 16 x 16 m square elevated rooftop deck (Y = 1.6, centered at (0, 1.6, -1.0), X = -8..+8, Z = -9..+7)
+	# with open air drop-offs on all four sides and deep concrete support piers plunging into the mist.
+	_platform(Vector3(0.0, STAGE_Y - 0.25, -1.0), Vector3(16.0, 0.50, 16.0), C_CONCRETE_PALE, true)
+	for px: float in [-6.8, 6.8]:
+		for pz: float in [-7.8, 5.8]:
+			Props.tbox(self, Vector3(1.15, 14.0, 1.15), Vector3(px, STAGE_Y - 7.5, pz), C_CONCRETE_DARK, "concrete")
+	# Perimeter pit curbs on the field (keeps field walking safe off open air; ignored by Winch-Hook & battle).
+	_pit_curb(Vector3(0.3, 2.4, 16.2), Vector3(-8.15, STAGE_Y + 1.2, -1.0))
+	_pit_curb(Vector3(0.3, 2.4, 16.2), Vector3(8.15, STAGE_Y + 1.2, -1.0))
+	for side_x: float in [-5.4, 5.4]:
+		_pit_curb(Vector3(5.4, 2.4, 0.3), Vector3(side_x, STAGE_Y + 1.2, 7.15))
+		_pit_curb(Vector3(5.4, 2.4, 0.3), Vector3(side_x, STAGE_Y + 1.2, -9.15))
+
+	# Weathered amber/rust hazard stripes along all four straight outer edges (top = 1.614, >= 6 mm above 1.60).
+	for si in 6:
+		var offset := -6.25 + float(si) * 2.5
+		var hcol: Color = Color(0.68, 0.54, 0.22) if (si % 2 == 0) else C_RUST
+		Props.box(self, Vector3(1.75, 0.012, 0.34), pad_c + Vector3(offset, 0.008, -7.45), hcol)
+		Props.box(self, Vector3(1.75, 0.012, 0.34), pad_c + Vector3(offset, 0.008, 7.45), hcol)
+		Props.box(self, Vector3(0.34, 0.012, 1.75), pad_c + Vector3(-7.45, 0.008, offset), hcol)
+		Props.box(self, Vector3(0.34, 0.012, 1.75), pad_c + Vector3(7.45, 0.008, offset), hcol)
+
+	# Central weathered Architect compass-seal inlay (clean 6 mm vertical steps so zero faces are coplanar).
+	Props.tcyl(self, 2.2, 2.25, 0.010, pad_c + Vector3(0.0, 0.006, 0.0), C_STEEL, "metal", Vector3.ZERO, 8)
+	Props.tcyl(self, 1.85, 1.9, 0.010, pad_c + Vector3(0.0, 0.012, 0.0), C_CONCRETE_DARK, "concrete", Vector3.ZERO, 8)
+	Props.box(self, Vector3(3.6, 0.010, 0.16), pad_c + Vector3(0.0, 0.018, 0.0), C_STEEL)
+	Props.box(self, Vector3(0.16, 0.010, 3.6), pad_c + Vector3(0.0, 0.018, 0.0), C_STEEL)
+	Props.glow(self, Vector3(0.45, 0.012, 0.45), pad_c + Vector3(0.0, 0.024, 0.0), C_TEAL)
+
+	# Narrow South Approach Bridge (from Door_skyway at Z = +18.4 to south edge of square deck at Z = +7.0).
+	_platform(Vector3(0.0, STAGE_Y - 0.22, 13.0), Vector3(5.6, 0.44, 12.0), C_CONCRETE_DARK)
+	_pit_curb(Vector3(0.3, 2.4, 12.2), Vector3(-2.95, STAGE_Y + 1.2, 13.0))
+	_pit_curb(Vector3(0.3, 2.4, 7.6), Vector3(2.95, STAGE_Y + 1.2, 15.2))
+	_pit_curb(Vector3(0.3, 2.4, 1.8), Vector3(2.95, STAGE_Y + 1.2, 7.9))
+	for gx: float in [-3.1, 3.1]:
+		Props.tbox(self, Vector3(1.0, 3.8, 1.0), Vector3(gx, STAGE_Y + 1.9, 17.6), C_CONCRETE_DARK, "concrete", Vector3.ZERO, true)
+		_solid_box(Vector3(1.0, 3.8, 1.0), Vector3(gx, STAGE_Y + 1.9, 17.6))
+	Props.lantern(self, Vector3(-2.3, STAGE_Y, 16.2), 2.1)
+	Props.lantern(self, Vector3(2.3, STAGE_Y, 16.2), 2.1)
+
+	# Visible East-Side Steel Service Staircase / Maintenance Hatch just outside the arena:
+	# connects the south bridge east flank down to the under-deck service catwalk (used by Estar during the duel).
+	Props.tbox(self, Vector3(3.6, 0.28, 3.2), Vector3(4.6, STAGE_Y - 0.14, 10.2), C_STEEL, "metal")
+	Props.tbox(self, Vector3(0.14, 1.0, 3.2), Vector3(6.35, STAGE_Y + 0.50, 10.2), C_RUST, "metal")
+	Props.tbox(self, Vector3(3.6, 1.0, 0.14), Vector3(4.6, STAGE_Y + 0.50, 11.75), C_RUST, "metal")
+	# Yellow-striped maintenance hatch opening + steel ladder/stairs plunging down to the under-deck catwalk.
+	Props.box(self, Vector3(1.3, 0.06, 1.3), Vector3(4.9, STAGE_Y + 0.02, 9.8), Color(0.06, 0.07, 0.08))
+	Props.box(self, Vector3(1.5, 0.04, 0.12), Vector3(4.9, STAGE_Y + 0.04, 10.48), Color(0.76, 0.62, 0.22))
+	_pit_curb(Vector3(0.3, 2.4, 3.2), Vector3(2.95, STAGE_Y + 1.2, 10.2))
+	_slope_slab(Vector3(4.9, STAGE_Y - 0.1, 9.2), Vector3(4.9, STAGE_Y - 4.4, 3.4), 1.8, 0.22, "girder", C_STEEL)
+	# Visible under-deck steel catwalk glimpse beneath the SE overhang.
+	Props.tbox(self, Vector3(12.0, 0.28, 5.0), Vector3(0.0, STAGE_Y - 4.55, 2.6), C_STEEL, "metal")
+
+	# Narrow North Exit Walkway (from north edge Z = -9.0 to Door_border_gate at Z = -18.4).
+	_platform(Vector3(0.0, STAGE_Y - 0.22, -14.0), Vector3(5.6, 0.44, 10.0), C_CONCRETE_DARK)
+	_pit_curb(Vector3(0.3, 2.4, 10.2), Vector3(-2.95, STAGE_Y + 1.2, -14.0))
+	_pit_curb(Vector3(0.3, 2.4, 10.2), Vector3(2.95, STAGE_Y + 1.2, -14.0))
+	for ngx: float in [-3.1, 3.1]:
+		Props.tbox(self, Vector3(0.95, 3.6, 0.95), Vector3(ngx, STAGE_Y + 1.8, -17.6), C_CONCRETE_DARK, "concrete", Vector3.ZERO, true)
+		_solid_box(Vector3(0.95, 3.6, 0.95), Vector3(ngx, STAGE_Y + 1.8, -17.6))
+	Props.lantern(self, Vector3(-2.3, STAGE_Y, -16.6), 2.1)
+	Props.lantern(self, Vector3(2.3, STAGE_Y, -16.6), 2.1)
+
+	# Distant valley spires & far mountain ridges beyond the open rooftop drop-offs.
 	for sp: Array in [
-		[Vector3(-28.0, -4.0, -34.0), Vector3(7.0, 18.0, 7.0)],
-		[Vector3(-12.0, -6.0, -42.0), Vector3(9.0, 15.0, 8.0)],
-		[Vector3(14.0, -5.0, -38.0), Vector3(8.0, 17.0, 7.5)],
-		[Vector3(30.0, -4.0, -32.0), Vector3(7.5, 16.0, 7.0)],
+		[Vector3(-28.0, -8.0, -34.0), Vector3(7.0, 22.0, 7.0)],
+		[Vector3(-12.0, -10.0, -42.0), Vector3(9.0, 19.0, 8.0)],
+		[Vector3(14.0, -9.0, -38.0), Vector3(8.0, 21.0, 7.5)],
+		[Vector3(30.0, -8.0, -32.0), Vector3(7.5, 20.0, 7.0)],
 	]:
 		Props.tbox(self, sp[1], sp[0], Color(0.28, 0.32, 0.36), "concrete", Vector3(0.0, rng.randf_range(-12.0, 12.0), 0.0))
-	# Once Tahba is defeated, the restored highway relays let the Frontier Crawler reach this overlook!
+
+	if FieldState.flag("won_forest_tahba"):
+		var rim_look := Props.node(self, Vector3(0.0, STAGE_Y, -8.2))
+		_examine(rim_look, "Look", func(f: FieldScene):
+			await f.say("Wyr", "The border valley sits clear below us. The descent road north is open.", "wyr", f.leader.figure))
+
+
+# =============================================================================
+# ROOM 11 — NORTHERN BORDER ROAD (Enemy-Free Descent from Rooftops + Ground-Level Crawler Stop)
+# =============================================================================
+func _build_border_gate(rng: RandomNumberGenerator) -> void:
+	# South elevated rooftop landing (Y = 4.0) descending via a wide concrete overpass ramp
+	# straight down to the ground-level border highway (Y = 0.0), where the Frontier Crawler parks.
+	_platform(Vector3(0.0, 3.82, 17.5), Vector3(11.0, 0.36, 7.2), C_CONCRETE_PALE)
+	_slope_slab(Vector3(0.0, 0.0, 4.0), Vector3(0.0, 4.0, 14.0), 5.6, 0.36, "concrete", C_CONCRETE_PALE)
+	for sx_r: float in [-3.0, 3.0]:
+		_pit_curb(Vector3(0.3, 2.2, 10.2), Vector3(sx_r, 3.1, 9.0))
+	for sx_p: float in [-5.65, 5.65]:
+		_pit_curb(Vector3(0.3, 2.4, 7.4), Vector3(sx_p, 5.2, 17.5))
+	for gx: float in [-3.8, 3.8]:
+		Props.tbox(self, Vector3(1.0, 3.6, 1.0), Vector3(gx, 5.8, 19.6), C_CONCRETE_DARK, "concrete", Vector3.ZERO, true)
+		_solid_box(Vector3(1.0, 3.6, 1.0), Vector3(gx, 5.8, 19.6))
+	Props.lantern(self, Vector3(-3.0, 4.0, 18.6), 2.1)
+	Props.lantern(self, Vector3(3.0, 4.0, 18.6), 2.1)
+
+	# Ground-level border highway & gravel apron (Y = 0.0, cleanly layered >= 6 mm apart).
+	Props.tbox(self, Vector3(8.4, 0.012, 26.0), Vector3(0.0, 0.008, -8.5), C_CONCRETE_DARK, "concrete")
+	for sz: float in [-18.0, -13.0, -8.0, -3.0, 2.0]:
+		Props.box(self, Vector3(0.18, 0.010, 2.2), Vector3(0.0, 0.020, sz), Color(0.66, 0.56, 0.24))
+	# Ground-level Crawler pull-off pad on the west shoulder (clear of the highway).
+	Props.tbox(self, Vector3(7.6, 0.012, 12.0), Vector3(-8.4, 0.008, -3.0), C_CONCRETE, "concrete")
+
+	# Framing ruined city towers & sparse pines along the border canyon.
+	_ruined_tower(Vector3(-15.5, 0.0, 12.0), Vector3(6.8, 9.2, 7.2), 5.0, rng)
+	_ruined_tower(Vector3(15.5, 0.0, 12.0), Vector3(6.8, 8.8, 7.2), -6.0, rng)
+	_sparse_tree(Vector3(11.5, 0.0, -4.5), 4.8)
+	_sparse_tree(Vector3(12.2, 0.0, -13.5), 4.4)
+	_sparse_tree(Vector3(-13.2, 0.0, -14.0), 4.6)
+
+	# Scenic northern border archway & Cairnwell signpost (Z = -19.2).
+	for bgx: float in [-4.6, 4.6]:
+		Props.tbox(self, Vector3(1.2, 4.4, 1.2), Vector3(bgx, 2.2, -19.2), C_CONCRETE_DARK, "concrete", Vector3.ZERO, true)
+		_solid_box(Vector3(1.2, 4.4, 1.2), Vector3(bgx, 2.2, -19.2))
+	Props.lantern(self, Vector3(-3.6, 0.0, -17.8), 2.2)
+	Props.lantern(self, Vector3(3.6, 0.0, -17.8), 2.2)
+	var sign_post := Props.node(self, Vector3(3.6, 0.0, -15.5))
+	Props.tbox(sign_post, Vector3(0.14, 1.35, 0.14), Vector3(0.0, 0.675, 0.0), C_RUST, "metal")
+	Props.tbox(sign_post, Vector3(1.15, 0.52, 0.10), Vector3(0.0, 1.22, 0.08), C_CONCRETE_PALE, "concrete")
+	_examine(sign_post, "Read", func(f: FieldScene):
+		await f.say("Wyr", "\"Northern Border Road — Cairnwell Valley ahead.\" The highway's clear from here.", "wyr", f.leader.figure))
+
+	# Frontier Crawler Fast-Travel Stop parked naturally on the ground-level border road!
 	if FieldState.flag("won_forest_tahba"):
 		_transport_stop = TransportService.spawn_stop(self, _eremerth_stop_cfg())
-		# Northern border outlook inspect point.
-		var rim_look := Props.node(self, Vector3(0.0, 1.6, -8.2))
-		_examine(rim_look, "Look", func(f: FieldScene):
-			await f.say("Wyr", "The border valley sits clear below us. The road north is open.", "wyr", f.leader.figure))
 
 
 func _eremerth_stop_cfg() -> Dictionary:
 	return {
 		"town_id": "eremerth",
-		"bus_pos": Vector3(-11.5, 0.0, 13.5),
+		"bus_pos": Vector3(-8.2, 0.0, -3.0),
 		"bus_yaw_deg": 180.0,
-		"driver_pos": Vector3(-9.4, 0.0, 13.5),
+		"driver_pos": Vector3(-5.8, 0.0, -3.0),
 		"driver_yaw_deg": 90.0,
-		"disembark_spot": Vector3(-8.5, 0.0, 13.5),
+		"disembark_spot": Vector3(-4.5, 0.0, -3.0),
 		"disembark_yaw_deg": -90.0,
-		"arrive_from": Vector3(-11.5, 0.0, 22.0),
+		"arrive_from": Vector3(-8.2, 0.0, -16.0),
 		"arrive_yaw_deg": 0.0,
-		"depart_mid": Vector3(-11.5, 0.0, 16.0),
+		"depart_mid": Vector3(-8.2, 0.0, -8.5),
 		"depart_mid_yaw": 180.0,
-		"depart_end": Vector3(-11.5, 0.0, 22.0),
+		"depart_end": Vector3(-8.2, 0.0, -16.0),
 		"depart_yaw_deg": 180.0,
-		"cam_board_pos": Vector3(-5.2, 2.8, 10.2),
-		"cam_board_look": Vector3(-11.2, 1.2, 13.5),
-		"cam_exit_pos": Vector3(-4.5, 3.8, 14.5),
-		"cam_exit_look": Vector3(-11.5, 1.2, 17.5),
-		"cam_arrive_pos": Vector3(-4.5, 3.8, 11.5),
-		"cam_arrive_look": Vector3(-11.5, 1.2, 14.0),
+		"cam_board_pos": Vector3(-1.2, 3.0, -6.2),
+		"cam_board_look": Vector3(-8.0, 1.2, -3.0),
+		"cam_exit_pos": Vector3(-1.2, 3.8, -1.5),
+		"cam_exit_look": Vector3(-8.2, 1.2, -8.0),
+		"cam_arrive_pos": Vector3(-1.2, 3.8, -6.5),
+		"cam_arrive_look": Vector3(-8.2, 1.2, -3.5),
 	}
 
 
@@ -2038,7 +2242,7 @@ func _play_tahba_intro_and_duel(f: FieldScene) -> void:
 	await f.say("Tahba", "Tahba. I lead a kingdom far north of this valley. When word reached me that an Architect mind had woken up, I came to see who was carrying her.", "older_wyr", tahba)
 	await f.say("Estar", "A tortoise martial artist? Wait—that stance. Those are forms straight out of pre-collapse training reels!", "estar", est_fig, "surprised")
 	await f.say("Tahba", "Heh. Good eye, scholar. Old books and dusty tapes—and plenty of bruised knuckles. Step aside, apprentice. I want a clean test of the Guard.", "older_wyr", tahba)
-	await f.say("Tahba", "No steel drawn to the death—just push your opponent off the rooftop brink. Show me what kind of man is carrying that Pensé.", "older_wyr", tahba)
+	await f.say("Tahba", "No steel drawn to the death—just push your opponent off the rooftop brink. Show me what kind of Guard is carrying that Pensé.", "older_wyr", tahba)
 	await f.say("Estar", "Careful near the edge, Wyr! I'll watch from the side.", "estar", est_fig)
 	var tahba_pos := tahba.global_position
 	tahba.queue_free()
@@ -2056,13 +2260,12 @@ func _play_tahba_aftermath(f: FieldScene) -> void:
 	await f.say("Tahba", "Hah! Caught me off-balance, and your mage even put a lift under my shell before I hit the canyon. Fair fight, Guard.", "older_wyr", tahba)
 	await f.say("Wyr", "You got your answer. We're not looking for a war.", "wyr", f.leader.figure)
 	await f.say("Tahba", "Good. Because whatever sleeps in the deeper ruins north of here isn't going to be as polite as I was. Keep your eyes open past the border.", "older_wyr", tahba)
-	await f.say("Tahba", "And since you got those old highway relays humming again, your Geldast crawlers can climb right up to this overlook. We'll meet again, Wyr. You too, Aurora.", "older_wyr", tahba)
+	await f.say("Tahba", "And since you got those old highway relays humming again, your Geldast crawlers can reach the border road just down the north stairs. We'll meet again, Wyr. You too, Aurora.", "older_wyr", tahba)
 	await f.say("Aurora", "...He already knew my name. Thank you, Tahba.", "aurora", null)
 	# Tahba departs down the northern border trail.
 	var tw := tahba.create_tween()
 	tw.tween_property(tahba, "global_position", Vector3(0.0, 1.6, -11.5), 1.1).set_trans(Tween.TRANS_SINE)
 	await tw.finished
 	tahba.queue_free()
-	_transport_stop = TransportService.spawn_stop(self, _eremerth_stop_cfg())
-	await f.announce("Eremerth Stone Forest cleared! Geldast Transport now reaches the *Eremerth Overlook* stop.")
+	await f.announce("Eremerth Stone Forest cleared! Geldast Transport now reaches the *Northern Border Road* stop below.")
 	await f.scene_end()

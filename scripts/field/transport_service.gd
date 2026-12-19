@@ -27,8 +27,8 @@ const TOWNS := [
 	},
 	{
 		"id": "eremerth",
-		"name": "Eremerth Overlook",
-		"room": "res://scenes/field/rooms/forest_overlook.tscn",
+		"name": "Eremerth Border Road",
+		"room": "res://scenes/field/rooms/forest_border_gate.tscn",
 		"entry": "from_transport",
 		"flag": "won_forest_tahba",
 	},

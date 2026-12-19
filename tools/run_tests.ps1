@@ -56,7 +56,7 @@ function Is-RecorderOrSim {
     return $false
 }
 
-$KnownFlaky = @("_aidodge", "_mage_moves", "_cutscene_limbs", "_ragdoll_getup", "_knockdown", "_steer")
+$KnownFlaky = @("_aidodge", "_mage_moves", "_monk_moves", "_cutscene_limbs", "_ragdoll_getup", "_knockdown", "_steer")
 $Godot = Resolve-GodotBinary -Override $GodotPath
 Write-Host "Godot: $Godot"
 

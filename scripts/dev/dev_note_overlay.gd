@@ -551,11 +551,11 @@ static func bake_annotations(src: Image, shapes: Array[Dictionary]) -> Image:
 			var p1 := Vector2(a_v.x * w, a_v.y * h)
 			var p2 := Vector2(b_v.x * w, b_v.y * h)
 			var tl := Vector2(minf(p1.x, p2.x), minf(p1.y, p2.y))
-			var tr := Vector2(maxf(p1.x, p2.x), minf(p1.y, p2.y))
+			var top_r := Vector2(maxf(p1.x, p2.x), minf(p1.y, p2.y))
 			var br := Vector2(maxf(p1.x, p2.x), maxf(p1.y, p2.y))
 			var bl := Vector2(minf(p1.x, p2.x), maxf(p1.y, p2.y))
-			_raster_rect_outline(img, tl, tr, br, bl, outline_r, OUTLINE_COLOR)
-			_raster_rect_outline(img, tl, tr, br, bl, radius, STROKE_COLOR)
+			_raster_rect_outline(img, tl, top_r, br, bl, outline_r, OUTLINE_COLOR)
+			_raster_rect_outline(img, tl, top_r, br, bl, radius, STROKE_COLOR)
 		elif kind == "arrow":
 			var a_v: Vector2 = shape["a"] as Vector2
 			var b_v: Vector2 = shape["b"] as Vector2
@@ -577,9 +577,9 @@ static func bake_annotations(src: Image, shapes: Array[Dictionary]) -> Image:
 	return img
 
 
-static func _raster_rect_outline(img: Image, tl: Vector2, tr: Vector2, br: Vector2, bl: Vector2, r: int, col: Color) -> void:
-	_raster_segment(img, tl, tr, r, col)
-	_raster_segment(img, tr, br, r, col)
+static func _raster_rect_outline(img: Image, tl: Vector2, top_r: Vector2, br: Vector2, bl: Vector2, r: int, col: Color) -> void:
+	_raster_segment(img, tl, top_r, r, col)
+	_raster_segment(img, top_r, br, r, col)
 	_raster_segment(img, br, bl, r, col)
 	_raster_segment(img, bl, tl, r, col)
 

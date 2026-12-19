@@ -35,6 +35,17 @@ func _run() -> void:
 	check(fear_wav.data.size() > int(normal_wav.data.size() * 1.5),
 			"Voice.blip(voice, 'fear') is noticeably longer (%d vs %d bytes)" % [fear_wav.data.size(), normal_wav.data.size()])
 
+	# 2b. Atropos's recorded voice must import as 16-bit PCM (not QOA), or
+	# Voice._sample_blip() can't reshape it and {fear} / {shout} play it plain.
+	var atropos := load("res://audio/sfx/voice_atropos.wav") as AudioStreamWAV
+	check(atropos != null and atropos.format == AudioStreamWAV.FORMAT_16_BITS, "the Atropos voice sample imports as 16-bit PCM")
+	if atropos != null:
+		var at_fear := Voice.blip("atropos", "fear")
+		var at_shout := Voice.blip("atropos", "shout")
+		check(at_fear != atropos and at_fear.data.size() > atropos.data.size(),
+				"Voice.blip('atropos', 'fear') is a slower reshaped copy (%d vs %d bytes)" % [at_fear.data.size(), atropos.data.size()])
+		check(at_shout != atropos, "Voice.blip('atropos', 'shout') is a reshaped copy")
+
 	# 3. interrupt() / crumble() spawns falling letters that simulate downward.
 	ui.shown = ui.text.length()
 	ui.interrupt()

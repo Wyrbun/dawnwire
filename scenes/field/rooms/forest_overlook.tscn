@@ -4,18 +4,15 @@
 [ext_resource type="Script" path="res://scripts/field/field_door.gd" id="2_door"]
 [ext_resource type="Script" path="res://scripts/field/forest_decor.gd" id="3_decor"]
 
-[sub_resource type="StandardMaterial3D" id="Mat_floor"]
-albedo_color = Color(0.28, 0.30, 0.29, 1)
-
 [sub_resource type="BoxShape3D" id="Shape_door"]
-size = Vector3(6.2, 3.0, 0.9)
+size = Vector3(5.6, 3.0, 0.9)
 
 [node name="ForestOverlook" type="Node3D"]
 script = ExtResource("1_room")
 room_name = "Eremerth Stone Forest"
 sub_name = "High Overlook Plaza"
-battle_area = Rect2(-12, -12, 24, 24)
-open_battle_radius = 8.5
+battle_area = Rect2(-8, -9, 16, 16)
+open_battle_radius = 0.0
 ambient = Color(0.68, 0.62, 0.56, 1)
 ambient_energy = 0.78
 sun_energy = 0.80
@@ -39,48 +36,53 @@ background = Color(0.52, 0.48, 0.52, 1)
 script = ExtResource("3_decor")
 kind = "overlook"
 
-[node name="Floor" type="CSGBox3D" parent="Geometry"]
-position = Vector3(0, -0.25, 0)
-use_collision = true
-size = Vector3(34, 0.5, 38)
-material = SubResource("Mat_floor")
-
 [node name="BoundW" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
 visible = false
-position = Vector3(-17.5, 3.0, 0)
+position = Vector3(-17.5, 4.0, 0)
 use_collision = true
-size = Vector3(1, 6, 38)
+size = Vector3(1, 8, 38)
 
 [node name="BoundE" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
 visible = false
-position = Vector3(17.5, 3.0, 0)
+position = Vector3(17.5, 4.0, 0)
 use_collision = true
-size = Vector3(1, 6, 38)
+size = Vector3(1, 8, 38)
 
 [node name="BoundN" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
 visible = false
-position = Vector3(0, 3.0, -19.5)
+position = Vector3(0, 4.0, -19.5)
 use_collision = true
-size = Vector3(34, 6, 1)
+size = Vector3(34, 8, 1)
 
 [node name="BoundS" type="CSGBox3D" parent="Geometry" groups=["bounds"]]
 visible = false
-position = Vector3(0, 3.0, 19.5)
+position = Vector3(0, 4.0, 19.5)
 use_collision = true
-size = Vector3(34, 6, 1)
+size = Vector3(34, 8, 1)
 
 [node name="from_skyway" type="Marker3D" parent="Entries"]
-position = Vector3(0, 0, 16.0)
+position = Vector3(0, 1.6, 15.5)
 
-[node name="from_transport" type="Marker3D" parent="Entries"]
-position = Vector3(-8.5, 0, 13.5)
+[node name="from_border_gate" type="Marker3D" parent="Entries"]
+position = Vector3(0, 1.6, -15.5)
+rotation = Vector3(0, 3.14159, 0)
 
 [node name="Door_skyway" type="Area3D" parent="Doors"]
-position = Vector3(0, 1.5, 18.4)
+position = Vector3(0, 3.0, 18.4)
 script = ExtResource("2_door")
 to_room = "res://scenes/field/rooms/forest_skyway.tscn"
 to_entry = "from_overlook"
 label = "south to Skyway Girder Crossing"
 
 [node name="Shape" type="CollisionShape3D" parent="Doors/Door_skyway"]
+shape = SubResource("Shape_door")
+
+[node name="Door_border_gate" type="Area3D" parent="Doors"]
+position = Vector3(0, 3.0, -18.4)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/forest_border_gate.tscn"
+to_entry = "from_overlook"
+label = "north down to Northern Border Road"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_border_gate"]
 shape = SubResource("Shape_door")

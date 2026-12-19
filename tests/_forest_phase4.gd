@@ -47,8 +47,25 @@ func _run_checks() -> void:
 		var ov := ov_ps.instantiate() as FieldRoom
 		host.add_child(ov)
 		check(ov.music == "dark_forest" and ov.dungeon, "High Overlook uses dark_forest & dungeon=true")
-		check(ov.entry("from_skyway") != null and ov.entry("from_transport") != null, "High Overlook has from_skyway & from_transport entries")
+		check(ov.get_node_or_null("Entries/from_skyway") != null and ov.get_node_or_null("Entries/from_border_gate") != null,
+				"High Overlook has from_skyway & from_border_gate entries")
+		var d_bg := ov.get_node_or_null("Doors/Door_border_gate") as FieldDoor
+		check(d_bg != null and d_bg.to_room.ends_with("forest_border_gate.tscn"), "High Overlook Door_border_gate -> forest_border_gate.tscn")
 		ov.queue_free()
+
+	# 2b. Northern Border Road (enemy-free descent room + ground-level Crawler stop).
+	var bg_path := "res://scenes/field/rooms/forest_border_gate.tscn"
+	var bg_ps := load(bg_path) as PackedScene
+	check(bg_ps != null, "forest_border_gate.tscn loads")
+	if bg_ps:
+		var bg := bg_ps.instantiate() as FieldRoom
+		host.add_child(bg)
+		check(bg.enemies().is_empty(), "Northern Border Road has 0 enemies")
+		check(bg.get_node_or_null("Entries/from_overlook") != null and bg.get_node_or_null("Entries/from_transport") != null,
+				"Northern Border Road has from_overlook & from_transport entries")
+		var d_ov := bg.get_node_or_null("Doors/Door_overlook") as FieldDoor
+		check(d_ov != null and d_ov.to_room.ends_with("forest_overlook.tscn"), "Northern Border Road Door_overlook -> forest_overlook.tscn")
+		bg.queue_free()
 
 	# 3. ArchitectCircuit puzzle: wall hit resets cleanly, timer expiry resets cleanly, reaching goal emits solved.
 	var circ := ArchitectCircuit.new()

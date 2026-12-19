@@ -138,3 +138,4 @@ falling to unequip). Script: kept outside the project, regenerable.
 synthesised (a latch and a low metal creak opening; a creak, a dull
 thump and the latch closing).
 
+* **voice\_atropos.wav** (18 Dec): Atropos dialogue blip — Thiago, original recording (trimmed to 75 ms mono 16-bit 44.1 kHz PCM, normalized to -3 dBFS with 3 ms / 8 ms fades).

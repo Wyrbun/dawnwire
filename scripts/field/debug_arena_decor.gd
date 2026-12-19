@@ -906,6 +906,7 @@ func _dialogue_fx_menu(f: FieldScene, npc: Combatant) -> void:
 			"Afraid / Shiver ({fear} — slow & long blips)",
 			"Pensé / Old Mind Colors ({c:teal/amber/crimson/ice})",
 			"Interrupt Crumble ({cut} — letters fall off-screen)",
+			"Atropos Voice ({c:amber} sample blip + shout/fear)",
 			"Back",
 		]))
 		match pick:
@@ -925,6 +926,9 @@ func _dialogue_fx_menu(f: FieldScene, npc: Combatant) -> void:
 				await f.say("Stage Director", "Now, if you check the third schematic on page forty-two, you'll see that the relay—{cut}", "albert", npc, "neutral")
 				Actor.gesture(f.leader.figure, Actor.HALT)
 				await f.say("Wyr", "{em}Got it.{/em} Letters crumbled right off the window.", "wyr", f.leader.figure, "stern")
+			5:
+				await f.say("Atropos", "{c:amber}Signal acquired. Do not test my patience—{/c} {shout}{c:amber}STEP BACK!{/c}{/shout}", "atropos", null)
+				await f.say("Atropos", "{fear}{c:amber}...Wait. That frequency... it shouldn't still be awake.{/c}{/fear}", "atropos", null)
 			_:
 				return
 

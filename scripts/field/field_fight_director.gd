@@ -120,9 +120,7 @@ func build(b: BattleArena, f: FieldFight) -> void:
 		arena.add_child(rock)
 	battle.arena = arena
 	battle.add_child(arena)
-	var floor_mesh := arena.get_floor_mesh()
-	if floor_mesh:
-		floor_mesh.visible = false
+	arena.hide_floor = true
 	for rock in arena.obstacles():
 		rock.visible = false  # the room's own pillar or crate shows instead
 	room = (load(f.room_path) as PackedScene).instantiate() as FieldRoom
@@ -333,7 +331,7 @@ func _process(delta: float) -> void:
 		_tick_haywire(delta)
 	if fight.kind == "tahba_duel":
 		_tick_tahba(delta)
-	if room != null and not _tahba_event_busy and not haywire_turning:
+	if room != null and not _tahba_event_busy and not haywire_turning and fight.kind != "tahba_duel":
 		_sync_battle_elevation(delta)
 		_conform_attack_ranges()
 	if _first_frame:
@@ -603,8 +601,9 @@ func _build_zones(center: Vector3) -> void:
 		_build_rect_border()
 		return
 	if fight.platform_lethal:
+		_populate_lethal_safe_spans(center)
 		_build_rect_border()
-		# Lethal decks escape through room doors: fall through to draw the door zones.
+		# Lethal decks escape through room doors and lowered bridges: fall through to draw the zones.
 	if not fight.can_escape:
 		return
 	for i in fight.exits.size():
@@ -659,19 +658,73 @@ func _build_ring() -> void:
 	battle.add_child(_ring)
 
 
+func _populate_lethal_safe_spans(center: Vector3) -> void:
+	if battle == null or battle.arena == null:
+		return
+	battle.arena.safe_spans.clear()
+	if not fight.can_escape:
+		return
+	var hx := fight.area.size.x * 0.5
+	var hz := fight.area.size.y * 0.5
+	for i in fight.exits.size():
+		var ex: Dictionary = fight.exits[i]
+		var loc := Vector3(ex["pos"]) - center
+		var half_w := (float(ex.get("width", 2.4)) + ESCAPE_ZONE_MARGIN * 2.0) * 0.5
+		var dn := absf(loc.z - (-hz))
+		var ds := absf(loc.z - hz)
+		var dw := absf(loc.x - (-hx))
+		var de := absf(loc.x - hx)
+		var best := minf(minf(dn, ds), minf(dw, de))
+		if best > 2.2:
+			continue
+		if best == dn:
+			battle.arena.safe_spans.append({"side": Arena.SIDE_NORTH, "min": clampf(loc.x - half_w, -hx, hx), "max": clampf(loc.x + half_w, -hx, hx)})
+		elif best == ds:
+			battle.arena.safe_spans.append({"side": Arena.SIDE_SOUTH, "min": clampf(loc.x - half_w, -hx, hx), "max": clampf(loc.x + half_w, -hx, hx)})
+		elif best == dw:
+			battle.arena.safe_spans.append({"side": Arena.SIDE_WEST, "min": clampf(loc.z - half_w, -hz, hz), "max": clampf(loc.z + half_w, -hz, hz)})
+		else:
+			battle.arena.safe_spans.append({"side": Arena.SIDE_EAST, "min": clampf(loc.z - half_w, -hz, hz), "max": clampf(loc.z + half_w, -hz, hz)})
+
+
+func _subtract_safe_spans(side: int, lo: float, hi: float) -> Array[Vector2]:
+	var segs: Array[Vector2] = [Vector2(lo, hi)]
+	if battle == null or battle.arena == null:
+		return segs
+	for sp in battle.arena.safe_spans:
+		if int(sp.get("side", 0)) != side:
+			continue
+		var g0 := float(sp.get("min", 0.0))
+		var g1 := float(sp.get("max", 0.0))
+		var next_segs: Array[Vector2] = []
+		for seg in segs:
+			if g1 <= seg.x or g0 >= seg.y:
+				next_segs.append(seg)
+			else:
+				if g0 > seg.x + 0.05:
+					next_segs.append(Vector2(seg.x, g0))
+				if g1 < seg.y - 0.05:
+					next_segs.append(Vector2(g1, seg.y))
+		segs = next_segs
+	return segs
+
+
 func _build_rect_border() -> void:
 	var hx := fight.area.size.x * 0.5
 	var hz := fight.area.size.y * 0.5
 	var w := RING_WIDTH
 	var y := 0.056
 	var verts := PackedVector3Array()
-	# Four edge ribbons hugging the rectangular platform perimeter.
-	var strips: Array = [
-		[Vector3(-hx, y, -hz), Vector3(hx, y, -hz), Vector3(hx, y, -hz + w), Vector3(-hx, y, -hz + w)],
-		[Vector3(-hx, y, hz - w), Vector3(hx, y, hz - w), Vector3(hx, y, hz), Vector3(-hx, y, hz)],
-		[Vector3(-hx, y, -hz + w), Vector3(-hx + w, y, -hz + w), Vector3(-hx + w, y, hz - w), Vector3(-hx, y, hz - w)],
-		[Vector3(hx - w, y, -hz + w), Vector3(hx, y, -hz + w), Vector3(hx, y, hz - w), Vector3(hx - w, y, hz - w)],
-	]
+	# Four edge ribbons hugging the rectangular platform perimeter, breaking cleanly at escape-zone safe spans.
+	var strips: Array = []
+	for seg in _subtract_safe_spans(Arena.SIDE_NORTH, -hx, hx):
+		strips.append([Vector3(seg.x, y, -hz), Vector3(seg.y, y, -hz), Vector3(seg.y, y, -hz + w), Vector3(seg.x, y, -hz + w)])
+	for seg in _subtract_safe_spans(Arena.SIDE_SOUTH, -hx, hx):
+		strips.append([Vector3(seg.x, y, hz - w), Vector3(seg.y, y, hz - w), Vector3(seg.y, y, hz), Vector3(seg.x, y, hz)])
+	for seg in _subtract_safe_spans(Arena.SIDE_WEST, -hz + w, hz - w):
+		strips.append([Vector3(-hx, y, seg.x), Vector3(-hx + w, y, seg.x), Vector3(-hx + w, y, seg.y), Vector3(-hx, y, seg.y)])
+	for seg in _subtract_safe_spans(Arena.SIDE_EAST, -hz + w, hz - w):
+		strips.append([Vector3(hx - w, y, seg.x), Vector3(hx, y, seg.x), Vector3(hx, y, seg.y), Vector3(hx - w, y, seg.y)])
 	for s: Array in strips:
 		verts.append_array([s[0], s[1], s[2], s[0], s[2], s[3]])
 	var mesh := ArrayMesh.new()
@@ -1584,32 +1637,67 @@ func _tick_hurt(wyr: Combatant, delta: float) -> void:
 # =============================================================================
 var _tahba_event_busy := false
 var _tahba_estar_active := false
+const TAHBA_HALF := 8.0
+const TAHBA_EDGE_TRIGGER := 7.65
+const TAHBA_BAY_Y := -24.0
+
 var _tahba_rescue_count := 0
+var _tahba_intro_seen := false
 var _tahba_bay: Node3D = null
 var _tahba_estar: Combatant = null
+var _tahba_bay_wyr: Combatant = null
 var _tahba_consoles: Array[Vector3] = []
 var _tahba_bay_cam: Camera3D = null
+var _tahba_cut_cam: Camera3D = null
+var _tahba_fade: ColorRect = null
+var _tahba_cut_ui: CutsceneUI = null
+var _tahba_hud_vis: Dictionary = {}
 var _tahba_cable: MeshInstance3D = null
 var _tahba_claw: MeshInstance3D = null
 var _tahba_prompt: Label = null
 var _tahba_circuit: ArchitectCircuit = null
 var _tahba_hang_pos := Vector3.ZERO
 var _tahba_edge_pos := Vector3.ZERO
+var _tahba_edge_normal := Vector3.BACK
 var _tahba_spectator_estar: Combatant = null
+var _tahba_wyr_prev_hp := -1
+var _tahba_wyr_hits := 0
+var _tahba_forced_rescue_done := false
 
 
 func _tahba_setup() -> void:
 	if battle.enemies.is_empty():
 		return
-	# Match the ring-out radius to the physical circular rooftop stage (8.6m).
-	fight.circle_radius = 8.4
-	battle.arena.size = Vector2(fight.circle_radius * 2.0, fight.circle_radius * 2.0)
-	battle.arena.lethal_rim = true
+	# Center the 16 x 16 m square duel arena directly on the sky-high rooftop stage (0, 1.6, -1.0)
+	# with crimson lethal edges along all four open drop-offs.
+	var stage_center := Vector3(0.0, 1.6, -1.0)
+	fight.circular = false
+	fight.area = Rect2(-TAHBA_HALF, -1.0 - TAHBA_HALF, TAHBA_HALF * 2.0, TAHBA_HALF * 2.0)
+	fight.platform_y = 1.6
+	fight.platform_lethal = true
+	fight.platform_escape = false
+	if room != null and is_instance_valid(room):
+		room.position = -stage_center
+	battle.arena.shape = Arena.Shape.RECTANGLE
+	battle.arena.size = Vector2(TAHBA_HALF * 2.0, TAHBA_HALF * 2.0)
+	battle.arena.lethal_rim = false
+	battle.arena.lethal_sides = Arena.SIDE_NORTH | Arena.SIDE_EAST | Arena.SIDE_SOUTH | Arena.SIDE_WEST
+	battle.arena.safe_spans.clear()
+	battle.arena.hide_floor = true
 	if _ring != null and is_instance_valid(_ring):
 		_ring.queue_free()
 		_ring = null
-	_build_ring()
+	_build_rect_border()
+	if not battle.party.is_empty():
+		var wyr: Combatant = battle.party[0]
+		wyr.global_position = Vector3(0.0, 0.0, 3.2)
+		wyr.rotation.y = 0.0
+		_tahba_wyr_prev_hp = wyr.hp
+		_tahba_wyr_hits = 0
+		_tahba_forced_rescue_done = false
 	var tahba: Combatant = battle.enemies[0]
+	tahba.global_position = Vector3(0.0, 0.0, -3.2)
+	tahba.rotation.y = PI
 	tahba.display_name = "Tahba"
 	var t_lbl := tahba.get_node_or_null("NameLabel") as Label3D
 	if t_lbl:
@@ -1618,9 +1706,7 @@ func _tahba_setup() -> void:
 	tahba.knockback_taken = 0.35
 	battle._intro_message = "RING-OUT DUEL! Shove Tahba off the rooftop brink!"
 	battle._intro_left = 4.2
-	if _ring != null and _ring.material_override is StandardMaterial3D:
-		(_ring.material_override as StandardMaterial3D).albedo_color = Color(0.98, 0.76, 0.24, 0.85)
-	# Spawn Estar watching from the south-east rooftop parapet edge.
+	# Spawn Estar watching from the narrow South Approach Bridge outside the arena.
 	var mage_scn := load("res://scenes/characters/mage.tscn") as PackedScene
 	if mage_scn != null:
 		_tahba_spectator_estar = mage_scn.instantiate() as Combatant
@@ -1628,11 +1714,78 @@ func _tahba_setup() -> void:
 		_tahba_spectator_estar.team = Combatant.Team.PARTY
 		_tahba_spectator_estar.set_meta("look", FieldState.look(1) if FieldState.party.size() > 1 else {})
 		battle.add_child(_tahba_spectator_estar)
-		_tahba_spectator_estar.global_position = Vector3(5.6, 0.0, 6.4)
-		_tahba_spectator_estar.rotation.y = deg_to_rad(35.0)
+		_tahba_spectator_estar.global_position = Vector3(0.0, 0.0, 9.8)
+		_tahba_spectator_estar.rotation.y = 0.0
 		var slbl := _tahba_spectator_estar.get_node_or_null("NameLabel") as Label3D
 		if slbl:
 			slbl.visible = false
+
+
+func _square_edge_info(pos: Vector3) -> Dictionary:
+	var ax := absf(pos.x)
+	var az := absf(pos.z)
+	var normal := Vector3.BACK
+	var edge_pos := Vector3.ZERO
+	if ax >= az:
+		var sx := 1.0 if pos.x >= 0.0 else -1.0
+		normal = Vector3(sx, 0.0, 0.0)
+		edge_pos = Vector3(sx * (TAHBA_HALF - 0.05), 0.0, clampf(pos.z, -6.4, 6.4))
+	else:
+		var sz := 1.0 if pos.z >= 0.0 else -1.0
+		normal = Vector3(0.0, 0.0, sz)
+		edge_pos = Vector3(clampf(pos.x, -6.4, 6.4), 0.0, sz * (TAHBA_HALF - 0.05))
+	return {"normal": normal, "edge": edge_pos}
+
+
+func _set_battle_hud_visible(show_hud: bool) -> void:
+	var ui_root := battle.get_node_or_null("UI")
+	if ui_root == null:
+		return
+	var hud_names: Array[String] = [
+		"TimelineBar", "TurnLabel", "WarningLabel", "APBar",
+		"ControlsLabel", "PartyStatus", "EnemyStatus", "BattleMenu",
+	]
+	if not show_hud:
+		_tahba_hud_vis.clear()
+		for hname in hud_names:
+			var n := ui_root.get_node_or_null(hname) as CanvasItem
+			if n != null:
+				_tahba_hud_vis[hname] = n.visible
+				n.visible = false
+	else:
+		for hname in hud_names:
+			var n := ui_root.get_node_or_null(hname) as CanvasItem
+			if n != null and _tahba_hud_vis.has(hname):
+				n.visible = bool(_tahba_hud_vis[hname])
+		_tahba_hud_vis.clear()
+
+
+func _tahba_fade_to(alpha: float, dur: float) -> void:
+	if _tahba_fade == null or not is_instance_valid(_tahba_fade):
+		var ui_root := battle.get_node_or_null("UI")
+		if ui_root == null:
+			return
+		_tahba_fade = ColorRect.new()
+		_tahba_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_tahba_fade.color = Color(0.0, 0.0, 0.0, 0.0)
+		_tahba_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ui_root.add_child(_tahba_fade)
+	var tw := create_tween()
+	tw.tween_property(_tahba_fade, "color:a", alpha, maxf(dur, 0.01)).set_trans(Tween.TRANS_SINE)
+	await tw.finished
+
+
+func _tahba_say(speaker: String, line: String, voice_id: String) -> void:
+	if _tahba_cut_ui == null or not is_instance_valid(_tahba_cut_ui):
+		var ui_root := battle.get_node_or_null("UI")
+		if ui_root == null:
+			return
+		_tahba_cut_ui = CutsceneUI.new()
+		_tahba_cut_ui.skippable = false
+		ui_root.add_child(_tahba_cut_ui)
+	_tahba_cut_ui.say(line, voice_id, speaker)
+	await _tahba_cut_ui.line_done
+	_tahba_cut_ui.clear()
 
 
 func on_parry(target: Combatant, enemy: Combatant) -> void:
@@ -1653,9 +1806,8 @@ func check_ring_out(fighter: Combatant) -> bool:
 		return false
 	if fighter == null or fighter.is_down:
 		return false
-	var flat := Vector2(fighter.global_position.x, fighter.global_position.z)
-	var edge_r := maxf(fight.circle_radius - 0.35, 3.0)
-	if flat.length() < edge_r:
+	var p := fighter.global_position
+	if absf(p.x) < TAHBA_EDGE_TRIGGER and absf(p.z) < TAHBA_EDGE_TRIGGER:
 		return false
 	if fighter.team == Combatant.Team.ENEMY:
 		_tahba_ring_out_win(fighter)
@@ -1670,21 +1822,43 @@ func _tahba_ring_out_win(tahba: Combatant) -> void:
 		return
 	_tahba_event_busy = true
 	battle.tutorial_pause = true
-	var dir := Vector3(tahba.global_position.x, 0.0, tahba.global_position.z)
-	dir = dir.normalized() if dir.length_squared() > 0.001 else Vector3(0.0, 0.0, -1.0)
-	var drop_spot := dir * (fight.circle_radius + 1.35)
+	var info := _square_edge_info(tahba.global_position)
+	var normal: Vector3 = info["normal"] as Vector3
+	var edge_pos: Vector3 = info["edge"] as Vector3
+	var edge_spot := edge_pos - normal * 0.55
+	var drop_spot := edge_pos + normal * 1.35
 	battle._popup(tahba, "RING-OUT!", Color(1.0, 0.88, 0.30))
 	Sfx.play("victory")
-	# Tahba goes over the brink — Estar raises an Architect lift platform beneath him!
-	var plat := Props.node(battle, Vector3(drop_spot.x, -4.5, drop_spot.z))
+	# Beat 1: Tahba goes over the straight brink; Wyr rushes to the edge and catches him with the Winch-Hook!
+	var wyr: Combatant = battle.party[0] if not battle.party.is_empty() else null
+	var fall_tw := create_tween().set_parallel(true)
+	fall_tw.tween_property(tahba, "global_position", Vector3(drop_spot.x, -1.55, drop_spot.z), 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if wyr != null and is_instance_valid(wyr):
+		wyr.rotation.y = atan2(-normal.x, -normal.z)
+		fall_tw.tween_property(wyr, "global_position", Vector3(edge_spot.x, 0.0, edge_spot.z), 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	await fall_tw.finished
+	if wyr != null and is_instance_valid(wyr):
+		battle._popup(wyr, "GOT HIM!", Color(0.55, 0.92, 1.0))
+		_show_winch_hang_cable(wyr.global_position + Vector3(0.0, 1.15, 0.0), Vector3(drop_spot.x, -0.65, drop_spot.z))
+	_show_tahba_banner("RING-OUT! Wyr holds Tahba with the Winch-Hook while Estar moves a lift platform underneath!")
+	# Beat 2: Estar bolts down the east service way and slides an Architect lift platform under Tahba!
+	if _tahba_spectator_estar != null and is_instance_valid(_tahba_spectator_estar):
+		_tahba_spectator_estar.visible = true
+		_tahba_spectator_estar.rotation.y = deg_to_rad(-90.0)
+		var est_tw := create_tween()
+		est_tw.tween_property(_tahba_spectator_estar, "global_position", Vector3(4.9, 0.0, 10.8), 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		est_tw.tween_property(_tahba_spectator_estar, "global_position", Vector3(4.9, -3.5, 5.2), 0.40).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	var plat_start := Vector3(edge_pos.x - normal.x * 0.8, -3.8, edge_pos.z - normal.z * 0.8)
+	var plat := Props.node(battle, plat_start)
 	Props.tbox(plat, Vector3(2.8, 0.35, 2.8), Vector3.ZERO, Color(0.32, 0.38, 0.42), "metal")
 	Props.glow(plat, Vector3(2.5, 0.08, 2.5), Vector3(0.0, 0.20, 0.0), Color(0.28, 0.86, 0.74))
-	var tw := create_tween().set_parallel(true)
-	tw.tween_property(tahba, "global_position", Vector3(drop_spot.x, -1.35, drop_spot.z), 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(plat, "global_position", Vector3(drop_spot.x, -1.55, drop_spot.z), 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	await tw.finished
-	_show_tahba_banner("RING-OUT! Estar catches Tahba on an Architect lift — Tahba yields!")
-	await get_tree().create_timer(1.6).timeout
+	var lift_tw := create_tween().set_parallel(true)
+	lift_tw.tween_property(plat, "global_position", Vector3(drop_spot.x, -1.75, drop_spot.z), 0.85).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await lift_tw.finished
+	# Beat 3: Safe catch — Wyr releases the Winch-Hook and Tahba yields!
+	_hide_winch_hang_cable()
+	_show_tahba_banner("Estar catches Tahba on the Architect lift — Tahba yields!")
+	await get_tree().create_timer(1.5).timeout
 	_hide_tahba_banner()
 	if is_instance_valid(plat):
 		plat.queue_free()
@@ -1702,63 +1876,137 @@ func _wyr_ring_out_rescue(wyr: Combatant) -> void:
 		return
 	_tahba_event_busy = true
 	battle.tutorial_pause = true
-	var dir := Vector3(wyr.global_position.x, 0.0, wyr.global_position.z)
-	dir = dir.normalized() if dir.length_squared() > 0.001 else Vector3(0.0, 0.0, 1.0)
-	_tahba_edge_pos = dir * (fight.circle_radius - 0.15)
-	_tahba_hang_pos = dir * (fight.circle_radius + 0.90) + Vector3(0.0, -1.75, 0.0)
-	# Wyr catches the rooftop rim with the Winch-Hook cable!
+	var info := _square_edge_info(wyr.global_position)
+	_tahba_edge_normal = info["normal"] as Vector3
+	_tahba_edge_pos = info["edge"] as Vector3
+	_tahba_hang_pos = _tahba_edge_pos + _tahba_edge_normal * 0.95 + Vector3(0.0, -1.75, 0.0)
+	# Wyr catches the straight rooftop edge with the Winch-Hook cable and dangles visibly outside!
+	wyr.rotation.y = atan2(_tahba_edge_normal.x, _tahba_edge_normal.z)
 	var tw := create_tween()
 	tw.tween_property(wyr, "global_position", _tahba_hang_pos, 0.36).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_show_winch_hang_cable(_tahba_edge_pos + Vector3(0.0, 0.05, 0.0), _tahba_hang_pos + Vector3(0.0, 1.15, 0.0))
-	_show_tahba_banner("Wyr caught the rim with the Winch-Hook! Estar bolts for the access stairs below!")
-	if _tahba_spectator_estar != null and is_instance_valid(_tahba_spectator_estar):
-		var run_tw := create_tween()
-		_tahba_spectator_estar.rotation.y = deg_to_rad(145.0)
-		run_tw.tween_property(_tahba_spectator_estar, "global_position", Vector3(6.8, -1.6, 11.2), 0.72).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_set_battle_hud_visible(false)
 	await tw.finished
-	await get_tree().create_timer(0.85).timeout
-	if _tahba_spectator_estar != null and is_instance_valid(_tahba_spectator_estar):
-		_tahba_spectator_estar.visible = false
-	_ensure_estar_bay()
-	_tahba_estar.global_position = Vector3(0.0, -5.5, 2.2)
-	_tahba_bay_cam.current = true
-	_tahba_estar_active = true
-	_show_tahba_banner("ESTAR: Run to an Architect Lift Console and press Confirm to deploy a platform under Wyr!")
+
+	if not _tahba_intro_seen:
+		_tahba_intro_seen = true
+		# Cut to Estar on the south bridge spotting the east-side service stairs & hatch.
+		if _tahba_cut_cam == null or not is_instance_valid(_tahba_cut_cam):
+			_tahba_cut_cam = Camera3D.new()
+			_tahba_cut_cam.fov = 52.0
+			battle.add_child(_tahba_cut_cam)
+		_tahba_cut_cam.global_position = Vector3(-2.6, 2.8, 13.8)
+		_tahba_cut_cam.look_at(Vector3(1.8, 0.9, 10.2), Vector3.UP)
+		_tahba_cut_cam.current = true
+		if _tahba_spectator_estar != null and is_instance_valid(_tahba_spectator_estar):
+			_tahba_spectator_estar.visible = true
+			_tahba_spectator_estar.global_position = Vector3(0.0, 0.0, 9.8)
+			var look_tw := create_tween()
+			look_tw.tween_property(_tahba_spectator_estar, "rotation:y", deg_to_rad(55.0), 0.25)
+			look_tw.tween_property(_tahba_spectator_estar, "rotation:y", deg_to_rad(-85.0), 0.32)
+			await look_tw.finished
+		await _tahba_say("Estar", "Wyr! Hold on—there's a service way down on the side!", "estar")
+		if _tahba_spectator_estar != null and is_instance_valid(_tahba_spectator_estar):
+			var run_tw := create_tween()
+			_tahba_spectator_estar.rotation.y = deg_to_rad(-90.0)
+			run_tw.tween_property(_tahba_spectator_estar, "global_position", Vector3(4.9, 0.0, 10.8), 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+			run_tw.tween_property(_tahba_spectator_estar, "rotation:y", 0.0, 0.12)
+			run_tw.tween_property(_tahba_spectator_estar, "global_position", Vector3(4.9, -3.5, 5.2), 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			await run_tw.finished
+			_tahba_spectator_estar.visible = false
+		await _tahba_fade_to(1.0, 0.22)
+		_ensure_estar_bay()
+		_tahba_estar.global_position = Vector3(0.0, TAHBA_BAY_Y, 2.4)
+		_tahba_estar.rotation.y = 0.0
+		_tahba_bay_cam.current = true
+		await _tahba_fade_to(0.0, 0.22)
+		await _tahba_say("Estar", "Architect lift consoles! If I route a signal through one of these, I can raise a platform right under Wyr—I just need to keep the pulse off the dead walls.", "estar")
+		_tahba_estar_active = true
+		_show_tahba_banner("ESTAR: Activate an Architect Lift Console!")
+	else:
+		# Subsequent rim-hangs: skip intro cutscene and fade straight to Estar on the open-air catwalk.
+		await _tahba_fade_to(1.0, 0.20)
+		if _tahba_spectator_estar != null and is_instance_valid(_tahba_spectator_estar):
+			_tahba_spectator_estar.visible = false
+		_ensure_estar_bay()
+		_tahba_estar.global_position = Vector3(0.0, TAHBA_BAY_Y, 2.4)
+		_tahba_estar.rotation.y = 0.0
+		_tahba_bay_cam.current = true
+		await _tahba_fade_to(0.0, 0.20)
+		_tahba_estar_active = true
+		_show_tahba_banner("ESTAR: Activate an Architect Lift Console!")
 
 
 func _ensure_estar_bay() -> void:
 	if _tahba_bay != null and is_instance_valid(_tahba_bay):
 		_tahba_bay.visible = true
 		return
-	_tahba_bay = Props.node(battle, Vector3(0.0, -5.5, 0.0))
+	# Clean, open-air Under-Deck Service Catwalk positioned well below the arena (no ceiling slab
+	# blocking the camera!), with Wyr visibly hanging on the Winch-Hook cable outside the open railing.
+	_tahba_bay = Props.node(battle, Vector3(0.0, TAHBA_BAY_Y, 0.0))
 	_tahba_bay.name = "UnderArenaServiceBay"
-	# Service deck floor & concrete support pillars holding up the tall rooftop plaza.
-	Props.tbox(_tahba_bay, Vector3(14.0, 0.35, 11.0), Vector3(0.0, -0.175, 0.0), Color(0.24, 0.26, 0.28), "metal")
-	Props.light(_tahba_bay, Vector3(0.0, 3.6, 0.5), Color(0.65, 0.92, 0.88), 1.6, 16.0)
-	for px: float in [-5.8, 5.8]:
-		for pz: float in [-4.4, 4.4]:
-			Props.tbox(_tahba_bay, Vector3(0.85, 5.2, 0.85), Vector3(px, 2.6, pz), Color(0.38, 0.39, 0.38), "concrete")
-	# Three unlimited Architect Lift Consoles along the back wall.
-	_tahba_consoles = [Vector3(-3.8, -5.5, -2.6), Vector3(0.0, -5.5, -2.6), Vector3(3.8, -5.5, -2.6)]
+	Props.tbox(_tahba_bay, Vector3(14.0, 0.35, 8.4), Vector3(0.0, -0.175, 0.4), Color(0.24, 0.27, 0.30), "metal")
+	Props.light(_tahba_bay, Vector3(0.0, 4.2, 1.5), Color(0.70, 0.94, 0.90), 1.8, 22.0)
+	# Low open safety railing along the far drop-off edge (Z = -3.7) leaving a crystal-clear view of hanging Wyr.
+	Props.tbox(_tahba_bay, Vector3(14.0, 0.08, 0.08), Vector3(0.0, 0.95, -3.7), Color(0.55, 0.42, 0.22), "metal")
+	for rx: float in [-6.6, -3.3, 0.0, 3.3, 6.6]:
+		Props.tbox(_tahba_bay, Vector3(0.10, 1.0, 0.10), Vector3(rx, 0.50, -3.7), Color(0.32, 0.35, 0.38), "metal")
+	# Three glowing teal Architect Lift Consoles facing Estar along the catwalk.
+	_tahba_consoles = [Vector3(-4.2, TAHBA_BAY_Y, -2.0), Vector3(0.0, TAHBA_BAY_Y, -2.0), Vector3(4.2, TAHBA_BAY_Y, -2.0)]
 	for cp: Vector3 in _tahba_consoles:
-		var lc := cp - Vector3(0.0, -5.5, 0.0)
-		Props.tbox(_tahba_bay, Vector3(0.95, 1.25, 0.65), lc + Vector3(0.0, 0.625, 0.0), Color(0.28, 0.32, 0.36), "metal")
-		Props.glow(_tahba_bay, Vector3(0.62, 0.40, 0.08), lc + Vector3(0.0, 1.48, 0.22), Color(0.28, 0.86, 0.74))
-	# Spawn Estar's figure in the under-arena service bay.
+		var lc := cp - Vector3(0.0, TAHBA_BAY_Y, 0.0)
+		Props.tbox(_tahba_bay, Vector3(1.05, 1.25, 0.68), lc + Vector3(0.0, 0.625, 0.0), Color(0.26, 0.31, 0.36), "metal")
+		Props.glow(_tahba_bay, Vector3(0.70, 0.44, 0.10), lc + Vector3(0.0, 1.48, 0.24), Color(0.28, 0.88, 0.78))
+	# Background hanging Wyr on the taut Winch-Hook cable just outside the open railing!
+	var knight_scn := load("res://scenes/characters/knight.tscn") as PackedScene
+	if knight_scn != null:
+		_tahba_bay_wyr = knight_scn.instantiate() as Combatant
+		_tahba_bay_wyr.display_name = "Wyr"
+		_tahba_bay_wyr.team = Combatant.Team.PARTY
+		_tahba_bay_wyr.set_meta("look", FieldState.look(0) if not FieldState.party.is_empty() else {})
+		_tahba_bay.add_child(_tahba_bay_wyr)
+		_tahba_bay_wyr.position = Vector3(0.0, 0.35, -5.8)
+		_tahba_bay_wyr.rotation.y = PI
+		var wlbl := _tahba_bay_wyr.get_node_or_null("NameLabel") as Label3D
+		if wlbl:
+			wlbl.visible = false
+		Props.cyl(_tahba_bay, 0.035, 0.035, 6.5, Vector3(0.0, 4.8, -5.8), Color(0.72, 0.74, 0.78), Vector3.ZERO, 6)
+	# Spawn Estar's controllable figure on the open-air catwalk.
 	var mage_scn := load("res://scenes/characters/mage.tscn") as PackedScene
 	_tahba_estar = mage_scn.instantiate() as Combatant
 	_tahba_estar.display_name = "Estar"
 	_tahba_estar.team = Combatant.Team.PARTY
 	_tahba_estar.set_meta("look", FieldState.look(1) if FieldState.party.size() > 1 else {})
 	_tahba_bay.add_child(_tahba_estar)
-	_tahba_estar.global_position = Vector3(0.0, -5.5, 2.2)
+	_tahba_estar.global_position = Vector3(0.0, TAHBA_BAY_Y, 2.4)
+	var elbl := _tahba_estar.get_node_or_null("NameLabel") as Label3D
+	if elbl:
+		elbl.visible = false
 	_tahba_bay_cam = Camera3D.new()
-	_tahba_bay_cam.position = Vector3(0.0, 5.4, 7.2)
+	_tahba_bay_cam.fov = 54.0
+	_tahba_bay_cam.position = Vector3(0.0, 4.6, 7.6)
 	_tahba_bay.add_child(_tahba_bay_cam)
-	_tahba_bay_cam.look_at(Vector3(0.0, -4.4, -0.8), Vector3.UP)
+	_tahba_bay_cam.look_at(Vector3(0.0, TAHBA_BAY_Y + 1.1, -2.8), Vector3.UP)
 
 
 func _tick_tahba(delta: float) -> void:
+	# Once per duel, after Tahba lands 2 hits on Wyr without a rim rescue yet, shove Wyr to the nearest
+	# straight brink so the player experiences the Winch-Hook hang & Estar's under-deck rescue cutscene.
+	if not _tahba_event_busy and not battle._game_over and not battle.party.is_empty():
+		var wyr: Combatant = battle.party[0]
+		if wyr != null and is_instance_valid(wyr):
+			if _tahba_wyr_prev_hp > 0 and wyr.hp < _tahba_wyr_prev_hp and not wyr.is_down:
+				_tahba_wyr_hits += 1
+				if _tahba_wyr_hits >= 2 and not _tahba_forced_rescue_done and _tahba_rescue_count == 0:
+					_tahba_forced_rescue_done = true
+					_tahba_wyr_prev_hp = wyr.hp
+					var info := _square_edge_info(wyr.global_position)
+					var edge_pos: Vector3 = info["edge"] as Vector3
+					battle._popup(wyr, "SENT FLYING!", Color(1.0, 0.45, 0.25))
+					wyr.global_position = edge_pos
+					_wyr_ring_out_rescue(wyr)
+					return
+			_tahba_wyr_prev_hp = wyr.hp
 	if not _tahba_estar_active or _tahba_circuit != null:
 		return
 	if _tahba_estar == null or not is_instance_valid(_tahba_estar):
@@ -1775,21 +2023,23 @@ func _tick_tahba(delta: float) -> void:
 	if mv.length_squared() > 0.01:
 		mv = mv.normalized()
 		var p := _tahba_estar.global_position + Vector3(mv.x, 0.0, mv.y) * 4.8 * delta
-		p.x = clampf(p.x, -5.4, 5.4)
-		p.z = clampf(p.z, -1.8, 3.8)
-		p.y = -5.5
+		p.x = clampf(p.x, -5.8, 5.8)
+		p.z = clampf(p.z, -1.2, 3.6)
+		p.y = TAHBA_BAY_Y
 		_tahba_estar.global_position = p
 		_tahba_estar.rotation.y = atan2(-mv.x, -mv.y)
 	# Check proximity to any of the 3 Lift Consoles.
 	var near_console := false
 	for cp: Vector3 in _tahba_consoles:
-		if _tahba_estar.global_position.distance_to(cp) < 1.85:
+		if _tahba_estar.global_position.distance_to(cp) < 1.95:
 			near_console = true
 			break
 	if near_console:
-		_show_tahba_banner("Press Confirm (J / Enter / Space) to operate the Architect Lift Console!")
+		_show_tahba_banner("J: Activate")
 		if Input.is_action_just_pressed("confirm") or Input.is_action_just_pressed("ui_accept"):
 			_open_tahba_circuit()
+	else:
+		_show_tahba_banner("ESTAR: Activate an Architect Lift Console!")
 
 
 func _open_tahba_circuit() -> void:
@@ -1807,11 +2057,13 @@ func _on_tahba_circuit_solved() -> void:
 	if _tahba_circuit != null and is_instance_valid(_tahba_circuit):
 		_tahba_circuit.queue_free()
 	_tahba_circuit = null
-	# Switch camera back up to the rooftop duel and auto-move the lift platform under Wyr!
+	# Brief fade back up to the square rooftop duel and raise the square lift flush along the edge!
+	await _tahba_fade_to(1.0, 0.18)
 	if battle.camera:
 		battle.camera.current = true
 	if _tahba_bay and is_instance_valid(_tahba_bay):
 		_tahba_bay.visible = false
+	await _tahba_fade_to(0.0, 0.18)
 	var wyr: Combatant = battle.party[0]
 	var plat := Props.node(battle, Vector3(_tahba_hang_pos.x, -4.8, _tahba_hang_pos.z))
 	Props.tbox(plat, Vector3(2.4, 0.30, 2.4), Vector3.ZERO, Color(0.32, 0.38, 0.42), "metal")
@@ -1822,19 +2074,19 @@ func _on_tahba_circuit_solved() -> void:
 	rise_tw.tween_property(wyr, "global_position", Vector3(_tahba_hang_pos.x, 0.0, _tahba_hang_pos.z), 0.70).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await rise_tw.finished
 	_hide_winch_hang_cable()
-	var dir := Vector3(_tahba_edge_pos.x, 0.0, _tahba_edge_pos.z).normalized()
-	var safe_spot := dir * maxf(fight.circle_radius - 2.4, 2.0)
+	var safe_spot := _tahba_edge_pos - _tahba_edge_normal * 2.2
+	safe_spot.y = 0.0
 	var step_tw := create_tween()
 	step_tw.tween_property(wyr, "global_position", safe_spot, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	await step_tw.finished
-	# Platform resets once Wyr steps off it, and Estar returns to the rooftop sideline.
 	if is_instance_valid(plat):
 		plat.queue_free()
 	if _tahba_spectator_estar != null and is_instance_valid(_tahba_spectator_estar):
 		_tahba_spectator_estar.visible = true
-		_tahba_spectator_estar.global_position = Vector3(5.6, 0.0, 6.4)
-		_tahba_spectator_estar.rotation.y = deg_to_rad(35.0)
+		_tahba_spectator_estar.global_position = Vector3(0.0, 0.0, 9.8)
+		_tahba_spectator_estar.rotation.y = 0.0
 	_hide_tahba_banner()
+	_set_battle_hud_visible(true)
 	battle.tutorial_pause = false
 	_tahba_event_busy = false
 

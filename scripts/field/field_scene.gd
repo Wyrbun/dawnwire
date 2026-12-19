@@ -1758,8 +1758,13 @@ func _set_frozen(on: bool) -> void:
 	else:
 		for walker in party:
 			walker.frozen = on
+	# Only scenes (cutscenes, talks, Save Terminal menus: in_scene) hold the
+	# enemies and reset their alerts. The Tool Ring and the Winch-Hook's moves
+	# freeze the party too, but must not end a chase (Claude, 18 Dec).
 	for enemy in enemies:
 		if is_instance_valid(enemy):
+			if on and (not in_scene or enemy.calm_left >= 100.0):
+				continue
 			enemy.set_scene_frozen(on)
 
 
@@ -1889,6 +1894,19 @@ func _new_fight(how: String, enemy_anchor := Vector3.INF) -> FieldFight:
 				"look": FieldState.look(i), "name": FieldState.member_name(i)})
 	f.pouch = FieldState.pouch.duplicate()
 	f.exits = room.exits()
+	var decor_n := room.get_node_or_null("Decor")
+	if decor_n != null and decor_n.has_method("extra_battle_exits"):
+		var extra: Array = decor_n.call("extra_battle_exits", f.area, f.platform_y)
+		for ex in extra:
+			f.exits.append(ex)
+	if plat_node != null and f.platform_lethal:
+		var deck_exits: Array = []
+		for ex in f.exits:
+			var ep: Vector3 = Vector3(ex["pos"])
+			if absf(ep.y - f.platform_y) < 2.4 and f.area.grow(1.5).has_point(Vector2(ep.x, ep.z)):
+				deck_exits.append(ex)
+		if not deck_exits.is_empty():
+			f.exits = deck_exits
 	f.lock_steering = not FieldState.steer_unlocked
 	f.aurora = FieldState.flag("aurora")
 	f.camera_yaw = camera.yaw

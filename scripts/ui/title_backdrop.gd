@@ -110,7 +110,19 @@ func _load_saved_room(snap: Dictionary, env: Environment, sun: DirectionalLight3
 		env.fog_depth_end = 92.0
 
 	# Frame the slow orbit to fit the room (staying inside perimeter walls for
-	# indoor/underground maps like the Bunker, Mines, or Compound).
+	# indoor/underground maps like the Bunker, Mines, or Compound), and offset
+	# by the room's entry elevation so raised decks (e.g. Skyway at Y = 5.4) frame cleanly.
+	var base_y := 0.0
+	var entry_name: String = String(snap.get("entry", ""))
+	var entry_node := room.entry(entry_name) if entry_name != "" else null
+	if entry_node != null:
+		base_y = entry_node.global_position.y
+	else:
+		var entries_root := room.get_node_or_null("Entries")
+		if entries_root != null and entries_root.get_child_count() > 0:
+			var first_entry := entries_root.get_child(0) as Node3D
+			if first_entry != null:
+				base_y = first_entry.global_position.y
 	var area := room.battle_area
 	var c := area.get_center()
 	var max_span := maxf(area.size.x, area.size.y)
@@ -118,12 +130,12 @@ func _load_saved_room(snap: Dictionary, env: Environment, sun: DirectionalLight3
 	_angle = randf() * TAU
 	if outdoor:
 		_radius = clampf(max_span * 0.42, 11.0, 21.0)
-		_height = clampf(_radius * 0.44, 5.5, 9.0)
-		_focus = Vector3(c.x, 1.0, c.y)
+		_height = base_y + clampf(_radius * 0.44, 5.5, 9.0)
+		_focus = Vector3(c.x, base_y + 1.0, c.y)
 	else:
 		_radius = clampf(min_span * 0.34, 3.8, 7.2)
-		_height = clampf(min_span * 0.24, 2.5, 3.2)
-		_focus = Vector3(c.x, 0.9, c.y)
+		_height = base_y + clampf(min_span * 0.24, 2.5, 3.2)
+		_focus = Vector3(c.x, base_y + 0.9, c.y)
 
 
 func _load_random_arena(env: Environment, sun: DirectionalLight3D) -> void:

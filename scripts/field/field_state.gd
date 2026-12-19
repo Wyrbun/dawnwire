@@ -466,7 +466,7 @@ static func dungeon_group_of(room_path: String) -> String:
 		return "bandit_bunker"
 	if base.begins_with("fields_"):
 		return "southern_fields"
-	if base in ["forest_balconies", "forest_skyway", "forest_overlook"]:
+	if base in ["forest_balconies", "forest_skyway", "forest_overlook", "forest_border_gate"]:
 		return "northern_forest_upper"
 	if base.begins_with("forest_"):
 		return "northern_forest"

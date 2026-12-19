@@ -5,20 +5,41 @@ between collaborators. Read this first, then the top of `CHANGELOG.md`
 (newest first), `battle-design.md` and `prologue-design.md`.
 Last updated: 18 Dec 2026.
 
-## Status: Claude's fourth check resolved (18 Dec)
+## Status: Claude's fifth check (18 Dec)
 
-Nothing open for Gemini from the fourth check. Claude verified Gemini's
-fixes in Antigravity:
-- **Must Fix 1 (fixed by Gemini):** `figure_anim.gd` compiles again;
-  `_smooth_pose()` now types `var is_pos_key: bool = ...`.
-- **Worth Checking 1 (fixed by Gemini):** new `FigureAnim.refresh_joints()`
-  refills `joints`, `rest`, `rest_pos` and `body_rest` together; `attach()`
-  and `Npc.restyle()` both call it (`restyle()` keeps the same `Body`
-  node, so the scan sees the new figure).
-- **Fixed by Claude:** the `## Sets up the animator...` doc comment had
-  slid onto `refresh_joints()`; moved back above `attach()`.
-- **Checks:** clean import; `_cutscene_gestures`, `_face`, `_hands`,
-  `_mage2`, `_weapon_models` and `_cutscene_limbs` all `FAILS: 0`.
+Claude checked everything Gemini changed on 18 Dec after the fourth check:
+the commits `ea1503d`, `c057431` and `51dfe0a`, plus the work not yet
+committed (Tahba's duel and the Overlook, the Skyway escape zones,
+`Arena.hide_floor` and `safe_spans`, the z-fight audit, Atropos's voice
+and the title backdrop). Clean import, and no new warnings on the changed
+lines once the `tr` fix below is in. With Claude's fixes, all 160 tests
+pass; the six older failures are fixed too.
+
+**Fixed by Claude:**
+- **The Tool Ring ended chases.** `FieldScene._set_frozen()` froze every
+  enemy with `set_scene_frozen()`, which also drops a chase and its
+  suspicion, and the Tool Ring and the Winch-Hook's zips and rushes call
+  `_set_frozen()` as well: opening the ring mid-chase made the enemy
+  unaware and gave it 1 s of calm. Enemies now freeze only while
+  `in_scene` (cutscenes, talks, Save Terminal menus). New test:
+  `tests/_enemy_scene_freeze.gd`.
+- **Atropos's `{shout}` and `{fear}` lines played the plain sample.**
+  `voice_atropos.wav` imported as QOA (`compress/mode=2`), which
+  `Voice._sample_blip()` can't reshape. It now imports as 16-bit PCM
+  (`compress/mode=0`); `tests/_dialogue_fx.gd` checks the import and both
+  shaped copies.
+- **`dev_note_overlay.gd` shadowed `Object.tr()`:** the `tr` local in
+  `bake_annotations()` and parameter in `_raster_rect_outline()` are now
+  `top_r`.
+
+**Notes:**
+- `_monk_moves` fails its roundhouse kick checks now and then under CPU
+  load, and did before these changes too (3 of 15 runs on the
+  fourth-check copy, 5 of 15 on today's). It's now on the known flaky
+  list here, in `AGENTS.md`, in `tools/run_tests.ps1` and in the
+  `verify-dawnwire` skill.
+- `AGENTS.md` now also records the enemy freeze scope and the PCM rule
+  for sample voices.
 
 **Workflow from now on (Thiago, 18 Dec):** Claude fixes errors it finds
 itself instead of only listing them, and records each fix here (or in
@@ -196,9 +217,10 @@ itself instead of only listing them, and records each fix here (or in
   tests (`_camspeed`, `_camp` and `_camp_talks` are tests). `_shot*` need
   a window (in Claude's workspace: `xvfb-run`, which falls back to
   OpenGL).
-- Known flaky: `_aidodge`, `_mage_moves`, `_cutscene_limbs` (a soldier's
-  kneel sits right at its 0.12 m limit) and `_ragdoll_getup` (a limb 0.04 m
-  off) under CPU load (they pass on a rerun). `_knockdown`'s "about where
+- Known flaky: `_aidodge`, `_mage_moves`, `_monk_moves` (the roundhouse
+  kick checks), `_cutscene_limbs` (a soldier's kneel sits right at its
+  0.12 m limit) and `_ragdoll_getup` (a limb 0.04 m off) under CPU load
+  (they pass on a rerun). `_knockdown`'s "about where
   it was hit" failed once in 60 runs: the limbs flail at random, so the
   body can land more than 1.5 m away. `_steer` times its hold with the
   real clock, so it can fail on a fast machine (not a game bug).

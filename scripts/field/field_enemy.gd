@@ -357,9 +357,6 @@ func is_stunned() -> bool:
 func _physics_process(delta: float) -> void:
 	if gone or off:
 		return
-	if _scene_frozen:
-		velocity = Vector3.ZERO
-		return
 	var want := Vector3.ZERO
 	calm_left = maxf(calm_left - delta, 0.0)
 	_alarm_wait = maxf(_alarm_wait - delta, 0.0)
@@ -382,7 +379,7 @@ func _physics_process(delta: float) -> void:
 			_stunned_look(false)
 			_update_cone()
 		return
-	if hold:
+	if hold or _scene_frozen:
 		velocity.x = 0.0
 		velocity.z = 0.0
 		return

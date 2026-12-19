@@ -5,6 +5,103 @@ Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
 
+## Tahba rim-hang `CutsceneUI.say()` crash fix & empty `Arena` edge surface guard (18 Dec)
+
+- **`scripts/field/field_fight_director.gd` (`_tahba_say`):** called `CutsceneUI.say(line, voice_id, speaker)` and awaited `line_done` (instead of nonexistent `show_line` / `advanced`), fixing the crash when Wyr is ringed out for the first time.
+- **`scripts/battle/arena.gd` (`_rebuild_floor`):** skipped empty vertex arrays when adding floor/edge surfaces to `ArrayMesh`, eliminating the `Condition "array_len == 0"` error on arenas where all sides or the entire rim are lethal.
+
+
+## High Overlook Plaza sky-high square rooftop redesign, Estar rescue cutscene & rooftop Crawler cleanup (18 Dec)
+
+- **`scripts/field/forest_decor.gd` (`_play_tahba_aftermath`):** removed the leftover `TransportService.spawn_stop(self, _eremerth_stop_cfg())` call so the Frontier Crawler only spawns on the ground-level Northern Border Road (`forest_border_gate.tscn`), and updated the unlock announcement to reference the Northern Border Road stop below.
+- **`scenes/field/rooms/forest_overlook.tscn` & `scripts/field/forest_decor.gd` (`_build_overlook`):** removed the giant `34 × 38 m` `Floor` slab and rebuilt High Overlook Plaza as a sky-high `16 × 16 m` square rooftop deck (`Y = 1.6`, centered at `(0, 1.6, -1.0)`) over a multi-layer canyon mist bank (`Y = -6..-12`), with weathered hazard-striped edges, central Architect compass inlay, narrow South/North approach bridges, and an east-side steel service staircase / maintenance hatch descending to the under-deck catwalk.
+- **`scripts/field/field_fight_director.gd` (`_tahba_setup`, `check_ring_out`, `_tahba_ring_out_win`, `_wyr_ring_out_rescue`, `_ensure_estar_bay`, `_tick_tahba`, `_on_tahba_circuit_solved`):**
+  - Switched Tahba's duel to the `16 × 16 m` square lethal perimeter (`Arena.Shape.RECTANGLE`, all 4 edges lethal, `hide_floor = true`, crimson `PlatformArenaBorder`).
+  - Added battle HUD hide/restore (`_set_battle_hud_visible`), a one-time intro cutscene on Wyr's first rim-hang (Estar on the south bridge spots the east service way, calls out, runs down, fades to an open-air under-deck catwalk at `Y = -24` with **no ceiling slab**, glowing Architect Lift Consoles, and Wyr visibly hanging on the Winch-Hook cable outside the open railing, followed by Estar's in-world guidance and `"ESTAR: Activate an Architect Lift Console!"` / `"J: Activate"` prompt). Subsequent rim-hangs fade straight to Estar on the catwalk.
+
+
+## Northern Border Road descent room & ground-level Frontier Crawler stop (18 Dec)
+
+- **`scenes/field/rooms/forest_border_gate.tscn` & `scripts/field/forest_decor.gd` (`_build_border_gate`):** added a new enemy-free transition room (*Northern Border Road*) connecting High Overlook Plaza down from an elevated `Y = 4.0` rooftop landing via a wide concrete overpass ramp to the ground-level border highway (`Y = 0.0`), with a Cairnwell signpost and the Eremerth Frontier Crawler fast-travel stop parked naturally on the ground-level west apron.
+- **`scenes/field/rooms/forest_overlook.tscn`, `scripts/field/transport_service.gd`, `scripts/field/field_state.gd`, `tests/_forest_phase4.gd`:** removed the rooftop Crawler stop from High Overlook Plaza, added a north walkway and `Door_border_gate` -> `forest_border_gate.tscn`, updated `"eremerth"` in `TransportService` (`Eremerth Border Road`) and Tahba's aftermath line, mapped `forest_border_gate` to `northern_forest_upper`, and expanded `tests/_forest_phase4.gd` to verify both rooms and links.
+
+
+## Fifth check: the Tool Ring no longer ends chases, Atropos's voice moods & a `tr` shadow (18 Dec)
+
+- **Check (Claude):** reviewed everything Gemini changed on 18 Dec after the fourth check: commits `ea1503d`, `c057431` and `51dfe0a`, plus the uncommitted work (Tahba's duel and the Overlook, the Skyway escape zones, `Arena.hide_floor` and `safe_spans`, the z-fight audit, Atropos's voice, the title backdrop). Clean import; no new warnings on the changed lines once the `tr` fix below is in. With the fixes below, all 160 tests pass.
+- **`scripts/field/field_scene.gd` (`_set_frozen`):** enemies freeze (`FieldEnemy.set_scene_frozen()`) only while `in_scene` (cutscenes, talks, Save Terminal menus). The Tool Ring and the Winch-Hook's zips and rushes also call `_set_frozen(true)`, so opening the ring mid-chase made the chasing enemy unaware and gave it 1 s of calm.
+- **`tests/_enemy_scene_freeze.gd` (new):** the Tool Ring leaves a chase going; a scene freezes an enemy and ends its chase; after the scene it moves again with the 1 s calm grace; an enemy claimed by a staged scene (`calm_left >= 100`) is left alone.
+- **`audio/sfx/voice_atropos.wav.import`:** `compress/mode=0` (16-bit PCM) instead of QOA, which `Voice._sample_blip()` can't reshape, so Atropos's `{shout}` and `{fear}` lines now get their shaped copies. **`tests/_dialogue_fx.gd`** checks the import and both copies.
+- **`scripts/dev/dev_note_overlay.gd`:** renamed the `tr` local (`bake_annotations()`) and parameter (`_raster_rect_outline()`) to `top_r`: they shadowed `Object.tr()`, a warning the project treats as an error.
+- **`_monk_moves` is flaky:** its roundhouse kick checks fail now and then under CPU load, before today's changes too (3 of 15 runs on the fourth-check copy, 5 of 15 on today's). Added to the known flaky tests in `AGENTS.md`, `docs/HANDOFF.md`, `tools/run_tests.ps1` and the `verify-dawnwire` skill.
+- **`AGENTS.md`:** records the enemy freeze scope, the PCM rule for sample voices, and `tr` among the names not to shadow. **`docs/HANDOFF.md`:** status for this check.
+
+
+## Z-fighting safeguards: persistent `Arena.hide_floor` & headless room audit (`_zfight_audit.gd`) (18 Dec)
+
+- **`scripts/battle/arena.gd` & `scripts/field/field_fight_director.gd`:** added persistent `Arena.hide_floor` (respected inside `Arena._rebuild_floor()`), so field fights setting `arena.hide_floor = true` can never resurrect a coplanar procedural floor mesh at `Y = 0.0` when `shape`, `size`, `lethal_sides`, or `lethal_rim` changes.
+- **`tests/_zfight_audit.gd`:** added a headless z-fighting audit test verifying `Arena.hide_floor` persistence and scanning all 45 rooms in `scenes/field/rooms/*.tscn` for coplanar contrasting horizontal surfaces.
+- **`scripts/field/forest_decor.gd` (`_build_balconies`):** fixed a coplanar z-fight caught immediately by `_zfight_audit.gd` (raised the north underpass flooded storm-drain pool and grates `6 mm` above the `Y = 0.026` concrete highway).
+- **`AGENTS.md`:** documented `Arena.hide_floor = true`, the `>= 6 mm` overlay stacking rule, and `tests/_zfight_audit.gd`.
+
+
+## Tahba duel arena floor z-fighting fix (18 Dec)
+
+- **`scripts/field/field_fight_director.gd` (`_tahba_setup`):** re-hid `battle.arena.get_floor_mesh()` after modifying `battle.arena.shape` / `size` / `lethal_rim` (which triggers `Arena._rebuild_floor()` and recreates a visible circular floor mesh at `Y = 0.0`), eliminating the massive radial z-fighting against the High Overlook concrete cap.
+
+
+## High Overlook devnote fixes: inlay z-fighting & circular stage collider (18 Dec)
+
+- **`scripts/field/forest_decor.gd` (`_build_overlook`):** lowered the circular concrete cap top flush to `Y = 1.60` and stacked the hazard rim segments and central Architect compass-seal inlay layers cleanly (`6 mm` steps from `1.606` to `1.624`) to eliminate z-fighting; added a solid `CSGCylinder3D` collider (`radius = 8.6`, `height = 1.6`) so the rooftop stage is physically solid.
+- **`scripts/field/field_fight_director.gd` (`_process`):** skipped `_sync_battle_elevation()` on `tahba_duel` (flat circular rooftop stage at battle `Y = 0.0`) so fighters can never sink through the stage to `Y = -1.6`.
+
+
+## Atropos sample-backed voice blip & Stage Director preview (18 Dec)
+
+- **`audio/sfx/voice_atropos.wav` & `audio/CREDITS.md`:** converted `audio_picks/Gravando.m4a` (Thiago, original recording) to a 75 ms mono 16-bit 44.1 kHz PCM WAV tightly trimmed around the vocal transient, peak-normalized to -3 dBFS with 3 ms fade-in / 8 ms fade-out.
+- **`scripts/cutscene/voice.gd`:** added `SAMPLE_VOICES` support alongside procedural `VOICES` and registered `"atropos"` (`res://audio/sfx/voice_atropos.wav`, ±5% pitch jitter, `-7.0 dB`), with `_sample_blip()` shaping punchier `{shout}` and slower/wavering `{fear}` variants cleanly.
+- **`scripts/field/debug_arena_decor.gd`:** added an `"Atropos Voice ({c:amber} sample blip + shout/fear)"` preview option to the Stage Director's Dialogue FX menu.
+
+
+## Eremerth Stone Forest devnotes: Crawler avenue breakup, service grate, Skyway escape zones & Overlook/Tahba redesign (18 Dec)
+
+- **`scripts/field/forest_decor.gd` (`_build_trailhead`, `_build_balconies`):**
+  - When `won_forest_tahba` is set (Frontier Crawler route open), visibly breached the right-hand collapsed facade under the steel footbridge in `forest_trailhead` (leaving the upper bridge intact) and smashed/pushed aside the road crossbar in `forest_balconies`.
+  - Replaced the flat black drop-hole square on `forest_trailhead`'s west balcony with an open broken steel service grate (iron frame + bent snapped bars).
+  - Added a flooded storm-drain runoff pool, sunken grates, and steep fractured concrete washout slabs beneath `forest_balconies`'s north underpass with a Wyr/Aurora inspect line explaining why only the tracked Crawler can pass through.
+- **`scripts/battle/arena.gd`, `scripts/field/field_scene.gd`, `scripts/field/field_fight_director.gd`, `scripts/field/forest_decor.gd`:**
+  - Added `Arena.safe_spans` so Battle Escape Zones along lethal deck edges are non-lethal (clamped like safe walls instead of triggering ring-out death) and segmented `PlatformArenaBorder` so the red lethal border breaks cleanly at every blue escape zone.
+  - Added `ForestDecor.extra_battle_exits()` for `forest_skyway` when `forest_skyway_bridge_open` is true, placing blue Battle Escape Zones at both ends of the lowered drawbridge (North Deck south edge & South Deck north edge) alongside each deck's map door (`Door_overlook` / `Door_balconies`).
+- **`scripts/field/forest_decor.gd` (`_build_overlook`) & `scripts/field/field_fight_director.gd` (`_tahba_setup`, `_tick_tahba`, `_tahba_ring_out_win`):**
+  - Redesigned High Overlook Plaza as a weathered rooftop observation pad / helipad with amber/rust hazard rim markings, central Architect compass inlay, low broken parapet stubs, and a real SE steel service staircase connecting down to Estar's under-deck Architect Lift bay.
+  - Added a once-per-duel forced rim shove in `_tick_tahba()` after Tahba lands 2 hits on Wyr (if no rim rescue has happened yet) so players experience the Winch-Hook hang & Estar rescue sequence.
+  - Upgraded `_tahba_ring_out_win()` so Wyr rushes to the brink and holds Tahba suspended with the Winch-Hook cable while Estar runs down to the under-deck bay and slides a glowing Architect lift platform underneath him.
+
+
+## Tahba rooftop duel instant Ring-Out fix & pronoun fix (18 Dec)
+
+- **`scripts/field/field_fight_director.gd` (`_tahba_setup`):** aligned `fight.circular = true`, `fight.circle_center = Vector3(0.0, 1.6, -1.0)`, and `room.position = -stage_center` directly onto the physical circular rooftop stage (`8.6 m` radius), and placed Wyr at `(0, 0, 3.2)` and Tahba at `(0, 0, -3.2)` inside the `8.4 m` ring so Tahba no longer spawns at `Z = -9.75` and triggers an instant frame-1 Ring-Out.
+- **`scripts/field/forest_decor.gd` (`_play_tahba_intro_and_duel`):** fixed a pronoun slip in Tahba's intro line (`"what kind of man"` -> `"what kind of Guard"` for Wyr's they/them pronouns).
+
+
+## Devnote fixes: title backdrop elevation & solid Skyway girder/switch (18 Dec)
+
+- **`scripts/ui/title_backdrop.gd` (`_load_saved_room`):** read the saved entry's Y elevation (`base_y`, falling back to the room's first entry) and offset both `_height` and `_focus.y` by `base_y` so elevated rooms such as `forest_skyway.tscn` (`Y = 5.4`) orbit cleanly above the deck instead of below it.
+- **`scripts/field/forest_decor.gd` (`_build_skyway`):** added solid `StaticBody3D` colliders (in the `pit_curb` group so marbles and Winch-Hook line-of-sight rays still pass cleanly) to `_sky_girder` (rotating with the beam) and `SkywayMarbleLatch` so Wyr cannot walk through either.
+
+
+## Archive processed devnotes to `.devnotes/processed/` (18 Dec)
+
+- **`AGENTS.md`:** updated section 6 ("Processing `.devnotes/`") so processed `<timestamp>.json` and `<timestamp>.png` pairs are moved into `.devnotes/processed/` after setting `"processed": true` and `"fix_summary"`, keeping `.devnotes/` as a clean inbox of open notes.
+
+
+## Devnote fixes: Skyway switch visibility, Inn vs. Terminal Camp Talks split & enemy freeze during scenes (18 Dec)
+
+- **`scripts/field/forest_decor.gd` (`_build_skyway`):** shortened `_sky_girder`'s north tip to `Z = -7.0` so it no longer hides the latch underneath, and rebuilt `SkywayMarbleLatch` at `(-4.2, 5.4, -7.45)` as a raised upright steel housing with a larger glowing teal/gold bullseye pad and tall beacon lamp clearly visible from the default `pitch = 43, yaw = 0` camera.
+- **`scripts/field/camp_talks.gd`, `scripts/field/field_scene.gd`, `tests/_camp_talks.gd`:** added a `"venue"` field (`"inn"`, `"terminal"`, or `"any"`) to every `CampTalks.SCENES` entry—keeping night/sleep talks (`hallingbough_night`, `cairnwell_night`, `tahba_cold_night`, `pre_geldast_oath`) strictly `"inn"`-only—and updated Save Terminals to query `CampTalks.next_ready("terminal")` so Inn scenes never bleed into Save Terminals.
+- **`scripts/field/field_enemy.gd` & `scripts/field/field_scene.gd`:** added `FieldEnemy.set_scene_frozen(on)` wired into `FieldScene._set_frozen(on)` (skipping enemies explicitly claimed by staged cutscenes via `calm_left >= 100.0`) so active enemies freeze, reset suspicion/alerts, and hide their vision cones during cutscenes and Save Terminal menus, with a `1.0 s` calm grace window upon resuming.
+
+
 ## Skyway drawbridge floor collider fix (18 Dec)
 
 - **`scripts/field/forest_decor.gd` (`_build_skyway`, `_lower_skyway_bridge`):** instantiated `_sky_bridge_solid` (`Vector3(6.4, 0.36, 12.6)` at `Vector3(1.0, DECK_Y - 0.18, 0.0)`, top flush at `Y = 5.4`) and enabled `use_collision = true` in `_lower_skyway_bridge()`, fixing falling straight through the lowered drawbridge.
